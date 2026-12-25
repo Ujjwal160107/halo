@@ -1,0 +1,38 @@
+import { parseSource } from "./ast";
+import type { Concept, Finding, FixResult } from "./concept";
+import type { CallRow } from "../shared/view";
+import { nPlusOne } from "./concepts/n-plus-one";
+import { sequentialRequests } from "./concepts/sequential-requests";
+import { sqlInjection } from "./concepts/sql-injection";
+import { swallowedError } from "./concepts/swallowed-error";
+
+/** Adding a concept means adding it here, and nowhere else. */
+export const CONCEPTS: readonly Concept[] = [nPlusOne, sqlInjection, swallowedError, sequentialRequests];
+
+export function conceptById(id: string): Concept {
+  const concept = CONCEPTS.find((c) => c.id === id);
+  if (!concept) throw new Error(`Unknown concept: ${id}`);
+  return concept;
+}
+
+/** Undefined means the file does not parse, which is different from having nothing to teach. */
+export function detect(source: string, fileName: string): Finding[] | undefined {
+  const file = parseSource(source, fileName);
+  return file && CONCEPTS.flatMap((concept) => concept.detect(file, fileName));
+}
+
+/** What the fixed code costs, or undefined when the concept has nothing to count. */
+export function callsAfterFix(source: string, finding: Finding): CallRow[] | undefined {
+  const file = parseSource(source, finding.file);
+  return file && conceptById(finding.conceptId).callsAfterFix?.(file, finding);
+}
+
+/** Checks edited code against the finding the learner is working on. Other problems do not count. */
+export function checkFix(source: string, finding: Finding): FixResult {
+  const file = parseSource(source, finding.file);
+  if (!file) return "syntax";
+  const concept = conceptById(finding.conceptId);
+  const remaining = concept.detect(file, finding.file).filter((f) => f.scopeName === finding.scopeName);
+  if (remaining.length > 0) return "still-there";
+  return concept.stillDoesTheJob(file, finding) ? "fixed" : "removed";
+}

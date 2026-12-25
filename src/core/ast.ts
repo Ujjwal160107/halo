@@ -1,0 +1,128 @@
+import { parse } from "@babel/parser";
+import type * as t from "@babel/types";
+
+export type Node = t.Node;
+
+export class ParsedFile {
+  constructor(
+    readonly source: string,
+    readonly root: Node,
+  ) {}
+
+  text(node: Node): string {
+    return this.source.slice(node.start!, node.end!);
+  }
+}
+
+/** Returns undefined for code that does not parse: agents save half-written files all the time. */
+export function parseSource(source: string, fileName: string): ParsedFile | undefined {
+  const jsx = !/\.[mc]?ts$/.test(fileName);
+  try {
+    const root = parse(source, {
+      sourceType: "unambiguous",
+      allowReturnOutsideFunction: true,
+      plugins: jsx ? ["typescript", "jsx"] : ["typescript"],
+    });
+    return new ParsedFile(source, root);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Visits every node depth first. `parents` runs from the file down to the direct parent. */
+export function walk(root: Node, visit: (node: Node, parents: readonly Node[]) => void): void {
+  const parents: Node[] = [];
+  const go = (node: Node) => {
+    visit(node, parents);
+    parents.push(node);
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "loc" || key.endsWith("Comments") || key === "comments" || key === "errors") continue;
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (child && typeof child === "object" && typeof child.type === "string") go(child);
+      }
+    }
+    parents.pop();
+  };
+  go(root);
+}
+
+const LOOP_METHODS = new Set(["map", "forEach", "flatMap", "filter", "some", "every"]);
+
+export function isFunction(node: Node): boolean {
+  return /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod|ClassPrivateMethod)$/.test(node.type);
+}
+
+export interface Loop {
+  node: Node;
+  /** The thing being looped over, when the loop names one. */
+  over?: Node;
+  /** True for `for` loops, where an await holds up the next turn. */
+  sequential: boolean;
+}
+
+/**
+ * The nearest loop whose *body* contains the node. A call in the loop's header
+ * (`for (const o of await db.order.findMany())`) runs once, so it does not count.
+ */
+export function enclosingLoop(node: Node, parents: readonly Node[]): Loop | undefined {
+  let child = node;
+  for (let i = parents.length - 1; i >= 0; i--) {
+    const parent = parents[i]!;
+    if ("body" in parent && parent.body === child) {
+      if (parent.type === "ForOfStatement" || parent.type === "ForInStatement") {
+        return { node: parent, over: parent.right, sequential: true };
+      }
+      if (/^(For|While|DoWhile)Statement$/.test(parent.type)) return { node: parent, sequential: true };
+    }
+    if (isFunction(parent)) {
+      const call = parents[i - 1];
+      const isLoopCallback =
+        call?.type === "CallExpression" &&
+        call.arguments[0] === parent &&
+        call.callee.type === "MemberExpression" &&
+        call.callee.property.type === "Identifier" &&
+        LOOP_METHODS.has(call.callee.property.name);
+      if (!isLoopCallback) return undefined;
+      return { node: call, over: (call.callee as t.MemberExpression).object as Node, sequential: false };
+    }
+    child = parent;
+  }
+  return undefined;
+}
+
+export interface Scope {
+  node: Node;
+  name?: string;
+}
+
+/** The nearest named function, or the file when the code is at the top level. */
+export function enclosingScope(parents: readonly Node[]): Scope {
+  for (let i = parents.length - 1; i >= 0; i--) {
+    const node = parents[i]!;
+    if (!isFunction(node)) continue;
+    const parent = parents[i - 1];
+    const id =
+      ("id" in node && node.id) ||
+      ("key" in node && node.key) ||
+      (parent?.type === "VariableDeclarator" && parent.id) ||
+      (parent?.type === "ObjectProperty" && parent.key);
+    if (id && typeof id === "object" && "type" in id && id.type === "Identifier") {
+      return { node, name: id.name };
+    }
+  }
+  return { node: parents[0]! };
+}
+
+/** `db.customer.findUnique` as ["db", "customer", "findUnique"]; undefined when a link is not a plain name. */
+export function calleePath(call: t.CallExpression): string[] | undefined {
+  const path: string[] = [];
+  let node: Node = call.callee;
+  while (node.type === "MemberExpression") {
+    if (node.computed || node.property.type !== "Identifier") return undefined;
+    path.unshift(node.property.name);
+    node = node.object;
+  }
+  if (node.type === "ThisExpression") return path;
+  if (node.type !== "Identifier") return undefined;
+  return [node.name, ...path];
+}

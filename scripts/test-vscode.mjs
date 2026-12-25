@@ -1,0 +1,15 @@
+/** Uses HALO_VSCODE when set, otherwise downloads the current VS Code. */
+import { mkdtemp, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { runTests } from "@vscode/test-electron";
+
+const dir = await mkdtemp(join(tmpdir(), "halo-"));
+await mkdir(join(dir, "project"));
+delete process.env.ELECTRON_RUN_AS_NODE;
+await runTests({
+  vscodeExecutablePath: process.env.HALO_VSCODE,
+  extensionDevelopmentPath: resolve("."),
+  extensionTestsPath: resolve("dist/test/suite.js"),
+  launchArgs: [join(dir, "project"), `--user-data-dir=${join(dir, "data")}`, `--extensions-dir=${join(dir, "ext")}`, "--disable-extensions", "--disable-workspace-trust", "--password-store=basic", "--disable-gpu"],
+});

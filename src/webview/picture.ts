@@ -1,0 +1,90 @@
+import { totalCalls, type Language, type Picture } from "../shared/view";
+import { h } from "./dom";
+import { STRINGS } from "./strings";
+
+const SIZES = [10, 100, 1000];
+/** Past this, ticks stop being countable, so the rest is said in words. */
+const MAX_TICKS = 200;
+const format = (n: number) => n.toLocaleString("en-IN");
+
+/** Remembers the size the learner chose, for as long as they stay on one lesson. */
+let chosen: { lesson: string; size: number } | undefined;
+let drawn: string | undefined;
+
+export function renderPicture(picture: Picture, language: Language, lesson: string): HTMLElement {
+  if (picture.kind === "query") return renderQuery(picture, language);
+  const box = h("section", { class: "picture" });
+  const draw = () => box.replaceChildren(...renderCalls(picture, language, lesson, draw));
+  draw();
+  return box;
+}
+
+function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Language, lesson: string, redraw: () => void): HTMLElement[] {
+  const strings = STRINGS[language];
+  const size = chosen?.lesson === lesson ? chosen.size : picture.sampleSize;
+  const key = `${lesson}|${size}|${picture.rows.map((r) => r.repeats)}`;
+  // Fill in once per change, not on every redraw.
+  const fresh = drawn !== key;
+  drawn = key;
+
+  const rows = picture.rows.map((row) => {
+    const count = row.repeats ? size : 1;
+    const ticks = h("div", { class: "ticks", "aria-hidden": true });
+    for (let i = 0; i < Math.min(count, MAX_TICKS); i++) {
+      const tick = h("i");
+      tick.style.animationDelay = `${Math.min(i * 4, 400)}ms`;
+      ticks.append(tick);
+    }
+    return h(
+      "div",
+      { class: `calls${row.repeats ? " repeats" : ""}${fresh ? " fresh" : ""}` },
+      h("div", { class: "row" }, h("span", {}, `Line ${row.line}, ${row.label}`), h("span", {}, format(count))),
+      ticks,
+      count > MAX_TICKS && h("p", { class: "label" }, strings.more(format(count - MAX_TICKS))),
+    );
+  });
+
+  const sizes = h(
+    "div",
+    { class: "sizes", role: "group", "aria-label": strings.each(picture.items) },
+    h("span", { class: "label" }, strings.each(picture.items)),
+    ...SIZES.map((n) =>
+      h(
+        "button",
+        {
+          "aria-pressed": String(n === size),
+          "data-focus": `size-${n}`,
+          onclick: () => {
+            chosen = { lesson, size: n };
+            redraw();
+            document.querySelector<HTMLElement>(`[data-focus="size-${n}"]`)?.focus();
+          },
+        },
+        format(n),
+      ),
+    ),
+  );
+
+  return [
+    h(
+      "div",
+      { class: "count" },
+      h("div", {}, ...rows),
+      h("p", { class: "total", "aria-live": "polite" }, h("span", {}, picture.unit), h("b", {}, format(totalCalls(picture.rows, size)))),
+    ),
+    sizes,
+  ];
+}
+
+function renderQuery(picture: Extract<Picture, { kind: "query" }>, language: Language): HTMLElement {
+  const strings = STRINGS[language];
+  const at = picture.after.indexOf(picture.injected);
+  return h(
+    "section",
+    { class: "picture query" },
+    h("p", { class: "label" }, `${strings.typed} (${picture.caption})`),
+    h("code", {}, h("mark", {}, picture.injected)),
+    h("p", { class: "label" }, strings.becomes),
+    h("code", {}, picture.after.slice(0, at), h("mark", {}, picture.injected), picture.after.slice(at + picture.injected.length)),
+  );
+}

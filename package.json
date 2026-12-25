@@ -1,0 +1,127 @@
+{
+  "name": "halo-mentor",
+  "displayName": "Halo: learn the code your AI wrote",
+  "description": "A mentor for vibe coders. Halo asks about the code your agent just wrote, explains it in Hinglish, and lets you practise on a safe copy.",
+  "version": "0.1.0",
+  "publisher": "team-halo",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ujjwal160107/halo.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Education",
+    "Machine Learning",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "hinglish",
+    "sarvam",
+    "learn",
+    "mentor",
+    "ai agent"
+  ],
+  "icon": "media/mascot.png",
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "halo",
+          "title": "Halo",
+          "icon": "media/halo.svg"
+        }
+      ]
+    },
+    "views": {
+      "halo": [
+        {
+          "type": "webview",
+          "id": "halo.panel",
+          "name": "Mentor",
+          "icon": "media/halo.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "halo.open",
+        "title": "Open Mentor",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.scanFile",
+        "title": "Look at This File",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.openExample",
+        "title": "Try the Chai Store Example",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.setApiKey",
+        "title": "Add Sarvam API Key",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.removeApiKey",
+        "title": "Remove Sarvam API Key",
+        "category": "Halo"
+      }
+    ],
+    "configuration": {
+      "title": "Halo",
+      "properties": {
+        "halo.language": {
+          "type": "string",
+          "enum": [
+            "hinglish",
+            "english"
+          ],
+          "default": "hinglish",
+          "description": "The language Halo teaches in."
+        },
+        "halo.speakReplies": {
+          "type": "boolean",
+          "default": true,
+          "description": "Read Halo's replies aloud. Needs a Sarvam API key."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:vscode": "npm run build && node scripts/test-vscode.mjs",
+    "smoke": "node scripts/build.mjs && node dist/smoke.js",
+    "check": "npm run typecheck && npm test && npm run build",
+    "vscode:prepublish": "node scripts/build.mjs --production",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@babel/parser": "^8.1.9",
+    "@babel/types": "^8.1.8",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

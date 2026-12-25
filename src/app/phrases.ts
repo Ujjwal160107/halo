@@ -1,0 +1,60 @@
+import type { Line } from "../core/concept";
+import type { SarvamFailure } from "../sarvam/client";
+import type { Language, Verdict } from "../shared/view";
+
+type Both<T> = Record<Language, T>;
+const line = (text: string, speech = text): Line => ({ text, speech });
+
+/** How Halo opens a built-in reply. See "Voice" in DESIGN.md. */
+export const OPENERS: Both<Record<Verdict, Line>> = {
+  hinglish: {
+    correct: line("Bilkul sahi.", "बिल्कुल सही।"),
+    partial: line("Aadha sahi hai.", "आधा सही है।"),
+    incorrect: line("Achha guess, par dekho.", "अच्छा guess, पर देखो।"),
+    unsure: line("Koi baat nahi, saath mein dekhte hain.", "कोई बात नहीं, साथ में देखते हैं।"),
+    ungraded: line("Apne jawab ko isse milao.", "अपने जवाब को इससे मिलाओ।"),
+  },
+  english: {
+    correct: line("Exactly right."),
+    partial: line("Half right."),
+    incorrect: line("Good guess, but look closer."),
+    unsure: line("No problem, let's look together."),
+    ungraded: line("Compare your answer with this."),
+  },
+};
+
+export const FAILURES: Both<Record<SarvamFailure, string>> = {
+  hinglish: {
+    key: "Sarvam ne key accept nahi ki. Command palette se nayi key daalo.",
+    credits: "Sarvam credits khatam ho gaye. Tab tak built-in lesson chalega.",
+    busy: "Sarvam abhi busy hai. Yeh built-in jawab hai, thodi der mein phir try karo.",
+    offline: "Internet nahi mil raha. Yeh built-in jawab hai.",
+    rejected: "Sarvam se sahi jawab nahi aaya. Yeh built-in jawab hai.",
+  },
+  english: {
+    key: "Sarvam did not accept the key. Add a new one from the command palette.",
+    credits: "Your Sarvam credits have run out. Built-in lessons still work.",
+    busy: "Sarvam is busy. This is the built-in answer; try again shortly.",
+    offline: "No connection. This is the built-in answer.",
+    rejected: "Sarvam did not send a usable answer. This is the built-in one.",
+  },
+};
+
+export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; heardNothing: string; followUpFailed: string; badSyntax: string; challengeBody: string }> = {
+  hinglish: {
+    followUpNeedsKey: "Aage ke sawaalon ke liye Sarvam key chahiye.",
+    voiceNeedsKey: "Bolkar jawab dene ke liye Sarvam key chahiye. Tab tak type kar sakte ho.",
+    heardNothing: "Kuch sunai nahi diya. Phir se bolo ya type karo.",
+    followUpFailed: "Abhi jawab nahi mil paaya. Thodi der mein phir poocho.",
+    badSyntax: "Code abhi adhoora lag raha hai. Brackets check karo.",
+    challengeBody: "Sandbox is file ki safe copy hai. Asli code nahi badlega.",
+  },
+  english: {
+    followUpNeedsKey: "Follow-up questions need a Sarvam key.",
+    voiceNeedsKey: "Answering by voice needs a Sarvam key. You can type for now.",
+    heardNothing: "I did not hear anything. Try again or type.",
+    followUpFailed: "I could not get an answer just now. Ask again shortly.",
+    badSyntax: "The code looks unfinished. Check your brackets.",
+    challengeBody: "The sandbox is a safe copy of this file. Your code will not change.",
+  },
+};

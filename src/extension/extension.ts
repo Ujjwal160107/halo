@@ -1,0 +1,197 @@
+import * as vscode from "vscode";
+import { Mentor } from "../app/mentor";
+import { Session, type Host, type Settings, type Store } from "../app/session";
+import type { Finding } from "../core/concept";
+import type { Progress } from "../core/progress";
+import { detect } from "../core/registry";
+import { SarvamClient } from "../sarvam/client";
+import type { FromView, ViewState } from "../shared/view";
+import { Highlights } from "./highlights";
+import { Panel } from "./panel";
+import { startRecording } from "./recorder";
+import { Sandbox } from "./sandbox";
+
+const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
+const IGNORED = /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.[^/]+)\/|\.d\.[mc]?ts$|\.min\.js$|\.(test|spec)\.\w+$/;
+const MAX_BYTES = 300_000;
+const SECRET = "halo.sarvamKey";
+
+/** Returned for tests that run inside VS Code. */
+export interface HaloApi {
+  state(): ViewState | undefined;
+  send(message: FromView): Promise<void>;
+}
+
+export async function activate(context: vscode.ExtensionContext): Promise<HaloApi> {
+  let apiKey = await context.secrets.get(SECRET);
+  let latest: ViewState | undefined;
+
+  const settings = (): Settings => {
+    const config = vscode.workspace.getConfiguration("halo");
+    return {
+      language: config.get("language", "hinglish"),
+      speakReplies: config.get("speakReplies", true),
+      hasKey: !!apiKey,
+    };
+  };
+
+  const highlights = new Highlights();
+  const sandbox = new Sandbox(vscode.Uri.joinPath(context.globalStorageUri, "sandbox"));
+  const panel = new Panel(context.extensionUri, (message) => void handle(message));
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  status.command = "halo.open";
+
+  const host: Host = {
+    render(state) {
+      latest = state;
+      panel.render(state);
+      const lessons = state.waiting + (state.lesson && !state.lesson.answered ? 1 : 0);
+      status.text = lessons === 0 ? "Halo" : `Halo: ${lessons} ${lessons === 1 ? "lesson" : "lessons"}`;
+      status.tooltip = "Open Halo";
+      status.show();
+    },
+    level: (level) => panel.send({ type: "level", level }),
+    play: (audio) => panel.send({ type: "play", audio }),
+    silence: () => panel.send({ type: "stop" }),
+    highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
+    openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
+    record: startRecording,
+  };
+
+  const store: Store = {
+    progress: () => context.globalState.get<Progress>("progress", {}),
+    saveProgress: (progress) => void context.globalState.update("progress", progress),
+    finished: () => context.workspaceState.get<string[]>("finished", []),
+    // Old lessons rarely come back; keep the list from growing for ever.
+    saveFinished: (ids) => void context.workspaceState.update("finished", ids.slice(-500)),
+  };
+
+  // An environment variable, not a setting: a cloned project must not be able to redirect the key.
+  const mentor = new Mentor(() => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined));
+  const session = new Session(host, mentor, store, settings());
+
+  async function look(uri: vscode.Uri): Promise<boolean> {
+    if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
+    if (IGNORED.test(vscode.workspace.asRelativePath(uri))) return false;
+    try {
+      const bytes = await vscode.workspace.fs.readFile(uri);
+      if (bytes.byteLength > MAX_BYTES) return false;
+      const source = new TextDecoder().decode(bytes);
+      const findings = detect(source, nameOf(uri));
+      if (!findings) return false;
+      session.fileChanged(nameOf(uri), source, findings);
+      return true;
+    } catch {
+      return false; // Deleted between the event and the read.
+    }
+  }
+
+  async function showCode(): Promise<void> {
+    const lesson = latest?.lesson;
+    if (!lesson) return;
+    const at = new vscode.Position(lesson.line - 1, 0);
+    await vscode.window.showTextDocument(vscode.Uri.parse(lesson.file), { selection: new vscode.Range(at, at), preserveFocus: true });
+  }
+
+  async function handle(message: FromView): Promise<void> {
+    const config = vscode.workspace.getConfiguration("halo");
+    switch (message.type) {
+      case "answer": return session.submit(message.text);
+      case "reveal": return session.reveal();
+      case "hear": return session.hear();
+      case "mic": return session.toggleMic();
+      case "sandbox": return session.openSandbox();
+      case "next":
+        session.next();
+        return showCode();
+      case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
+      case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
+      case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");
+      case "example": return void vscode.commands.executeCommand("halo.openExample");
+    }
+  }
+
+  const pending = new Map<string, NodeJS.Timeout>();
+  /** Agents write a file several times in a row; wait for it to settle. */
+  const lookSoon = (uri: vscode.Uri) => {
+    const key = uri.toString();
+    clearTimeout(pending.get(key));
+    pending.set(key, setTimeout(() => (pending.delete(key), void look(uri)), 600));
+  };
+
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}");
+  const command = (name: string, run: () => unknown) => vscode.commands.registerCommand(name, run);
+
+  context.subscriptions.push(
+    highlights,
+    status,
+    watcher,
+    { dispose: () => (pending.forEach(clearTimeout), session.dispose()) },
+    watcher.onDidChange(lookSoon),
+    watcher.onDidCreate(lookSoon),
+    vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.onDidChangeVisibleTextEditors(() => highlights.refresh()),
+    vscode.workspace.onDidSaveTextDocument((document) => {
+      const finding = sandbox.findingFor(document.uri);
+      if (finding) session.sandboxSaved(finding, document.getText());
+      // Files outside the workspace, such as the example, have no watcher.
+      else if (!vscode.workspace.getWorkspaceFolder(document.uri)) lookSoon(document.uri);
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("halo")) session.configure(settings());
+    }),
+    context.secrets.onDidChange(async (event) => {
+      if (event.key !== SECRET) return;
+      apiKey = await context.secrets.get(SECRET);
+      session.configure(settings());
+    }),
+
+    command("halo.open", async () => {
+      await vscode.commands.executeCommand(`${Panel.id}.focus`);
+      await showCode();
+    }),
+    command("halo.scanFile", async () => {
+      const uri = vscode.window.activeTextEditor?.document.uri;
+      if (!uri) return void vscode.window.showInformationMessage("Halo: open a JavaScript or TypeScript file first.");
+      await vscode.window.activeTextEditor?.document.save();
+      const read = await look(uri);
+      if (session.focusFile(nameOf(uri))) return vscode.commands.executeCommand(`${Panel.id}.focus`);
+      void vscode.window.showInformationMessage(
+        read ? "Halo: nothing new to teach in this file." : "Halo: I can only read JavaScript and TypeScript files that parse.",
+      );
+    }),
+    command("halo.openExample", async () => {
+      const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store");
+      await vscode.workspace.fs.copy(vscode.Uri.joinPath(context.extensionUri, "examples", "chai-store"), target, { overwrite: true });
+      const orders = vscode.Uri.joinPath(target, "src", "services", "orders.ts");
+      // Trying the example again should start it again.
+      store.saveFinished(store.finished().filter((id) => !id.includes(nameOf(target))));
+      await vscode.window.showTextDocument(orders, { preview: false });
+      await look(orders);
+      session.focusFile(nameOf(orders));
+      for (const name of ["customers.ts", "payments.ts", "delivery.ts"]) {
+        await look(vscode.Uri.joinPath(target, "src", "services", name));
+      }
+      await vscode.commands.executeCommand(`${Panel.id}.focus`);
+    }),
+    command("halo.setApiKey", async () => {
+      const key = await vscode.window.showInputBox({
+        title: "Sarvam API key",
+        prompt: "Create one at indus.sarvam.ai/key-management. Halo keeps it in your system's secure storage.",
+        password: true,
+        ignoreFocusOut: true,
+        validateInput: (value) => (value.trim() ? undefined : "Paste your key here."),
+      });
+      if (key) await context.secrets.store(SECRET, key.trim());
+    }),
+    command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
+  );
+
+  session.render();
+  if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
+  return { state: () => latest, send: handle };
+}
+
+/** Findings are keyed by the full address, so two files with one name never mix. */
+const nameOf = (uri: vscode.Uri) => uri.toString();
+const uriOf = (finding: Finding) => vscode.Uri.parse(finding.file);
