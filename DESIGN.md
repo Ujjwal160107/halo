@@ -1,0 +1,89 @@
+# Halo design system
+
+Source of truth: the [Checkpoint 1 mockup](docs/checkpoints/halo-checkpoint.png). Tokens live in
+`src/webview/style.css`; change them there and here together.
+
+## Character
+
+A calm friend with a lamp, sitting next to your editor. Warm charcoal room, one butter-yellow light.
+**The yellow is the light: it falls only on the thing you should look at now.** If two things are yellow,
+they must be the same idea in two places, such as line 14 and its hundred ticks.
+
+## Colour
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--panel` | `#242320` | `#fbf7ee` | Panel background |
+| `--raise` | `#1d1d1b` | `#f1eadb` | Input, inset areas |
+| `--line` | `#35332e` | `#ddd3bf` | Dividers |
+| `--ivory` | `#f4ecdc` | `#2b2721` | Primary text |
+| `--soft` | `#cfc6b5` | `#4c463b` | Learner's words, secondary text |
+| `--muted` | `#a29a8b` | `#6b6353` | Labels |
+| `--butter` | `#f6d277` | `#7d5600` | The one thing to look at |
+| `--butter-fill` | `#f6d277` | `#f6d277` | Primary button, ticks |
+| `--ink` | `#2a210c` | `#2a210c` | Text on butter fill |
+
+The panel follows VS Code's light or dark theme. In high contrast it uses VS Code's own colours.
+Right and wrong are never shown by colour alone; the words say it.
+
+## Type
+
+**Anek Latin** and **Anek Devanagari**, bundled, because Hinglish mixes both scripts in one sentence and they
+are drawn as one family. Code uses the editor's font.
+
+| Role | Size | Weight |
+|---|---|---|
+| Question | 22–29px, scales with the panel | 600 |
+| Explanation | 17px / 1.45 | 400 |
+| Learner's words | 17px / 1.45, `--soft` | 400 |
+| Label | 14px, `--muted` | 400 |
+| Total | 52–76px, tabular figures | 600 |
+
+Sentence case everywhere. No all-caps labels.
+
+## Layout
+
+- One column, 20px gutters (34px when the panel is wider than 480px). No cards: sections are separated by space or one line.
+- Order never changes: **question, conversation, picture, challenge, dock.**
+- The dock (mic and text input) is always visible at the bottom.
+- Must work from 260px wide. The total moves below the ticks under 420px.
+
+## Components
+
+**Mascot.** Pixel art at whole-number scales with `image-rendering: pixelated`. Appears once per screen, beside
+the question or on the empty screen. Floats gently; stays still under reduced motion. It never blocks content.
+
+**Ticks.** One tick is one trip to the database. Never decorative. Ivory runs once, butter repeats. More than 200 are
+summarised in words, so a tick always equals exactly one trip.
+
+**Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
+**only after** the learner answers, because they give the answer away.
+
+**Mic.** Outline when idle, filled when listening. The waveform shows real input level, never a fake animation.
+
+**Primary button.** One per screen, butter fill, says what happens: "Try a fix in sandbox".
+
+## Voice
+
+| Moment | Halo says |
+|---|---|
+| Correct | Bilkul sahi. *Then the reason.* |
+| Partly right | Aadha sahi hai. *Then the missing half.* |
+| Wrong | Achha guess. *Then walks the first two steps.* |
+| Doesn't know | Koi baat nahi. *Then starts smaller.* |
+| Nothing to teach | Code likhte raho. Kuch seekhne layak dikha toh bataunga. |
+
+- "Tum", never "aap" or "tu". Hinglish keeps technical words in English.
+- Two or three short sentences per turn. One idea.
+- Never scolds, never says "obviously", never celebrates with confetti.
+- Errors say what happened and what to do next.
+
+## Motion
+
+Two moments only: the mascot's float, and ticks filling in once after an answer (under 600ms).
+Both are off under `prefers-reduced-motion`.
+
+## Accessibility
+
+Text contrast at least 4.5:1. Every control has a visible focus ring and a label. New Halo turns are announced
+through a polite live region. Everything voice can do, the keyboard can do.
