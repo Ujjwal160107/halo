@@ -6,14 +6,14 @@ Hackathon closes at 12 AM IST on 30 December, so **29 December is the last full 
 
 Goal: a learner saves code, answers a question about it, sees why, and fixes a copy.
 
-- [ ] Concept engine with four concepts
-- [ ] Halo panel following `DESIGN.md`
-- [ ] Editor highlights that do not give away the answer
-- [ ] Sarvam client: Saaras, Sarvam 105B, Prism, Transliterate, Bulbul
-- [ ] Voice and typed answers, with an offline fallback
-- [ ] Sandbox copy that is re-checked on save
-- [ ] Progress that survives a reload
-- [ ] Unit tests, a test inside real VS Code, CI, installable VSIX
+- [x] Concept engine with four concepts
+- [x] Halo panel following `DESIGN.md`
+- [x] Editor highlights that do not give away the answer
+- [x] Sarvam client: Saaras, Sarvam 105B, Prism, Transliterate, Bulbul
+- [x] Voice and typed answers, with an offline fallback
+- [x] Sandbox copy that is re-checked on save
+- [x] Progress that survives a reload
+- [x] Unit tests, a test inside real VS Code, CI, installable VSIX
 - [ ] Live check with a real Sarvam key
 
 ## Phase 2: production simulator (27 Dec)

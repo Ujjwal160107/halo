@@ -19,7 +19,7 @@ export interface Host {
   highlight(finding: Finding | undefined, notes: Lesson["notes"]): void;
   openSandbox(finding: Finding): Promise<void>;
   /** Rejects with a message the learner can act on. */
-  record(onLevel: (level: number) => void, onLimit: () => void): Promise<Recording>;
+  record(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording>;
 }
 
 export interface Store {
@@ -43,6 +43,8 @@ interface Active {
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
 }
+
+class MicrophoneError extends Error {}
 
 /** Owns the current lesson and decides what happens next. No VS Code, no HTTP. */
 export class Session {
@@ -235,7 +237,9 @@ export class Session {
     this.recording = undefined;
     this.setActivity("transcribing");
     try {
-      const { wav, seconds } = await recording.stop();
+      const { wav, seconds } = await recording.stop().catch((error: Error) => {
+        throw new MicrophoneError(error.message);
+      });
       const text = seconds < 0.4 ? "" : await this.mentor.transcribe(this.context(active), wav);
       if (epoch !== this.epoch) return;
       this.activity = "idle";
@@ -245,7 +249,10 @@ export class Session {
       if (epoch !== this.epoch) return;
       const failure = failureOf(error);
       const { language } = this.settings;
-      this.notice = failure === "key" || failure === "credits" ? FAILURES[language][failure] : NOTICES[language].heardNothing;
+      this.notice =
+        error instanceof MicrophoneError ? `${NOTICES[language].micFailed} (${error.message.trim()})`
+        : failure === "key" || failure === "credits" ? FAILURES[language][failure]
+        : NOTICES[language].notTranscribed;
     }
     this.setActivity("idle");
   }

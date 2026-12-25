@@ -9,7 +9,7 @@ const SAMPLE = 100;
 interface Read extends DatabaseRead {
   node: Node;
   scope: Scope;
-  loop?: { node: Node; items: string };
+  loop?: { node: Node; items: string; goesThroughList: boolean };
 }
 
 function databaseReads(file: ParsedFile): Read[] {
@@ -25,7 +25,7 @@ function databaseReads(file: ParsedFile): Read[] {
       ...read,
       node,
       scope: enclosingScope(parents),
-      loop: grows ? { node: loop.node, items: pluralName(loop.over) } : undefined,
+      loop: grows ? { node: loop.node, items: pluralName(loop.over), goesThroughList: !!loop.over } : undefined,
     });
   });
   return reads;
@@ -42,7 +42,7 @@ export const nPlusOne: Concept = {
     const findings: Finding[] = [];
     const seen = new Set<Node>();
     for (const read of reads) {
-      if (!read.loop || isBatch(read.loop.items) || seen.has(read.loop.node)) continue;
+      if (!read.loop?.goesThroughList || isBatch(read.loop.items) || seen.has(read.loop.node)) continue;
       seen.add(read.loop.node);
       const together = reads.filter((r) => r.scope.node === read.scope.node && (!r.loop || r.loop.node === read.loop!.node));
       const calls: CallRow[] = together.map((r) => ({
@@ -136,7 +136,7 @@ export const nPlusOne: Concept = {
   callsAfterFix(file, finding) {
     return databaseReads(file)
       .filter((r) => r.scope.name === finding.scopeName)
-      .map((r) => ({ line: r.node.loc!.start.line, label: label(r), repeats: !!r.loop }));
+      .map((r) => ({ line: r.node.loc!.start.line, label: label(r), repeats: !!r.loop && !isBatch(r.loop.items) }));
   },
 };
 

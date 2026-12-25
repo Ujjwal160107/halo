@@ -14,6 +14,20 @@ async function until<T>(what: string, check: () => T | undefined | false): Promi
   throw new Error(`Timed out waiting for ${what}`);
 }
 
+/** VS Code needs a moment after opening a folder before it reports changes made by other programs. */
+async function watcherReady(root: string): Promise<void> {
+  let ready = false;
+  const watcher = vscode.workspace.createFileSystemWatcher("**/canary.txt");
+  watcher.onDidCreate(() => (ready = true));
+  watcher.onDidChange(() => (ready = true));
+  for (let i = 0; i < 40 && !ready; i++) {
+    await writeFile(join(root, "canary.txt"), String(i));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  watcher.dispose();
+  assert.ok(ready, "the file watcher never started");
+}
+
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension<HaloApi>("team-halo.halo-mentor")!;
   const halo = await extension.activate();
@@ -21,6 +35,7 @@ export async function run(): Promise<void> {
   const root = vscode.workspace.workspaceFolders![0]!.uri.fsPath;
   const orders = await readFile(join(extension.extensionPath, "examples/chai-store/src/services/orders.ts"), "utf8");
   assert.equal(lesson(), undefined);
+  await watcherReady(root);
 
   // An agent writes files without ever opening them in the editor.
   await mkdir(join(root, "src"), { recursive: true });

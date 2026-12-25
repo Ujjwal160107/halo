@@ -40,11 +40,13 @@ export const FAILURES: Both<Record<SarvamFailure, string>> = {
   },
 };
 
-export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; heardNothing: string; followUpFailed: string; badSyntax: string; challengeBody: string }> = {
+export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; heardNothing: string; notTranscribed: string; micFailed: string; followUpFailed: string; badSyntax: string; challengeBody: string }> = {
   hinglish: {
     followUpNeedsKey: "Aage ke sawaalon ke liye Sarvam key chahiye.",
     voiceNeedsKey: "Bolkar jawab dene ke liye Sarvam key chahiye. Tab tak type kar sakte ho.",
     heardNothing: "Kuch sunai nahi diya. Phir se bolo ya type karo.",
+    notTranscribed: "Awaaz samajh nahi paaya. Phir se bolo ya type karo.",
+    micFailed: "Mic nahi chala. Tab tak type kar sakte ho.",
     followUpFailed: "Abhi jawab nahi mil paaya. Thodi der mein phir poocho.",
     badSyntax: "Code abhi adhoora lag raha hai. Brackets check karo.",
     challengeBody: "Sandbox is file ki safe copy hai. Asli code nahi badlega.",
@@ -53,6 +55,8 @@ export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; he
     followUpNeedsKey: "Follow-up questions need a Sarvam key.",
     voiceNeedsKey: "Answering by voice needs a Sarvam key. You can type for now.",
     heardNothing: "I did not hear anything. Try again or type.",
+    notTranscribed: "I could not make that out. Try again or type.",
+    micFailed: "The microphone did not work. You can type for now.",
     followUpFailed: "I could not get an answer just now. Ask again shortly.",
     badSyntax: "The code looks unfinished. Check your brackets.",
     challengeBody: "The sandbox is a safe copy of this file. Your code will not change.",

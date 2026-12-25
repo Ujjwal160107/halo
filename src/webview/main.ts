@@ -83,8 +83,9 @@ function render(before: ViewState | undefined): void {
     main.scrollTop = 0;
     input.value = "";
   } else if (lesson && lesson.turns.length > before!.lesson!.turns.length) {
-    // Bring the learner's own words to the top so the reply appears right below them.
-    main.querySelector(".turn.you:last-of-type, .turn.halo:last-of-type")?.scrollIntoView({ block: "nearest" });
+    main.querySelector(".turn:last-child")?.scrollIntoView({ block: "nearest" });
+  } else if (lesson?.challenge && lesson.challenge.status !== before!.lesson!.challenge?.status) {
+    main.querySelector(".challenge")?.scrollIntoView({ block: "nearest" });
   }
 }
 

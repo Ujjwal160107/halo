@@ -1,5 +1,5 @@
 import type * as t from "@babel/types";
-import { calleePath } from "./ast";
+import { calleePath, isFunction } from "./ast";
 
 const CLIENT = /^(db|prisma|orm|knex|pool|conn|connection|database|tx|trx|sequelize|entityManager)$/i;
 const CLIENT_SUFFIX = /(Repository|Repo|Model|Db|Prisma|Pool)$/;
@@ -16,6 +16,8 @@ export interface DatabaseRead {
 export function databaseRead(call: t.CallExpression): DatabaseRead | undefined {
   const path = calleePath(call);
   if (!path || path.length < 2) return undefined;
+  // `userDb.inventory.find((i) => ...)` searches an array already in memory.
+  if (call.arguments[0] && isFunction(call.arguments[0])) return undefined;
   const method = path.at(-1)!;
   const owners = path.slice(0, -1);
   const last = owners.at(-1)!;

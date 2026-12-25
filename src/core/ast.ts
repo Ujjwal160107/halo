@@ -54,7 +54,7 @@ export function isFunction(node: Node): boolean {
 
 export interface Loop {
   node: Node;
-  /** The thing being looped over, when the loop names one. */
+  /** The list being looped over. Missing for retry and paging loops, which do not go through a list. */
   over?: Node;
   /** True for `for` loops, where an await holds up the next turn. */
   sequential: boolean;
@@ -72,7 +72,8 @@ export function enclosingLoop(node: Node, parents: readonly Node[]): Loop | unde
       if (parent.type === "ForOfStatement" || parent.type === "ForInStatement") {
         return { node: parent, over: parent.right, sequential: true };
       }
-      if (/^(For|While|DoWhile)Statement$/.test(parent.type)) return { node: parent, sequential: true };
+      if (parent.type === "ForStatement") return { node: parent, over: indexedList(parent), sequential: true };
+      if (/^(While|DoWhile)Statement$/.test(parent.type)) return { node: parent, sequential: true };
     }
     if (isFunction(parent)) {
       const call = parents[i - 1];
@@ -88,6 +89,28 @@ export function enclosingLoop(node: Node, parents: readonly Node[]): Loop | unde
     child = parent;
   }
   return undefined;
+}
+
+/** `xs` in `for (let i = 0; i < xs.length; i++)`. Steps bigger than one are batches, not single items. */
+function indexedList(loop: t.ForStatement): Node | undefined {
+  if (loop.update?.type !== "UpdateExpression" || loop.test?.type !== "BinaryExpression") return undefined;
+  return [loop.test.left, loop.test.right]
+    .filter((side) => side.type === "MemberExpression")
+    .find((side) => side.property.type === "Identifier" && side.property.name === "length")?.object;
+}
+
+/** True when the loop can end early, so whether a turn runs depends on the turns before it. */
+export function stopsEarly(loop: Node): boolean {
+  let stops = false;
+  walk(loop, (node, parents) => {
+    if (node.type !== "ReturnStatement" && node.type !== "BreakStatement") return;
+    const inside = parents.slice(1);
+    if (inside.some(isFunction)) return;
+    const endsSomethingElse =
+      node.type === "BreakStatement" && !node.label && inside.some((p) => p.type === "SwitchStatement" || /^(For|While|DoWhile)/.test(p.type));
+    stops ||= !endsSomethingElse;
+  });
+  return stops;
 }
 
 export interface Scope {

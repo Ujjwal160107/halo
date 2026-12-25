@@ -42,6 +42,10 @@ describe("n-plus-one", () => {
   it.each([
     ["the loop header", "async function f(){ for (const o of await db.order.findMany()) { use(o) } }"],
     ["array find", "function f(xs, ys){ for (const x of xs) { ys.find((y) => y.id === x) } }"],
+    ["array find on something named like a database", "function f(names, userDb){ return names.map((n) => userDb.inventory.find((i) => i.name === n)) }"],
+    ["a paging loop", "async function f(){ while (true) { const page = await db.user.findMany({ cursor }); if (!page.length) break; } }"],
+    ["a retry loop", "async function f(){ for (let i = 0; i < MAX_ATTEMPTS; i++) { await db.user.findFirst({}) } }"],
+    ["an indexed batch", "async function f(ids){ for (let i = 0; i < ids.length; i += 50) { await db.user.findMany(ids.slice(i, i + 50)) } }"],
     ["a batched loop", "async function f(chunks){ for (const chunk of chunks) { await db.user.findMany({ where: { id: { in: chunk } } }) } }"],
     ["a fixed list", "async function f(){ for (const r of ['a', 'b']) { await db.role.findUnique({ where: { r } }) } }"],
     ["a function only defined in the loop", "function f(xs){ for (const x of xs) { on(x, function click(){ db.user.findMany() }) } }"],
@@ -57,6 +61,22 @@ describe("n-plus-one", () => {
   it("keeps the same id when lines move", () => {
     expect(first("\n\n\n" + example("orders.ts")).id).toBe(first(example("orders.ts")).id);
   });
+});
+
+it("ignores minified bundles", () => {
+  expect(ids(`try { a() } catch {} // ${"x".repeat(5000)}`)).toEqual([]);
+});
+
+describe("requests in a loop that can stop early", () => {
+  const loop = (body: string) => `async function f(urls){ for (const url of urls) { const res = await fetch(url); ${body} } }`;
+  it.each([
+    ["return", "if (res.ok) return res;"],
+    ["break", "if (res.ok) break;"],
+  ])("ignores a loop that ends with %s", (_, body) => expect(ids(loop(body))).toEqual([]));
+  it.each([
+    ["a return in a callback", "list.map((x) => { return x; });"],
+    ["a break in a switch", "switch (res.status) { case 200: break; }"],
+  ])("still reports %s", (_, body) => expect(ids(loop(body))).toEqual(["sequential-requests"]));
 });
 
 describe("checking an N+1 fix", () => {
@@ -78,6 +98,14 @@ describe("checking an N+1 fix", () => {
   it("does not accept Promise.all, which still runs 100 queries", () => {
     const parallel = source.replace(loop, "await Promise.all(orders.map((o) => db.customer.findUnique({ where: { id: o.customerId } })));\n");
     expect(checkFix(parallel, finding)).toBe("still-there");
+  });
+  it("is not fooled by turning the loop into a while loop", () => {
+    const disguised = source.replace(loop, "while (orders.length) { const o = orders.pop(); await db.customer.findUnique({ where: { id: o.customerId } }); }\n");
+    expect(checkFix(disguised, finding)).toBe("still-there");
+  });
+  it("accepts batches of ids", () => {
+    const batched = source.replace(loop, "for (const batch of batches) { await db.customer.findMany({ where: { id: { in: batch } } }); }\n");
+    expect(checkFix(batched, finding)).toBe("fixed");
   });
   it("notices when the lookup was just deleted", () => expect(checkFix(source.replace(loop, ""), finding)).toBe("removed"));
   it("reports broken syntax", () => expect(checkFix(source + "}}", finding)).toBe("syntax"));

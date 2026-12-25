@@ -1,4 +1,4 @@
-import { calleePath, enclosingLoop, enclosingScope, walk, type Node, type ParsedFile } from "../ast";
+import { calleePath, enclosingLoop, enclosingScope, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, type Concept, type Finding } from "../concept";
 import { isBatch, pluralName, singular } from "../names";
 import { same } from "./n-plus-one";
@@ -23,6 +23,8 @@ export const sequentialRequests: Concept = {
       const loop = enclosingLoop(node, parents);
       // `while` loops usually page through results, where each request needs the last one.
       if (!loop?.sequential || !loop.over || loop.over.type === "ArrayExpression") return;
+      // Trying servers until one answers has to happen in order.
+      if (stopsEarly(loop.node)) return;
       const items = pluralName(loop.over);
       if (isBatch(items)) return;
       const line = node.loc!.start.line;

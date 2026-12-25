@@ -183,6 +183,15 @@ describe("with Sarvam", () => {
   });
 });
 
+it("says why the microphone failed and lets the learner carry on", async () => {
+  const t = setup();
+  t.host.record = async () => ({ stop: async () => { throw new Error("device busy"); } });
+  t.change("orders.ts", orders);
+  await t.session.toggleMic();
+  await t.session.toggleMic();
+  expect(t.state).toMatchObject({ activity: "idle", notice: expect.stringContaining("device busy") });
+});
+
 describe("the queue", () => {
   it("counts fixing the real file", () => {
     const t = setup({ key: false });

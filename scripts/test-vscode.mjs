@@ -1,4 +1,4 @@
-/** Uses HALO_VSCODE when set, otherwise downloads the current VS Code. */
+/** On Linux run it under xvfb-run, so no window appears on your desktop. Uses HALO_VSCODE when set, otherwise downloads the current VS Code. */
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,5 +11,5 @@ await runTests({
   vscodeExecutablePath: process.env.HALO_VSCODE,
   extensionDevelopmentPath: resolve("."),
   extensionTestsPath: resolve("dist/test/suite.js"),
-  launchArgs: [join(dir, "project"), `--user-data-dir=${join(dir, "data")}`, `--extensions-dir=${join(dir, "ext")}`, "--disable-extensions", "--disable-workspace-trust", "--password-store=basic", "--disable-gpu"],
+  launchArgs: [join(dir, "project"), `--user-data-dir=${join(dir, "data")}`, `--extensions-dir=${join(dir, "ext")}`, "--disable-extensions", "--disable-workspace-trust", "--password-store=basic", "--disable-gpu", ...(process.platform === "linux" ? ["--ozone-platform=x11"] : [])],
 });

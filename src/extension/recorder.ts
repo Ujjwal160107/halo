@@ -25,10 +25,10 @@ const HELP: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Halo needs sox or ffmpeg to use your microphone (brew install sox). You can type instead.",
 };
 
-export async function startRecording(onLevel: (level: number) => void, onLimit: () => void): Promise<Recording> {
+export async function startRecording(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording> {
   for (const { command, args } of RECORDERS[process.platform] ?? []) {
     const child = await tryStart(command, args);
-    if (child) return capture(child, onLevel, onLimit);
+    if (child) return capture(child, onLevel, onEnd);
   }
   throw new Error(HELP[process.platform] ?? "Voice is not available on Windows yet. You can type instead.");
 }
@@ -41,7 +41,7 @@ function tryStart(command: string, args: string[]): Promise<ChildProcessWithoutN
   });
 }
 
-function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number) => void, onLimit: () => void): Recording {
+function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number) => void, onEnd: () => void): Recording {
   const chunks: Buffer[] = [];
   let problem = "";
   child.stdout.on("data", (chunk: Buffer) => {
@@ -50,10 +50,18 @@ function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number)
   });
   child.stderr.on("data", (text: Buffer) => (problem = (problem + text).slice(0, 300)));
   child.on("error", (error) => (problem = error.message));
-  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
-  const limit = setTimeout(onLimit, LIMIT_SECONDS * 1000);
+  let stopping = false;
+  const closed = new Promise<void>((resolve) =>
+    child.once("close", () => {
+      resolve();
+      // It gave up by itself, for example because no microphone is connected.
+      if (!stopping) onEnd();
+    }),
+  );
+  const limit = setTimeout(onEnd, LIMIT_SECONDS * 1000);
   return {
     async stop() {
+      stopping = true;
       clearTimeout(limit);
       child.kill("SIGTERM");
       const force = setTimeout(() => child.kill("SIGKILL"), 1500);

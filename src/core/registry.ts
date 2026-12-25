@@ -15,8 +15,12 @@ export function conceptById(id: string): Concept {
   return concept;
 }
 
+/** Bundled output. Nobody writes lines this long, so there is nothing in it to learn from. */
+const MINIFIED = /[^\n]{5000}/;
+
 /** Undefined means the file does not parse, which is different from having nothing to teach. */
 export function detect(source: string, fileName: string): Finding[] | undefined {
+  if (MINIFIED.test(source)) return [];
   const file = parseSource(source, fileName);
   return file && CONCEPTS.flatMap((concept) => concept.detect(file, fileName));
 }
@@ -33,6 +37,9 @@ export function checkFix(source: string, finding: Finding): FixResult {
   if (!file) return "syntax";
   const concept = conceptById(finding.conceptId);
   const remaining = concept.detect(file, finding.file).filter((f) => f.scopeName === finding.scopeName);
-  if (remaining.length > 0) return "still-there";
+  // Catches a rewrite that `detect` is too careful to report, such as `for` turned into `while`.
+  const repeated = new Set(finding.calls.filter((c) => c.repeats).map((c) => c.label));
+  const stillRepeats = concept.callsAfterFix?.(file, finding).some((c) => c.repeats && repeated.has(c.label));
+  if (remaining.length > 0 || stillRepeats) return "still-there";
   return concept.stillDoesTheJob(file, finding) ? "fixed" : "removed";
 }

@@ -16,7 +16,7 @@
 │                  progress        ▼                                          │
 │                              src/sarvam ───────────► api.sarvam.ai          │
 └──────────┬──────────────────────────────────────────────────────────────────┘
-           │ ViewState (one way) · ViewAction (other way)
+           │ ViewState (one way) · FromView (other way)  
            ▼
       src/webview   draws state, plays audio, holds no logic and no key
 ```
@@ -35,7 +35,8 @@ One file in `src/core/concepts/` implementing `Concept`, and one line in `regist
 
 - `detect` finds it in a parsed file
 - `lesson` returns the question, facts, explanation, picture and challenge
-- `verifyFix` says whether edited code really solves it
+- `stillDoesTheJob` tells a real fix from deleted code
+- `callsAfterFix` (optional) counts what the edited code costs, for the "after" picture
 
 Nothing else changes. No branch elsewhere mentions a concept by name.
 
@@ -59,6 +60,8 @@ Nothing else changes. No branch elsewhere mentions a concept by name.
 | Non-reasoning 105B variant | A silent pause ruins a conversation | Less depth, so facts are supplied |
 | Microphone in the extension host | VS Code webviews cannot use the microphone | Needs `arecord`, `sox` or `ffmpeg`; Windows is typed-only for now |
 | File watcher first, agent hooks later | Works with every agent on day one | Cannot tell whether a person or an agent made the edit |
+| Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
+| Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |
 | Whole-state messages to the webview | One render path, no drift | Slightly more data per update |
 | Plain DOM in the webview | One screen does not need a framework | Hand-written rendering |
 

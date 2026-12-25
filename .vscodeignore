@@ -1,0 +1,12 @@
+**
+!dist/extension.js
+!dist/webview.js
+!dist/webview.css
+!dist/*.woff2
+!media/mascot.png
+!media/halo.svg
+!media/fonts/OFL.txt
+!examples/**
+!README.md
+!LICENSE
+!package.json

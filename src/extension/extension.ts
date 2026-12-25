@@ -11,6 +11,7 @@ import { Panel } from "./panel";
 import { startRecording } from "./recorder";
 import { Sandbox } from "./sandbox";
 
+const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
 const IGNORED = /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.[^/]+)\/|\.d\.[mc]?ts$|\.min\.js$|\.(test|spec)\.\w+$/;
 const MAX_BYTES = 300_000;
@@ -119,7 +120,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     pending.set(key, setTimeout(() => (pending.delete(key), void look(uri)), 600));
   };
 
-  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}");
+  /**
+   * An agent often creates a folder and writes into it at once. On Linux the
+   * folder is reported but those first files are not, so look inside.
+   */
+  async function lookInside(uri: vscode.Uri): Promise<void> {
+    if (IGNORED.test(vscode.workspace.asRelativePath(uri) + "/")) return;
+    const stat = await vscode.workspace.fs.stat(uri).then((s) => s, () => undefined);
+    if (stat?.type !== vscode.FileType.Directory) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    for (const file of await vscode.workspace.findFiles(new vscode.RelativePattern(uri, SOURCE_GLOB), undefined, 200)) lookSoon(file);
+  }
+
+  const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
+  const folders = vscode.workspace.createFileSystemWatcher("**/*", false, true, true);
   const command = (name: string, run: () => unknown) => vscode.commands.registerCommand(name, run);
 
   context.subscriptions.push(
@@ -129,6 +143,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     { dispose: () => (pending.forEach(clearTimeout), session.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
+    folders,
+    folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.onDidChangeVisibleTextEditors(() => highlights.refresh()),
     vscode.workspace.onDidSaveTextDocument((document) => {
