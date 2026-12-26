@@ -13,6 +13,7 @@ import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
+import { askForKey } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
@@ -353,7 +354,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       const read = await look(uri);
       if (session.focusFile(nameOf(uri))) return vscode.commands.executeCommand(`${Panel.id}.focus`);
       void vscode.window.showInformationMessage(
-        read ? "Halo: nothing new to teach in this file." : "Halo: I can only read JavaScript and TypeScript files that parse.",
+        read ? "Halo: nothing new to teach in this file." : "Halo: I can read JavaScript and TypeScript for now. If this is one, look for unfinished code. New here? Run Halo: Try the Chai Store Example.",
       );
     }),
     command("halo.openExample", () => openExample("orders.ts", ["customers.ts", "payments.ts", "delivery.ts"])),
@@ -417,14 +418,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       }, settingsProblem);
     }),
     command("halo.setApiKey", async () => {
-      const key = await vscode.window.showInputBox({
-        title: "Sarvam API key",
-        prompt: "Create one at indus.sarvam.ai/key-management. Halo keeps it in your system's secure storage.",
-        password: true,
-        ignoreFocusOut: true,
-        validateInput: (value) => (value.trim() ? undefined : "Paste your key here."),
-      });
-      if (key) await context.secrets.store(SECRET, key.trim());
+      const key = await askForKey();
+      if (key) await context.secrets.store(SECRET, key);
     }),
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );

@@ -264,10 +264,25 @@ export const FLOWS = {
     await page.open({ scenario: "connected, no key" });
     check("covers either connected agent", (await text()).includes("Claude Code or Codex") && (await text()).includes("closing message"));
     await page.open({ scenario: "no key" });
+    check("folded at first, so what works without a key comes first", await page.run(() => !document.querySelector(".key-note details").open && document.querySelector(".key-note").innerText.includes("work without a key")));
+    await click(page, "[data-focus=key-shares]");
     const topics = await page.run(() => document.querySelector(".topics").innerText);
     check("beside the topics too, which replace the welcome screen", topics.includes("sends Sarvam the function") && topics.includes("topic names"));
+    await sleep(50);
+    await page.run(() => preview.show({ agent: "working" }));
+    check("a redraw leaves it open", await page.run(() => document.querySelector(".key-note details").open));
     await page.open({ scenario: "no folder" });
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
+  },
+
+  async "leads a new learner to the example"(page, check) {
+    const lit = () => page.run(() => [...document.querySelectorAll(".primary")].filter((button) => button.offsetParent).map((button) => button.dataset.focus.replace("chat-", "")).join());
+    for (const scenario of ["welcome, no key", "empty", "restricted"]) {
+      await page.open({ scenario });
+      check(`${scenario}: the example is the one lit button`, (await lit()) === "example");
+    }
+    await page.open({ scenario: "welcome, no key" });
+    check("without a folder there is nothing to connect", await page.run(() => !document.querySelector("[data-focus=connect]")));
   },
 
   async "brings a concept back when asked"(page, check) {

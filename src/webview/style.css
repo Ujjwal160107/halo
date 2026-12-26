@@ -147,6 +147,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .topic-more { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .topic-more .choices { margin: 0 0 0 -6px; gap: 4px 16px; }
 .topic-more .primary { margin: 0 0 0 6px; }
+.key-note { margin-top: 10px; }
+.key-note summary { width: fit-content; margin-top: 6px; border-radius: 4px; color: var(--soft); cursor: pointer; }
 .topic-more.bare { margin-top: 14px; padding-top: 0; border: 0; }
 
 .topics.compact { flex: none; padding: 0; overflow: visible; border-bottom: 1px solid var(--line); }

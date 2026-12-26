@@ -13,7 +13,9 @@ export interface Strings {
   written: string;
   example: string;
   addKey: string;
-  addKeyHint: string;
+  /** What works without a key, and what one adds. */
+  keyGives: string;
+  keySharesTitle: string;
   /** What leaves the computer once there is a key. Keep in step with "Privacy" in the README. */
   keyShares: string;
   keySharesAgent: string;
@@ -89,14 +91,15 @@ export const STRINGS: Record<Language, Strings> = {
     placeholder: "Apna jawab likho",
     askMore: "Aur kuch poocho",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
-    emptyHint: "Main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
+    emptyHint: "Example try karo, ya apna project folder kholo: main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
     agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
     connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
     example: "Try the example",
     addKey: "Add Sarvam key",
-    addKeyHint: "Bolkar baat karne ke liye",
+    keyGives: "Lessons, sandbox aur fix ka check bina key ke chalte hain. Sarvam key se voice, apne shabdon mein diye jawab ka check aur aage ke sawaal bhi milte hain.",
+    keySharesTitle: "Key ke saath kya share hota hai?",
     keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 1,200 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
     keySharesAgent: "Jude hue agent (Claude Code ya Codex) ka aakhri message aur badla hua code bhi ja sakta hai.",
     reveal: "Pata nahi, samjhao",
@@ -146,9 +149,9 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `${topic} samjhane ki taiyari…`,
       generated: "AI ne banaya. Galti ho sakti hai.",
       unavailable: {
-        restricted: { title: "Pehle is folder ko trust karo.", hint: "Uske baad hi main yahan ki chats dekh sakta hoon. Tab tak example try karo." },
+        restricted: { title: "Pehle is folder ko trust karo.", hint: "Neeche status bar mein “Restricted Mode” dabao aur Trust chuno. Tab main yahan ki chats dekh paunga. Tab tak example try karo." },
         loading: { title: "Recent chats dekh raha hoon…", hint: "Yeh tumhare computer par hi hota hai." },
-        empty: { title: "Abhi koi topic nahi dikha.", hint: "Apne coding assistant se kuch poocho, phir refresh karo." },
+        empty: { title: "Abhi koi topic nahi dikha.", hint: "Example try karo, ya apni JavaScript ya TypeScript file save karo. Codex ya Claude Code se baat karoge toh uske topics yahan dikhenge." },
         failed: { title: "Chats padh nahi paaya.", hint: "Refresh karke phir try karo." },
       },
       errors: {
@@ -167,14 +170,15 @@ export const STRINGS: Record<Language, Strings> = {
     placeholder: "अपना जवाब लिखो",
     askMore: "और कुछ पूछो",
     empty: "Code लिखते रहो। कुछ सीखने लायक दिखा तो बताऊँगा।",
-    emptyHint: "मैं JavaScript और TypeScript files देखता हूँ जब वे save होती हैं।",
+    emptyHint: "Example try करो, या अपना project folder खोलो: मैं JavaScript और TypeScript files देखता हूँ जब वे save होती हैं।",
     agent: { working: "Agent काम कर रहा है। खत्म होते ही पूछूँगा।", reading: "देख रहा हूँ agent ने क्या बनाया…" },
     connectedHint: "Coding agent से जुड़ा हूँ।",
     connect: "Claude Code से जोड़ो",
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
     example: "Example try करो",
     addKey: "Sarvam key डालो",
-    addKeyHint: "बोलकर बात करने के लिए",
+    keyGives: "Lessons, sandbox और fix का check बिना key के चलते हैं। Sarvam key से voice, अपने शब्दों में दिए जवाब का check और आगे के सवाल भी मिलते हैं।",
+    keySharesTitle: "Key के साथ क्या share होता है?",
     keyShares: "Key के बिना सब local है। Key के साथ function, जवाब और topic names Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Dynamic Topics चालू करो तो चुनी हुई chat के 1,200 characters तक भी जाते हैं। Filter कुछ secrets miss कर सकता है।",
     keySharesAgent: "जुड़े हुए agent (Claude Code या Codex) का आखिरी message और बदला हुआ code भी जा सकता है।",
     reveal: "पता नहीं, समझाओ",
@@ -224,9 +228,9 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `${topic} समझाने की तैयारी…`,
       generated: "AI ने बनाया। गलती हो सकती है।",
       unavailable: {
-        restricted: { title: "पहले इस folder को trust करो।", hint: "उसके बाद ही मैं यहाँ की chats देख सकता हूँ। तब तक example try करो।" },
+        restricted: { title: "पहले इस folder को trust करो।", hint: "नीचे status bar में “Restricted Mode” दबाओ और Trust चुनो। तब मैं यहाँ की chats देख पाऊँगा। तब तक example try करो।" },
         loading: { title: "Recent chats देख रहा हूँ…", hint: "यह तुम्हारे computer पर ही होता है।" },
-        empty: { title: "अभी कोई topic नहीं दिखा।", hint: "अपने coding assistant से कुछ पूछो, फिर refresh करो।" },
+        empty: { title: "अभी कोई topic नहीं दिखा।", hint: "Example try करो, या अपनी JavaScript या TypeScript file save करो। Codex या Claude Code से बात करोगे तो उसके topics यहाँ दिखेंगे।" },
         failed: { title: "Chats पढ़ नहीं पाया।", hint: "Refresh करके फिर try करो।" },
       },
       errors: {
@@ -245,14 +249,15 @@ export const STRINGS: Record<Language, Strings> = {
     placeholder: "Type your answer",
     askMore: "Ask a follow-up",
     empty: "Keep building. I'll tell you when there's something worth learning.",
-    emptyHint: "I read JavaScript and TypeScript files when they are saved.",
+    emptyHint: "Try the example, or open your project folder: I read JavaScript and TypeScript files when they are saved.",
     agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
     connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
     written: "Written by AI from your agent's work. It can be wrong.",
     example: "Try the example",
     addKey: "Add Sarvam key",
-    addKeyHint: "To talk out loud",
+    keyGives: "Lessons, the sandbox and fix checks work without a key. A Sarvam key adds voice, feedback on answers in your own words, and follow-up questions.",
+    keySharesTitle: "What is shared with a key?",
     keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 1,200 characters from the selected chat. Filtering can miss secrets.",
     keySharesAgent: "The connected agent (Claude Code or Codex) may also share its closing message and changed code.",
     reveal: "I don't know, explain it",
@@ -302,9 +307,9 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `Getting ready to explain ${topic}…`,
       generated: "AI-generated. It can be wrong.",
       unavailable: {
-        restricted: { title: "Trust this folder first.", hint: "I can only look at its chats after that. Try the example for now." },
+        restricted: { title: "Trust this folder first.", hint: "Click “Restricted Mode” in the status bar below, then Trust. After that I can look at its chats. Try the example for now." },
         loading: { title: "Looking at your recent chats…", hint: "This happens on your computer." },
-        empty: { title: "No topics to show yet.", hint: "Ask your coding assistant something, then refresh." },
+        empty: { title: "No topics to show yet.", hint: "Try the example, or save a JavaScript or TypeScript file of yours. Topics from your Codex or Claude Code chats show up here too." },
         failed: { title: "I could not read your chats.", hint: "Refresh to try again." },
       },
       errors: {

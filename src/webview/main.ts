@@ -1,7 +1,8 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
-import { keyPrivacy, LANGUAGES, STRINGS } from "./strings";
+import { keyNote } from "./key-note";
+import { LANGUAGES, STRINGS } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -98,10 +99,11 @@ function renderTop(): HTMLElement[] {
     "aria-pressed": String(state.speakReplies),
     "data-focus": "sound",
   });
-  const key = h("button", { class: "link", title: strings.addKeyHint, "data-focus": "key", onclick: send({ type: "addKey" }) }, strings.addKey);
+  const key = h("button", { class: "link", title: strings.keyGives, "data-focus": "key", onclick: send({ type: "addKey" }) }, strings.addKey);
   return state.hasKey ? [language, sound] : [language, key];
 }
 
+/** Without a local folder there is nothing to connect an agent to. The chat picker replaces this screen once there is one. */
 function renderEmpty(): HTMLElement[] {
   const strings = STRINGS[state.language];
   return [
@@ -112,8 +114,7 @@ function renderEmpty(): HTMLElement[] {
       h("h1", { role: "status" }, strings.agent[state.agent] ?? strings.empty),
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
-      state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
-      !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
+      !state.hasKey && keyNote(strings, state.agent),
     ),
     ...renderLearned(),
   ];
