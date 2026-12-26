@@ -13,3 +13,7 @@ npm run check passed.
 ## HALO-302 · 2026-12-26
 
 Atomic checkout checks and decrements stock in one turn. The unsafe mode still demonstrates the stale read. The simulator expects nonnegative integer stock. In-thread review passed all seven scenario tests, including reversed buyers, zero inventory and excess demand. npm run check passed with 158 tests. Panel integration remains separate.
+
+## HALO-303 · Detect stale inventory writes
+
+Registered a bilingual Prisma-style race lesson. Review caught unreachable fixes and reassigned keys. Added regressions and received reapproval. Nine targeted tests and npm run check (166 tests) passed. Static fix recognition intentionally accepts only the direct two-statement pattern.

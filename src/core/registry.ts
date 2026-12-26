@@ -6,9 +6,10 @@ import { nPlusOne } from "./concepts/n-plus-one";
 import { sequentialRequests } from "./concepts/sequential-requests";
 import { sqlInjection } from "./concepts/sql-injection";
 import { swallowedError } from "./concepts/swallowed-error";
+import { raceCondition } from "./concepts/race-condition";
 
 /** Adding a concept means adding it here, and nowhere else. */
-export const CONCEPTS: readonly Concept[] = [nPlusOne, sqlInjection, swallowedError, sequentialRequests];
+export const CONCEPTS: readonly Concept[] = [nPlusOne, sqlInjection, swallowedError, sequentialRequests, raceCondition];
 
 export function conceptById(id: string): Concept {
   const concept = CONCEPTS.find((c) => c.id === id);

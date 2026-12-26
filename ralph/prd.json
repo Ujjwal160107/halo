@@ -26,7 +26,7 @@
       "Detect a stale stock read and decrement written to the same record in JavaScript and TypeScript. Exclude unrelated reads and guarded atomic writes.",
       "Register an English and Hinglish lesson, challenge and conservative fix check. Test positive, negative and deleted-code cases."
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "HALO-304",
