@@ -56,6 +56,10 @@ the question or on the empty screen. Floats gently; stays still under reduced mo
 **Ticks.** One tick is one trip to the database. Never decorative. Ivory runs once, butter repeats. More than 200 are
 summarised in words, so a tick always equals exactly one trip.
 
+**Topic buttons.** Outlined, and they wrap. The picked topic turns butter and gains a tick mark, so colour is never the
+only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
+one row above it.
+
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 

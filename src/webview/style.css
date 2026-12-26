@@ -104,6 +104,48 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .progress ul { list-style: none; padding: 0; margin-top: 8px; }
 .progress li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 
+/* Topics from a coding chat. Fills the panel, or folds above a lesson as .compact. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.topics { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 14px var(--gutter) 28px; }
+.topics[hidden], .topics [hidden] { display: none; }
+/* Without a lesson the topics are the whole screen, so the welcome screen steps aside. */
+.topics:not(.compact, [hidden]) + main { display: none; }
+.topics .ask { margin-top: 14px; }
+.topics .ask .label { margin-top: 8px; }
+.chat-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.chat-source b { color: var(--soft); font-weight: 600; }
+/* The frame is on the wrapper because the native arrow ignores the padding of a select. */
+.chat-switcher { margin-top: 4px; padding-right: 8px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; }
+.chat-switcher select { display: block; width: 100%; min-height: 34px; color: var(--soft); font-size: 15px; text-overflow: ellipsis; }
+.chat-source [aria-disabled="true"] { cursor: default; opacity: .5; }
+.topic-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding: 0; list-style: none; }
+.topic-choices li { max-width: 100%; }
+/* The side padding holds the tick, so picking a topic never moves the others. */
+.topic { position: relative; max-width: 100%; min-height: 40px; padding: 6px 22px 4px; border: 1px solid var(--muted); line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+.topic .icon { position: absolute; left: 5px; top: 50%; width: 14px; height: 14px; margin-top: -7px; stroke-width: 3; }
+.topic:hover { background: var(--raise); }
+.topic[aria-pressed="true"] { color: var(--butter); border-color: var(--butter); box-shadow: inset 0 0 0 1px var(--butter); }
+.topic[aria-disabled="true"] { cursor: default; }
+.topic[aria-disabled="true"][aria-pressed="false"] { color: var(--muted); border-color: var(--line); background: none; }
+.topic-result:not(:empty) { display: grid; gap: 8px; margin-top: 24px; }
+.topic-answer { overflow-wrap: anywhere; white-space: pre-line; }
+.topic-more { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
+.topic-more .choices { margin: 0 0 0 -6px; gap: 4px 16px; }
+.topic-more .primary { margin: 0 0 0 6px; }
+.topic-more.bare { margin-top: 14px; padding-top: 0; border: 0; }
+
+.topics.compact { flex: none; padding: 0; overflow: visible; border-bottom: 1px solid var(--line); }
+.topics-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px var(--gutter) 4px calc(var(--gutter) - 6px); font-size: 15px; text-align: left; border-radius: 0; }
+.topics-toggle:hover { background: var(--raise); }
+.topics-toggle:focus-visible { outline-offset: -2px; }
+.topics-toggle span { white-space: nowrap; }
+.topics-toggle .label { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; }
+.topics-toggle .icon { width: 16px; height: 16px; color: var(--muted); }
+.topics-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.compact .topics-body { max-height: 45vh; padding: 0 var(--gutter) 18px; overflow-y: auto; }
+.compact .topic-choices { margin-top: 14px; }
+.compact h2 { margin-top: 10px; }
+
 .notice { padding: 10px var(--gutter); border-top: 1px solid var(--line); font-size: 15px; color: var(--soft); }
 .notice:empty { display: none; }
 
