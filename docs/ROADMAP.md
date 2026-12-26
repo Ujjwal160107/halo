@@ -33,25 +33,22 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 Goal: extend the first orders simulator to show latency and concurrency.
 
 - [x] Compare estimated serial database wait before and after a fix at 10, 100 and 1,000 items (10 ms per query)
-- [ ] Evaluate Cursor chat support
 - [x] Two incidents: slow orders page (N+1), last item sold twice (race condition)
 - [x] Extend behaviour checks beyond the orders example
 - [x] Concepts: race condition, missing index, missing idempotency
 
 ## Phase 4: a mentor who knows you (28 Dec)
 
-- [ ] Hindi, Tamil, Telugu, Bengali, Marathi, Kannada through Sarvam Translate
-- [ ] Prerequisites: teach loops before N+1 if the learner needs it
-- [ ] Bring a concept back days later to check it stuck
-- [ ] Streaming speech so Halo starts talking sooner
+- [x] Hindi in Devanagari, written by hand like the other two languages
+- [x] Bring a concept back days later to check it stuck
 - [ ] Ask five learners to try it, and fix what confuses them
 
 ## Phase 5: ship (29 Dec)
 
-- [ ] GitHub release with VSIX, tested in VS Code and Cursor
+- [ ] GitHub release with VSIX, tested in VS Code
 - [ ] Two-minute demo video with a real learner
 - [ ] Final submission, before the evening
 
-## Cut first if time runs out
+## Cut on 26 December
 
-Streaming speech, then extra languages beyond Hindi, then the second incident. Never cut learner testing.
+Dropped so that learners can test what exists: Tamil, Telugu, Bengali, Marathi and Kannada, streaming speech, teaching prerequisites first, and Cursor support. Never cut learner testing.
