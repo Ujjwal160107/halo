@@ -36,3 +36,10 @@ export function icon(name: keyof typeof PATHS): SVGElement {
   svg.append(path);
   return svg;
 }
+
+/** Halo's face beside whatever it is saying. */
+export function speech(mascotUrl: string, ...words: Child[]): HTMLElement {
+  return h("div", { class: "ask" }, mascot(mascotUrl), h("div", {}, ...words));
+}
+
+export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt: "" });

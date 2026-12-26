@@ -2,11 +2,12 @@
  * A stand-in for the extension host. It loads the real panel, adds the topic list beside it and replies
  * to its messages with synthetic data. Run `node scripts/preview.mjs`. Nothing here ships in the extension.
  */
+import type { FromView } from "../../src/shared/view";
 import { STRINGS } from "../../src/webview/strings";
-import { createTopicList, type ChatState } from "../../src/webview/topic-list";
+import { createTopicList, type TopicAction } from "../../src/webview/topic-list";
 import { ANSWERS, SCENARIOS, ready, type PreviewState } from "./fixtures";
 
-type Message = { type: string; id?: string; topic?: string; language?: PreviewState["language"]; on?: boolean };
+type Message = FromView | TopicAction;
 
 const query = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, fallback: T) => (query.get(name) ?? fallback) as T;
@@ -30,27 +31,40 @@ function renderProgress(): HTMLElement[] {
   return state.progress.map((p) => Object.assign(document.createElement("p"), { textContent: `${p.title}: ${STRINGS[state.language].status[p.status]}` }));
 }
 
-const chatNow = () => (state.chat?.status === "ready" ? state.chat : ready);
-const without = ({ topic, answer, error, ...chat }: typeof ready): ChatState => chat;
+/** The current chats with no topic picked. */
+function unasked(): typeof ready {
+  const { status, selected, match, chats } = state.chat?.status === "ready" ? state.chat : ready;
+  return { status, selected, match, chats };
+}
 
 function receive(message: Message): void {
   log.push(message);
-  if (message.type === "ready") show();
-  else if (message.type === "language") show({ language: message.language });
-  else if (message.type === "speakReplies") show({ speakReplies: message.on });
-  else if (query.has("still")) return;
-  else if (message.type === "refreshChats") {
-    show({ chat: { status: "loading" } });
-    setTimeout(() => show({ chat: ready }), 700);
-  } else if (message.type === "selectChat") show({ chat: { ...without(chatNow()), selected: message.id!, match: "chosen" } as ChatState });
-  else if (message.type === "explainTopic") {
-    const asked: ChatState = { ...without(chatNow()), topic: message.topic } as ChatState;
-    show({ chat: asked });
-    // Like the host, drop the answer if the learner has moved on.
-    setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } as ChatState }), 900);
-  } else if (message.type === "addKey") show({ hasKey: true });
-  else if (message.type === "connect") show({ agent: "ready" });
-  else if (message.type === "example") show({ lesson: SCENARIOS.lesson!.lesson });
+  switch (message.type) {
+    case "ready":
+      return show();
+    case "language":
+      return show({ language: message.language });
+    case "speakReplies":
+      return show({ speakReplies: message.on });
+    case "addKey":
+      return show({ hasKey: true });
+    case "connect":
+      return show({ agent: "ready" });
+    case "example":
+      return show({ lesson: SCENARIOS.lesson!.lesson });
+    case "refreshChats":
+      show({ chat: { status: "loading" } });
+      setTimeout(() => show({ chat: ready }), 700);
+      return;
+    case "selectChat":
+      return show({ chat: { ...unasked(), selected: message.id, match: "chosen" } });
+    case "explainTopic": {
+      const asked = { ...unasked(), topic: message.topic };
+      show({ chat: asked });
+      // Like the host, drop the answer if the learner has moved on.
+      setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } }), 900);
+    }
+  }
 }
 
 Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, scenarios: SCENARIOS } });
