@@ -74,8 +74,9 @@ export const raceCondition: Concept = {
       picture: { kind: "race" },
       numeric: { answer: 2, close: [1] },
       facts: [
-        "Both buyers can read stock 1 before either writes. Both can then write 0, selling one item twice.",
-        "An atomic update with stock greater than zero decrements one unit only if available. Confirm only if exactly one row changed.",
+        "In this code both writes can succeed, so the answer is 2. Both buyers read stock 1 before either writes, and both then write 0.",
+        "Nothing in this code stops or rejects the second write. Both buyers get the item, so one item is sold twice. Saying that both buyers succeed is a correct answer. Saying that only one succeeds is wrong.",
+        "The fix, which this code does not have yet: check the stock and subtract one in a single atomic update, and confirm only if exactly one row changed.",
       ],
       explanation: everyLanguage({
         hinglish: "Dono buyers 0 likh sakte hain. Ek hi item do baar bik sakta hai. Stock check aur decrement ek hi update mein karo.",
