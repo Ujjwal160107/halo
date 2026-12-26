@@ -20,15 +20,19 @@ export function onlyKnownNumbers(text: string, sources: readonly string[]): bool
 }
 
 // Match the entire response. A number in prose may be an input or an intermediate result.
-const COUNT = /^(?:(?:not sure,?\s+maybe|maybe|तो|शायद|toh)\s+)?(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\s+quer(?:y|ies))?[.!?।]?$/iu;
+const COUNT = /^(?:(?:not sure,?\s+maybe|maybe|तो|शायद|toh)\s+)?(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\s+([\p{L}\p{M}]+(?:\s+[\p{L}\p{M}]+)*))?[.!?।]?$/iu;
 // A spoken conclusion may follow reasoning, but the earlier numbers are not the answer.
 const CONCLUSION = /[,.।]\s*(?:so|therefore|तो|toh?)\s+(\d+)[.!?।]?$/iu;
 const SUM = /^(\d+)\s*\+\s*(\d+)\s*=\s*(\d+)[.!?।]?$/u;
 
-function numericAnswer(answer: string): number | undefined {
+function numericAnswer(answer: string, units: readonly string[]): number | undefined {
   const text = latinDigits(answer.trim());
   const count = COUNT.exec(text);
-  if (count) return Number(count[1]!.replace(/,/g, ""));
+  if (count) {
+    const unit = count[2]?.toLowerCase();
+    if (unit && !units.includes(unit)) return undefined;
+    return Number(count[1]!.replace(/,/g, ""));
+  }
 
   const conclusion = CONCLUSION.exec(text);
   if (conclusion) return Number(conclusion[1]);
@@ -42,7 +46,7 @@ function numericAnswer(answer: string): number | undefined {
 export function gradeLocally(answer: string, lesson: Lesson): Verdict | undefined {
   if (DONT_KNOW.test(answer)) return "unsure";
   if (!lesson.numeric) return undefined;
-  const value = numericAnswer(answer);
+  const value = numericAnswer(answer, lesson.numeric.units);
   if (value === undefined || !Number.isSafeInteger(value)) return undefined;
   if (value === lesson.numeric.answer) return "correct";
   return lesson.numeric.close.includes(value) ? "partial" : "incorrect";

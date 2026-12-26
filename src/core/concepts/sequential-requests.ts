@@ -60,7 +60,7 @@ export const sequentialRequests: Concept = {
         `Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.`,
         `For very long lists, send them in batches so the other server is not overloaded.`,
       ],
-      numeric: { answer: 20, close: [20000] },
+      numeric: { units: ["second", "seconds", "sec", "s", "सेकंड", "सेकेंड"], answer: 20, close: [20000] },
       explanation: everyLanguage({
         hinglish: `Loop mein await har ${item} par rukta hai, isliye requests ek ke baad ek chalti hain: ${SAMPLE} x 200 ms, yaani 20 seconds. Ek saath bhejo toh lagbhag utna hi time lagega jitna sabse slow request leti hai.`,
         hindi: {

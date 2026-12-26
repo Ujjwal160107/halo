@@ -30,6 +30,10 @@ exports[`changing key > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
@@ -68,6 +72,10 @@ exports[`changing key > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
@@ -99,6 +107,12 @@ exports[`index > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 1000,
     "close": [],
+    "units": [
+      "row",
+      "rows",
+      "पंक्ति",
+      "पंक्तियाँ",
+    ],
   },
   "question": {
     "speech": "The order table has 1000 rows and no index on customerId. Up to how many rows might the database check to find the matches?",
@@ -130,6 +144,12 @@ exports[`index > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 1000,
     "close": [],
+    "units": [
+      "row",
+      "rows",
+      "पंक्ति",
+      "पंक्तियाँ",
+    ],
   },
   "question": {
     "speech": "order table में 1000 rows हैं और customerId पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?",
@@ -173,6 +193,11 @@ exports[`loop > still teaches the same lesson in english 1`] = `
     "answer": 101,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -237,6 +262,11 @@ exports[`loop > still teaches the same lesson in hinglish 1`] = `
     "close": [
       100,
     ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
+    ],
   },
   "picture": {
     "items": "orders",
@@ -294,6 +324,10 @@ exports[`no key > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
@@ -332,6 +366,10 @@ exports[`no key > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
@@ -370,6 +408,11 @@ exports[`one query > still teaches the same lesson in english 1`] = `
     "answer": 100,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -424,6 +467,11 @@ exports[`one query > still teaches the same lesson in hinglish 1`] = `
     "close": [
       100,
     ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
+    ],
   },
   "picture": {
     "items": "ids",
@@ -477,6 +525,14 @@ exports[`requests > still teaches the same lesson in english 1`] = `
     "close": [
       20000,
     ],
+    "units": [
+      "second",
+      "seconds",
+      "sec",
+      "s",
+      "सेकंड",
+      "सेकेंड",
+    ],
   },
   "picture": {
     "items": "shops",
@@ -528,6 +584,14 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
     "answer": 20,
     "close": [
       20000,
+    ],
+    "units": [
+      "second",
+      "seconds",
+      "sec",
+      "s",
+      "सेकंड",
+      "सेकेंड",
     ],
   },
   "picture": {
@@ -658,6 +722,10 @@ exports[`stock > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "write",
+      "writes",
+    ],
   },
   "picture": {
     "kind": "race",
@@ -697,6 +765,10 @@ exports[`stock > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "write",
+      "writes",
+    ],
   },
   "picture": {
     "kind": "race",

@@ -83,7 +83,7 @@ export const missingIndex: Concept = {
         "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
         "Halo read the schema and the query. It did not measure this query or look at the live database.",
       ],
-      numeric: { answer: ROWS, close: [] },
+      numeric: { units: ["row", "rows", "पंक्ति", "पंक्तियाँ"], answer: ROWS, close: [] },
       explanation: everyLanguage({
         hinglish: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain. Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
         hindi: {

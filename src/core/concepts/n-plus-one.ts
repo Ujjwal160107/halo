@@ -90,7 +90,7 @@ export const nPlusOne: Concept = {
         `For ${SAMPLE} ${items} that is ${once} + ${perItem} x ${SAMPLE} = ${total} queries.`,
         `This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.`,
       ],
-      numeric: { answer: total, close: [perItem * SAMPLE] },
+      numeric: { units: ["query", "queries", "क्वेरी"], answer: total, close: [perItem * SAMPLE] },
       explanation: everyLanguage({
         hinglish: `Loop mein ${method} har ${item} ke liye ek alag query chalata hai. ${SAMPLE} ${items} matlab total ${total} queries. Ise N+1 problem kehte hain.`,
         hindi: {
