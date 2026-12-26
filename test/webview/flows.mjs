@@ -301,6 +301,29 @@ export const FLOWS = {
     check("focus stays", (await focused(page)) === "code");
   },
 
+  async "starts Chai Store offline and unlocks follow-ups with a key"(page, check) {
+    for (const [scenario, start] of [["welcome, no key", "example"], ["no key", "chat-example"]]) {
+      await page.open({ scenario });
+      const button = `[data-focus=${start}]`;
+      check("offers Chai Store without a key", await shows(page, button, "Chai Store without a key"));
+      await focus(page, button);
+      await page.press("Enter");
+      check("the first answer can be typed immediately", await page.run(() => document.activeElement.matches(".dock input")));
+      check("voice is unavailable without a key", await page.run(() => !document.querySelector(".mic").offsetParent));
+      await page.run(() => document.querySelector(".dock input").value = "101");
+      await page.press("Enter");
+      check("the local answer is sent", (await lastSent(page)).text === "101");
+      check("the fix is available", await shows(page, "[data-focus=sandbox]", "Try"));
+      check("the form no longer invites typing", await page.run(() => !document.querySelector(".dock input").offsetParent));
+      const addKey = "[data-focus=follow-up-key]";
+      check("explains the key requirement", await shows(page, addKey, "Sarvam key"));
+      await focus(page, addKey);
+      await page.press("Enter");
+      check("requests a key", (await lastSent(page)).type === "addKey");
+      check("can ask a follow-up", await page.run(() => document.activeElement.matches(".dock input") && !!document.querySelector(".mic").offsetParent));
+    }
+  },
+
   async "offers a key where it is needed"(page, check) {
     const offer = () => page.run(() => [...document.querySelectorAll(".notice button")].filter((b) => b.offsetParent).map((b) => b.textContent).join());
     await page.open({ scenario: "lesson, no key" });

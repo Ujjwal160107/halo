@@ -30,6 +30,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const voice = h("div", { class: "voice" }, h("div", { class: "meter", "aria-hidden": true }, ...bars), doing, time, credit());
   const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000 }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "send" }, icon("send"));
+  const followUpKey = h("button", { class: "link", "data-focus": "follow-up-key", onclick: () => send({ type: "addKey" }) });
   const dock = h("form", { class: "dock", onsubmit: answer }, mic, voice, input, submit);
 
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
@@ -41,19 +42,24 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
   function answer(event: Event): void {
     event.preventDefault();
-    if (!input.value.trim() || activity !== "idle") return;
+    if (dock.hidden || !input.value.trim() || activity !== "idle") return;
     send({ type: "answer", text: input.value });
     input.value = "";
     typing = true;
   }
 
-  function update({ activity: next, language, lesson }: ViewState): void {
+  function update({ activity: next, language, lesson, hasKey }: ViewState): void {
     const strings = STRINGS[language];
     const previous = activity;
     activity = next;
     const listening = activity === "listening";
 
-    dock.hidden = !lesson;
+    // The first answer works locally. Asking another question requires Sarvam.
+    const needsKey = !!lesson?.answered && !hasKey;
+    followUpKey.hidden = !needsKey;
+    followUpKey.textContent = strings.followUpKey;
+    dock.hidden = !lesson || needsKey;
+    mic.hidden = !hasKey && !listening;
     dock.dataset.activity = activity;
     mic.replaceChildren(icon(listening ? "stop" : "mic"));
     label(mic, listening ? strings.stop : strings.speak);
@@ -71,7 +77,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     if (typing && activity === "idle" && previous !== "idle") {
       typing = false;
       // Only if the learner has not moved somewhere else in the meantime.
-      if (document.activeElement === document.body) input.focus({ preventScroll: true });
+      if (document.activeElement === document.body) (dock.hidden ? followUpKey : input).focus({ preventScroll: true });
     }
     if (lesson?.id !== lessonId) input.value = "";
     lessonId = lesson?.id;
@@ -118,5 +124,5 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     playing?.pause();
   }
 
-  return { elements: [speaking, dock], update, showLevel, play, stop, focus: () => input.focus({ preventScroll: true }) };
+  return { elements: [speaking, dock, followUpKey], update, showLevel, play, stop, focus: () => input.focus({ preventScroll: true }) };
 }

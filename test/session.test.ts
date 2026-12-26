@@ -185,6 +185,18 @@ describe("with Sarvam", () => {
     expect(t.log.played).toEqual([]);
   });
 
+  it.each([
+    ["no idea", "Koi baat nahi"],
+    ["100", "Aadha sahi hai"],
+    ["2", "Achha guess"],
+  ])("uses the lesson opener for %s even with a key", async (answer, opener) => {
+    const t = setup({ speak: false });
+    t.change("orders.ts", orders);
+    await t.session.submit(answer);
+    expect(t.state.lesson!.turns[1]!.text.startsWith(opener)).toBe(true);
+    expect(server.calls).toEqual([]);
+  });
+
   it("replaces a reply that invents a number", async () => {
     const t = setup();
     server.replies["/v2/chat/completions"] = { choices: [{ message: { content: "असल में 250 queries चलती हैं।" } }] };
@@ -425,7 +437,7 @@ it("says when a notice is about the key, so the panel can offer to fix it", asyn
   const t = setup();
   t.change("a.ts", orders);
   server.fail("/v2/chat/completions", 401);
-  await t.session.submit("no idea");
+  await t.session.submit("101");
   expect(t.state).toMatchObject({ notice: expect.any(String), noticeAboutKey: true });
   t.session.configure({ hasKey: true });
   expect(t.state.noticeAboutKey).toBeFalsy();
@@ -623,7 +635,7 @@ describe("recall", () => {
   it("saves dates and a step, and nothing the learner wrote or read", async () => {
     const t = setup({ key: false, saved, now: clock("2026-12-26T09:00:00Z").now });
     t.session.startRecall();
-    await t.session.submit("my private answer, 101");
+    await t.session.submit("my private answer, so 101");
     expect(t.progress).toEqual({ ...saved, "n-plus-one": { ...saved["n-plus-one"], recall: { at: "2026-12-26T09:00:00.000Z", step: 2 } } });
   });
 

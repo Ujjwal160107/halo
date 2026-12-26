@@ -178,6 +178,7 @@ export const SCENARIOS: Record<string, PreviewState> = {
   listening: { ...base, chat: undefined, lesson, activity: "listening" },
   transcribing: { ...base, chat: undefined, lesson, activity: "transcribing" },
   thinking: { ...base, chat: undefined, lesson, activity: "thinking" },
+  "lesson answered, no key": { ...base, chat: undefined, lesson: answered, hasKey: false },
   "lesson answered": { ...base, chat: undefined, lesson: answered, waiting: 2, progress: [{ title: "N+1 queries", status: "understood" }] },
   "lesson sandbox open": { ...base, chat: undefined, lesson: practising, progress: [{ title: "N+1 queries", status: "understood" }] },
   "lesson fixed": { ...base, chat: undefined, lesson: fixed, waiting: 2, progress: [{ title: "N+1 queries", status: "practised" }] },

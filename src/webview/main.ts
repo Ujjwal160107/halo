@@ -53,9 +53,9 @@ function render(before: ViewState | undefined): void {
   renderNotice();
   voice.update(state);
   topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderLearned() });
-  // The button that started the recall is gone, and the answer is what comes next.
-  if (focused === "recall" && state.lesson) voice.focus();
-  if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
+  // The lesson replaces the button that started it.
+  if (state.lesson && (focused === "recall" || focused === "example" || focused === "chat-example")) voice.focus();
+  if (focused === "key" || focused === "notice-key" || focused === "follow-up-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
   if (lesson?.id !== before?.lesson?.id) {
@@ -111,7 +111,7 @@ function renderEmpty(): HTMLElement[] {
       mascot(mascotUrl),
       h("h1", { role: "status" }, strings.agent[state.agent] ?? strings.empty),
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
-      h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
+      h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example(state.hasKey)),
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
       !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
     ),

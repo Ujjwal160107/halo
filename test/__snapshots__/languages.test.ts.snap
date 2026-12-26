@@ -14,7 +14,7 @@ exports[`changing key > still teaches the same lesson in english 1`] = `
     "text": "It can create 2. Stripe cannot tell this is the same request, because the key changes each time. Send the same idempotencyKey on every attempt and Stripe returns the first result.",
   },
   "facts": [
-    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "A lost reply looks like a failure, although Stripe may already have done the work. A duplicate is possible, never guaranteed. A fresh key on a retry does not prevent duplicates.",
     "The idempotency key changes on every attempt, so Stripe can treat the retry as a new request and create 2 payment intents.",
     "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
     "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
@@ -30,6 +30,10 @@ exports[`changing key > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
@@ -52,7 +56,7 @@ exports[`changing key > still teaches the same lesson in hinglish 1`] = `
     "text": "2 ban sakte hain. Stripe ko nahi pata ki yeh wahi request hai, kyunki key har baar badal jaati hai. Har attempt mein same idempotencyKey bhejo, toh Stripe pehla result hi lauta dega.",
   },
   "facts": [
-    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "A lost reply looks like a failure, although Stripe may already have done the work. A duplicate is possible, never guaranteed. A fresh key on a retry does not prevent duplicates.",
     "The idempotency key changes on every attempt, so Stripe can treat the retry as a new request and create 2 payment intents.",
     "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
     "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
@@ -68,6 +72,10 @@ exports[`changing key > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
@@ -84,9 +92,9 @@ exports[`index > still teaches the same lesson in english 1`] = `
   },
   "facts": [
     "The query filters order by customerId. The Prisma schema declares no index that starts with customerId.",
-    "Without a usable index the database may check every row, so up to 1000 of 1000 here.",
+    "Without a usable index the database may check every row, so up to 1000 of 1000. Only matching rows qualify for the result. Scanning the entire table does not mean returning the entire table.",
     "Adding @@index([customerId]) to the model lets the database find exact matches directly, once a migration has created it.",
-    "Each index uses storage and adds a little work to every write. On a small table the database may ignore it.",
+    "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
     "Halo read the schema and the query. It did not measure this query or look at the live database.",
   ],
   "notes": [
@@ -99,6 +107,12 @@ exports[`index > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 1000,
     "close": [],
+    "units": [
+      "row",
+      "rows",
+      "पंक्ति",
+      "पंक्तियाँ",
+    ],
   },
   "question": {
     "speech": "The order table has 1000 rows and no index on customerId. Up to how many rows might the database check to find the matches?",
@@ -115,9 +129,9 @@ exports[`index > still teaches the same lesson in hinglish 1`] = `
   },
   "facts": [
     "The query filters order by customerId. The Prisma schema declares no index that starts with customerId.",
-    "Without a usable index the database may check every row, so up to 1000 of 1000 here.",
+    "Without a usable index the database may check every row, so up to 1000 of 1000. Only matching rows qualify for the result. Scanning the entire table does not mean returning the entire table.",
     "Adding @@index([customerId]) to the model lets the database find exact matches directly, once a migration has created it.",
-    "Each index uses storage and adds a little work to every write. On a small table the database may ignore it.",
+    "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
     "Halo read the schema and the query. It did not measure this query or look at the live database.",
   ],
   "notes": [
@@ -130,6 +144,12 @@ exports[`index > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 1000,
     "close": [],
+    "units": [
+      "row",
+      "rows",
+      "पंक्ति",
+      "पंक्तियाँ",
+    ],
   },
   "question": {
     "speech": "order table में 1000 rows हैं और customerId पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?",
@@ -152,7 +172,7 @@ exports[`loop > still teaches the same lesson in english 1`] = `
     "text": "Inside the loop, findUnique runs a separate query for every order. With 100 orders that is 101 queries. This is called the N+1 problem.",
   },
   "facts": [
-    "The function getRecentOrders runs 1 database call(s) once, before or after the loop.",
+    "The 1 fixed database call(s) outside the loop in getRecentOrders are added to the per-item queries. They run just once, before or after the loop. This outside call is the extra one in N+1.",
     "Inside the loop over orders, 1 database call(s) run again for every order.",
     "For 100 orders that is 1 + 1 x 100 = 101 queries.",
     "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
@@ -173,6 +193,11 @@ exports[`loop > still teaches the same lesson in english 1`] = `
     "answer": 101,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -215,7 +240,7 @@ exports[`loop > still teaches the same lesson in hinglish 1`] = `
     "text": "Loop mein findUnique har order ke liye ek alag query chalata hai. 100 orders matlab total 101 queries. Ise N+1 problem kehte hain.",
   },
   "facts": [
-    "The function getRecentOrders runs 1 database call(s) once, before or after the loop.",
+    "The 1 fixed database call(s) outside the loop in getRecentOrders are added to the per-item queries. They run just once, before or after the loop. This outside call is the extra one in N+1.",
     "Inside the loop over orders, 1 database call(s) run again for every order.",
     "For 100 orders that is 1 + 1 x 100 = 101 queries.",
     "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
@@ -236,6 +261,11 @@ exports[`loop > still teaches the same lesson in hinglish 1`] = `
     "answer": 101,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -278,7 +308,7 @@ exports[`no key > still teaches the same lesson in english 1`] = `
     "text": "It can create 2. Stripe cannot tell this is the same request. Send the same idempotencyKey on every attempt and Stripe returns the first result.",
   },
   "facts": [
-    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "A lost reply looks like a failure, although Stripe may already have done the work. A duplicate is possible, never guaranteed. A fresh key on a retry does not prevent duplicates.",
     "The retry sends no idempotency key, so Stripe can treat it as a new request and create 2 payment intents.",
     "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
     "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
@@ -294,6 +324,10 @@ exports[`no key > still teaches the same lesson in english 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
@@ -316,7 +350,7 @@ exports[`no key > still teaches the same lesson in hinglish 1`] = `
     "text": "2 ban sakte hain. Stripe ko nahi pata ki yeh wahi request hai. Har attempt mein same idempotencyKey bhejo, toh Stripe pehla result hi lauta dega.",
   },
   "facts": [
-    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "A lost reply looks like a failure, although Stripe may already have done the work. A duplicate is possible, never guaranteed. A fresh key on a retry does not prevent duplicates.",
     "The retry sends no idempotency key, so Stripe can treat it as a new request and create 2 payment intents.",
     "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
     "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
@@ -332,6 +366,10 @@ exports[`no key > still teaches the same lesson in hinglish 1`] = `
   "numeric": {
     "answer": 2,
     "close": [],
+    "units": [
+      "payment intent",
+      "payment intents",
+    ],
   },
   "question": {
     "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
@@ -354,7 +392,7 @@ exports[`one query > still teaches the same lesson in english 1`] = `
     "text": "Inside the loop, findById runs a separate query for every id. With 100 ids that is 100 queries. This is called the N+1 problem.",
   },
   "facts": [
-    "The function f runs 0 database call(s) once, before or after the loop.",
+    "The 0 fixed database call(s) outside the loop in f are added to the per-item queries. They run just once, before or after the loop.",
     "Inside the loop over ids, 1 database call(s) run again for every id.",
     "For 100 ids that is 0 + 1 x 100 = 100 queries.",
     "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
@@ -370,6 +408,11 @@ exports[`one query > still teaches the same lesson in english 1`] = `
     "answer": 100,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -407,7 +450,7 @@ exports[`one query > still teaches the same lesson in hinglish 1`] = `
     "text": "Loop mein findById har id ke liye ek alag query chalata hai. 100 ids matlab total 100 queries. Ise N+1 problem kehte hain.",
   },
   "facts": [
-    "The function f runs 0 database call(s) once, before or after the loop.",
+    "The 0 fixed database call(s) outside the loop in f are added to the per-item queries. They run just once, before or after the loop.",
     "Inside the loop over ids, 1 database call(s) run again for every id.",
     "For 100 ids that is 0 + 1 x 100 = 100 queries.",
     "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
@@ -423,6 +466,11 @@ exports[`one query > still teaches the same lesson in hinglish 1`] = `
     "answer": 100,
     "close": [
       100,
+    ],
+    "units": [
+      "query",
+      "queries",
+      "क्वेरी",
     ],
   },
   "picture": {
@@ -460,9 +508,9 @@ exports[`requests > still teaches the same lesson in english 1`] = `
     "text": "await pauses the loop on every shop, so requests run one after another: 100 x 200 ms, or 20 seconds. Sent together, they take about as long as the slowest one.",
   },
   "facts": [
-    "The loop over shops awaits a network request, so each request starts only after the previous one ends.",
+    "This code runs requests one at a time, never in parallel. The loop over shops awaits each request before starting the next.",
     "At 200 ms each, 100 requests take 100 x 200 ms = 20 seconds.",
-    "The requests do not depend on each other. Starting them together with Promise.all takes roughly as long as the slowest one.",
+    "Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.",
     "For very long lists, send them in batches so the other server is not overloaded.",
   ],
   "notes": [
@@ -476,6 +524,14 @@ exports[`requests > still teaches the same lesson in english 1`] = `
     "answer": 20,
     "close": [
       20000,
+    ],
+    "units": [
+      "second",
+      "seconds",
+      "sec",
+      "s",
+      "सेकंड",
+      "सेकेंड",
     ],
   },
   "picture": {
@@ -512,9 +568,9 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
     "text": "Loop mein await har shop par rukta hai, isliye requests ek ke baad ek chalti hain: 100 x 200 ms, yaani 20 seconds. Ek saath bhejo toh lagbhag utna hi time lagega jitna sabse slow request leti hai.",
   },
   "facts": [
-    "The loop over shops awaits a network request, so each request starts only after the previous one ends.",
+    "This code runs requests one at a time, never in parallel. The loop over shops awaits each request before starting the next.",
     "At 200 ms each, 100 requests take 100 x 200 ms = 20 seconds.",
-    "The requests do not depend on each other. Starting them together with Promise.all takes roughly as long as the slowest one.",
+    "Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.",
     "For very long lists, send them in batches so the other server is not overloaded.",
   ],
   "notes": [
@@ -528,6 +584,14 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
     "answer": 20,
     "close": [
       20000,
+    ],
+    "units": [
+      "second",
+      "seconds",
+      "sec",
+      "s",
+      "सेकंड",
+      "सेकेंड",
     ],
   },
   "picture": {
@@ -566,7 +630,7 @@ exports[`sql > still teaches the same lesson in english 1`] = `
   "facts": [
     "The value of email is pasted straight into the SQL text.",
     "If someone types ' OR '1'='1, the SQL becomes: SELECT * FROM customers WHERE email = '' OR '1'='1'",
-    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.",
+    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a simple WHERE equality followed by OR '1'='1', the condition is always true. Returning all rows is the correct outcome in that case.",
     "The fix is to send the value separately as a query parameter, so it is always treated as data.",
   ],
   "notes": [
@@ -606,7 +670,7 @@ exports[`sql > still teaches the same lesson in hinglish 1`] = `
   "facts": [
     "The value of email is pasted straight into the SQL text.",
     "If someone types ' OR '1'='1, the SQL becomes: SELECT * FROM customers WHERE email = '' OR '1'='1'",
-    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.",
+    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a simple WHERE equality followed by OR '1'='1', the condition is always true. Returning all rows is the correct outcome in that case.",
     "The fix is to send the value separately as a query parameter, so it is always treated as data.",
   ],
   "notes": [
@@ -645,7 +709,7 @@ exports[`stock > still teaches the same lesson in english 1`] = `
   },
   "facts": [
     "In this code both writes can succeed, so the answer is 2. Both buyers read stock 1 before either writes, and both then write 0.",
-    "Nothing in this code stops or rejects the second write. Both buyers get the item, so one item is sold twice. Saying that both buyers succeed is a correct answer. Saying that only one succeeds is wrong.",
+    "Nothing in this code stops or rejects the second write. Both purchases can be confirmed for the same last item. That double booking or oversale means two successful writes, even though the final stock is zero. Only one success would be wrong.",
     "The fix, which this code does not have yet: check the stock and subtract one in a single atomic update, and confirm only if exactly one row changed.",
   ],
   "notes": [
@@ -657,8 +721,10 @@ exports[`stock > still teaches the same lesson in english 1`] = `
   ],
   "numeric": {
     "answer": 2,
-    "close": [
-      1,
+    "close": [],
+    "units": [
+      "write",
+      "writes",
     ],
   },
   "picture": {
@@ -686,7 +752,7 @@ exports[`stock > still teaches the same lesson in hinglish 1`] = `
   },
   "facts": [
     "In this code both writes can succeed, so the answer is 2. Both buyers read stock 1 before either writes, and both then write 0.",
-    "Nothing in this code stops or rejects the second write. Both buyers get the item, so one item is sold twice. Saying that both buyers succeed is a correct answer. Saying that only one succeeds is wrong.",
+    "Nothing in this code stops or rejects the second write. Both purchases can be confirmed for the same last item. That double booking or oversale means two successful writes, even though the final stock is zero. Only one success would be wrong.",
     "The fix, which this code does not have yet: check the stock and subtract one in a single atomic update, and confirm only if exactly one row changed.",
   ],
   "notes": [
@@ -698,8 +764,10 @@ exports[`stock > still teaches the same lesson in hinglish 1`] = `
   ],
   "numeric": {
     "answer": 2,
-    "close": [
-      1,
+    "close": [],
+    "units": [
+      "write",
+      "writes",
     ],
   },
   "picture": {
@@ -727,8 +795,8 @@ exports[`swallowed error > still teaches the same lesson in english 1`] = `
   },
   "facts": [
     "The catch block is empty, so any error thrown inside try is discarded.",
-    "The caller is not told: nothing is thrown again, returned or logged.",
-    "Code after the try block keeps running as if everything succeeded.",
+    "The answer is that the caller will not know. Seeing apparent success also means the caller is unaware of failure. The catch neither rethrows nor reports the error.",
+    "Entering catch is only an intermediate step. Execution continues after catch and can reach a later return.",
     "The fix is to handle the error, report it to the caller, or let it propagate.",
   ],
   "notes": [
@@ -775,8 +843,8 @@ exports[`swallowed error > still teaches the same lesson in hinglish 1`] = `
   },
   "facts": [
     "The catch block is empty, so any error thrown inside try is discarded.",
-    "The caller is not told: nothing is thrown again, returned or logged.",
-    "Code after the try block keeps running as if everything succeeded.",
+    "The answer is that the caller will not know. Seeing apparent success also means the caller is unaware of failure. The catch neither rethrows nor reports the error.",
+    "Entering catch is only an intermediate step. Execution continues after catch and can reach a later return.",
     "The fix is to handle the error, report it to the caller, or let it propagate.",
   ],
   "notes": [
@@ -823,8 +891,8 @@ exports[`swallowed error outside a function > still teaches the same lesson in e
   },
   "facts": [
     "The catch block is empty, so any error thrown inside try is discarded.",
-    "The caller is not told: nothing is thrown again, returned or logged.",
-    "Code after the try block keeps running as if everything succeeded.",
+    "The answer is that the caller will not know. Seeing apparent success also means the caller is unaware of failure. The catch neither rethrows nor reports the error.",
+    "Entering catch is only an intermediate step. Execution continues after catch and can reach a later return.",
     "The fix is to handle the error, report it to the caller, or let it propagate.",
   ],
   "notes": [
@@ -867,8 +935,8 @@ exports[`swallowed error outside a function > still teaches the same lesson in h
   },
   "facts": [
     "The catch block is empty, so any error thrown inside try is discarded.",
-    "The caller is not told: nothing is thrown again, returned or logged.",
-    "Code after the try block keeps running as if everything succeeded.",
+    "The answer is that the caller will not know. Seeing apparent success also means the caller is unaware of failure. The catch neither rethrows nor reports the error.",
+    "Entering catch is only an intermediate step. Execution continues after catch and can reach a later return.",
     "The fix is to handle the error, report it to the caller, or let it propagate.",
   ],
   "notes": [

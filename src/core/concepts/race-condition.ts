@@ -72,10 +72,10 @@ export const raceCondition: Concept = {
         english: same("Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
       })[language],
       picture: { kind: "race" },
-      numeric: { answer: 2, close: [1] },
+      numeric: { units: ["write", "writes"], answer: 2, close: [] },
       facts: [
         "In this code both writes can succeed, so the answer is 2. Both buyers read stock 1 before either writes, and both then write 0.",
-        "Nothing in this code stops or rejects the second write. Both buyers get the item, so one item is sold twice. Saying that both buyers succeed is a correct answer. Saying that only one succeeds is wrong.",
+        "Nothing in this code stops or rejects the second write. Both purchases can be confirmed for the same last item. That double booking or oversale means two successful writes, even though the final stock is zero. Only one success would be wrong.",
         "The fix, which this code does not have yet: check the stock and subtract one in a single atomic update, and confirm only if exactly one row changed.",
       ],
       explanation: everyLanguage({

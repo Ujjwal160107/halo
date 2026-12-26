@@ -53,7 +53,7 @@ export interface Lesson {
   /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */
   facts: string[];
   /** Set when one number settles the question. `close` numbers show half the idea. */
-  numeric?: { answer: number; close: number[] };
+  numeric?: { answer: number; close: number[]; units: readonly string[] };
   explanation: Line;
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */

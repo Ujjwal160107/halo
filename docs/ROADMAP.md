@@ -41,7 +41,7 @@ Goal: extend the first orders simulator to show latency and concurrency.
 
 - [x] Hindi in Devanagari, written by hand like the other two languages
 - [x] Bring a concept back days later to check it stuck
-- [ ] Ask five learners to try it, and fix what confuses them
+- [ ] [Ask five learners to try it](release/learner-test.md), and fix what confuses them
 
 ## Phase 5: ship (29 Dec)
 

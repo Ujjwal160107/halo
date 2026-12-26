@@ -78,12 +78,12 @@ export const missingIndex: Concept = {
       })[language],
       facts: [
         `The query filters ${model} by ${column}. The Prisma schema declares no index that starts with ${column}.`,
-        `Without a usable index the database may check every row, so up to ${ROWS} of ${ROWS} here.`,
+        `Without a usable index the database may check every row, so up to ${ROWS} of ${ROWS}. Only matching rows qualify for the result. Scanning the entire table does not mean returning the entire table.`,
         `Adding @@index([${column}]) to the model lets the database find exact matches directly, once a migration has created it.`,
-        "Each index uses storage and adds a little work to every write. On a small table the database may ignore it.",
+        "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
         "Halo read the schema and the query. It did not measure this query or look at the live database.",
       ],
-      numeric: { answer: ROWS, close: [] },
+      numeric: { units: ["row", "rows", "पंक्ति", "पंक्तियाँ"], answer: ROWS, close: [] },
       explanation: everyLanguage({
         hinglish: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain. Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
         hindi: {
