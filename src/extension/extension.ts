@@ -246,6 +246,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "code": return showCode();
       case "sandbox": return session.openSandbox();
       case "next":
+        if (message.id !== latest?.lesson?.id) return;
         session.next();
         return showCode();
       case "recall": return session.startRecall();

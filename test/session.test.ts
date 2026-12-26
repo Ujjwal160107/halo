@@ -150,6 +150,8 @@ describe("with Sarvam", () => {
     expect(speech.body).toMatch(/name="keyterms"\r\n\r\n\["getRecentOrders","findUnique"/);
     expect(bodyOf("/v2/chat/completions").model).toBe("sarvam-105b-conversations");
     expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("1 + 1 x 100 = 101 queries");
+    // A recall uses Halo's own sample, so the prompt must not say whose code it is.
+    expect(bodyOf("/v2/chat/completions").messages[0].content).not.toMatch(/agent|learner's code/);
     // Hindi is spoken from Devanagari, with markdown removed.
     expect(bodyOf("/text-to-speech")).toMatchObject({ model: "bulbul:v4-flash", language_code: "hi-IN", text: expect.stringMatching(/^बिल्कुल सही। Loop में findUnique/) });
   });

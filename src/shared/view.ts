@@ -108,7 +108,8 @@ export type FromView =
   /** Show the lesson's line in the editor. */
   | { type: "code" }
   | { type: "sandbox" }
-  | { type: "next" }
+  /** Leave this lesson. The id stops a double click from also finishing the lesson that follows. */
+  | { type: "next"; id: string }
   /** Ask the recall question on offer. */
   | { type: "recall" }
   | { type: "reveal" }

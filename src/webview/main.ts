@@ -174,7 +174,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
           "div",
           { class: "choices" },
           h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
-          h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next" }) }, strings.skip),
+          h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: lesson.id }) }, strings.skip),
         ),
       );
     }
@@ -193,7 +193,7 @@ function renderTurn(turn: Turn): HTMLElement {
 }
 
 const nextButton = () =>
-  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next" }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
+  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
 
 const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
 
@@ -236,7 +236,7 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
       { class: "choices" },
       h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), open),
       h("span", { class: "goal" }, challenge.goal),
-      h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next" }) }, strings.skipFix),
+      h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, strings.skipFix),
     ),
   );
 }

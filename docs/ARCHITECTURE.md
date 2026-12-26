@@ -48,10 +48,11 @@ Add it to `Language` in `shared/view.ts` and to the `halo.language` setting in `
 
 ```
 understood ──3 days──► "Yaad hai?" ──correct──► 7 ──► 21 ──► 60 days
-                            └──────otherwise──► 1 day, then 3 …
+                            ├──wrong, partial or unsure──► 1 day, then 3 …
+                            └──could not be graded──► same wait again
 ```
 
-`core/recall.ts` decides what is due, one concept at a time. The question uses Halo's own sample from `core/recall-samples.ts`, because the learner's code is never stored and may have changed. A forgotten concept keeps its status and returns sooner. An answer that could not be graded keeps its step.
+`core/recall.ts` decides what is due, one concept at a time. The question uses Halo's own sample from `core/recall-samples.ts`, because the learner's code is never stored and may have changed. A forgotten concept keeps its status and returns sooner.
 
 ## Lessons from an agent's work
 

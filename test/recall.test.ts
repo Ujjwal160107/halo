@@ -64,10 +64,10 @@ describe("when a concept comes back", () => {
 });
 
 describe("the samples", () => {
-  it.each(CONCEPTS.map((concept) => [concept.id, concept] as const))("%s makes a lesson in both languages", (id, concept) => {
+  it.each(CONCEPTS.map((concept) => [concept.id, concept] as const))("%s makes a lesson in every language", (id, concept) => {
     expect(hasSample(id)).toBe(true);
     const finding = sampleFinding(id);
-    for (const language of ["hinglish", "english"] as const) {
+    for (const language of ["hinglish", "hindi", "english"] as const) {
       const lesson = concept.lesson(finding, language);
       expect(lesson.question.text).not.toMatch(/undefined/);
       if (lesson.numeric) expect(gradeLocally(String(lesson.numeric.answer), lesson)).toBe("correct");
