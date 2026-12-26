@@ -57,7 +57,8 @@ export const nPlusOne: Concept = {
           focus: (read.node as { callee?: Node }).callee ?? read.node,
           block: read.loop.node,
           calls,
-          terms: [read.method, read.loop.items, ...calls.map((c) => c.label), "query", "loop", "N+1"],
+          // Not "N+1": Saaras then hears it when a learner says "ek sau ek", which is the answer.
+          terms: [read.method, read.loop.items, ...calls.map((c) => c.label), "query", "loop"],
           detail: {
             items: read.loop.items,
             method: read.method,

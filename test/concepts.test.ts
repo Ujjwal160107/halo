@@ -187,3 +187,9 @@ describe("swallowed-error", () => {
 
 it("skips files that do not parse", () => expect(detect("function (", "a.ts")).toBeUndefined());
 it("reads JSX", () => expect(detect("export const A = () => <p>hi</p>", "a.tsx")).toEqual([]));
+
+it("does not prime speech recognition to hear 101 as N+1", () => {
+  const [finding] = detect("async function f(orders) { for (const o of orders) await db.customer.findUnique({ where: { id: o.id } }); }", "a.ts")!;
+  expect(finding!.conceptId).toBe("n-plus-one");
+  expect(finding!.terms).not.toContain("N+1");
+});
