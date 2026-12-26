@@ -67,6 +67,24 @@ export const FLOWS = {
     check("focus moves to the topic, not away", (await focused(page)) === "chat-topic-0");
   },
 
+  async "keeps its place when the language changes"(page, check) {
+    await page.open({ scenario: "long answer", height: 420 });
+    const place = await page.run(() => (document.querySelector(".topics").scrollTop = 0));
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("the words change", await shows(page, ".topic-result", "AI"));
+    check("the panel does not jump", (await page.run(() => document.querySelector(".topics").scrollTop)) === place);
+  },
+
+  async "folds for a new lesson before the chats have loaded"(page, check) {
+    await page.open({ scenario: "lesson" });
+    await click(page, ".topics-toggle");
+    await page.run(() => {
+      const { lesson, chat } = preview.scenarios.lesson;
+      for (const change of [{ lesson: undefined, chat: undefined }, { lesson }, { chat }]) preview.show(change);
+    });
+    check("topics are folded", await page.run(() => document.querySelector(".topics-body").hidden));
+  },
+
   async "leaves an open lesson alone"(page, check) {
     await page.open({ scenario: "lesson", height: 520 });
     check("topics start folded", await page.run(() => document.querySelector(".topics-body").hidden));
@@ -110,6 +128,9 @@ export const FLOWS = {
     check("both totals scale", await page.run(() => document.querySelector(".was").textContent === "was 1,001" && document.querySelector(".total b").textContent === "2"));
     await page.run(() => preview.show({ waiting: 0 }));
     check("the last lesson says Finish", await shows(page, "[data-focus=next]", "Finish lesson"));
+    await page.open({ scenario: "lesson fixed" });
+    check("a reloaded panel still has the old total", await shows(page, ".was", "was 101"));
+    check("a reloaded panel still has the progress", await shows(page, ".steps [aria-current]", "practised"));
   },
 
   async "answers by voice"(page, check) {
@@ -141,7 +162,9 @@ export const FLOWS = {
     await page.open({ scenario: "lesson" });
     await click(page, "[data-focus=hear]");
     check("the question is spoken", await speaking(page, true));
+    await focus(page, ".speaking button");
     check("the row goes when the audio ends", await speaking(page, false));
+    check("focus moves to the mic when it ends", await onMic(page));
     await click(page, "[data-focus=hear]");
     check("it can be heard again", await speaking(page, true));
     await click(page, ".mic");

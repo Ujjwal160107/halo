@@ -3,6 +3,8 @@
  * The types are local until `ViewState.chat` and the three topic actions land in shared/view.ts.
  */
 
+import type { SarvamFailure } from "../shared/view";
+
 export type ChatSource = "codex" | "claude";
 
 export interface ChatSummary {
@@ -23,8 +25,7 @@ export type ChatState =
       /** Without `answer` or `error`, the explanation is still on its way. */
       topic?: string;
       answer?: string;
-      /** A failure code such as "offline". Unknown codes get a general message. */
-      error?: string;
+      error?: SarvamFailure;
     };
 
 export type TopicAction =
@@ -43,7 +44,7 @@ export type Screen =
   | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; request?: Request };
 
 /** An explanation the learner asked for. */
-export type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: string });
+export type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: SarvamFailure });
 
 export function screenFor(state: ChatState): Screen {
   if (state.status !== "ready") return { kind: state.status };

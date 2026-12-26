@@ -1,4 +1,4 @@
-import type { LessonView, ViewState } from "../../src/shared/view";
+import type { LessonView, SarvamFailure, ViewState } from "../../src/shared/view";
 import type { ChatState } from "../../src/webview/topic-state";
 
 /** Synthetic data only. Never paste a real chat here. */
@@ -52,14 +52,16 @@ const lesson: LessonView = {
 
 /** The lesson once it has been answered, and once the learner's fix has been checked. */
 const orders = { line: 6, label: "orders", repeats: false };
+const unfixed = [orders, { line: 14, label: "customers", repeats: true }];
 export const answered: LessonView = {
   ...lesson,
   answered: true,
+  status: "understood",
   turns: [
     { who: "you", text: "One for the orders, then one each. So 101?" },
     { who: "halo", text: "Exactly right. findUnique runs again for every order. This is called the N+1 problem." },
   ],
-  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 14, label: "customers", repeats: true }] },
+  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: unfixed },
   challenge: {
     title: "Your turn: make 101 into 2.",
     body: "The sandbox is a safe copy of this file. Your code will not change.",
@@ -69,12 +71,13 @@ export const answered: LessonView = {
 };
 export const fixed: LessonView = {
   ...answered,
-  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }] },
+  status: "practised",
+  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], originalRows: unfixed },
   challenge: { ...answered.challenge!, status: "fixed", message: "That works. 2 queries, however many orders there are." },
 };
-const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", written: true, picture: undefined, challenge: undefined };
+const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
 
-const failed = (error: string): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
+const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 
 export const SCENARIOS: Record<string, PreviewState> = {
   ready: base,
@@ -96,7 +99,6 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "error: busy": failed("busy"),
   "error: offline": failed("offline"),
   "error: rejected": failed("rejected"),
-  "error: unknown": failed("something-new"),
   restricted: { ...base, agent: "off", chat: { status: "restricted" } },
   loading: { ...base, chat: { status: "loading" } },
   empty: { ...base, agent: "off", chat: { status: "empty" } },

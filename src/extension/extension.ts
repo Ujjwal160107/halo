@@ -11,7 +11,7 @@ import { SarvamClient } from "../sarvam/client";
 import type { FromView, ViewState } from "../shared/view";
 import { ClaudeLink, inside } from "./claude";
 import { Highlights } from "./highlights";
-import { Panel } from "./panel";
+import { Panel, unread } from "./panel";
 import { startRecording } from "./recorder";
 import { Sandbox } from "./sandbox";
 
@@ -54,8 +54,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     render(state) {
       latest = state;
       panel.render(state);
-      const lessons = state.waiting + (state.lesson && !state.lesson.answered ? 1 : 0);
-      status.text = lessons === 0 ? "Halo" : `Halo: ${lessons} ${lessons === 1 ? "lesson" : "lessons"}`;
+      const { count, label } = unread(state);
+      status.text = count === 0 ? "Halo" : `Halo: ${label}`;
       status.tooltip = "Open Halo";
       status.show();
     },

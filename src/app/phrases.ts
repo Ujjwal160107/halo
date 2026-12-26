@@ -1,6 +1,5 @@
 import type { Line } from "../core/concept";
-import type { SarvamFailure } from "../sarvam/client";
-import type { Language, Verdict } from "../shared/view";
+import { isKeyProblem, type Language, type SarvamFailure, type Verdict } from "../shared/view";
 
 type Both<T> = Record<Language, T>;
 const line = (text: string, speech = text): Line => ({ text, speech });
@@ -40,15 +39,37 @@ export const FAILURES: Both<Record<SarvamFailure, string>> = {
   },
 };
 
-export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; heardNothing: string; notTranscribed: string; micFailed: string; followUpFailed: string; notRead: string; badSyntax: string; challengeBody: string }> = {
+interface Notices {
+  followUpNeedsKey: string;
+  voiceNeedsKey: string;
+  heardNothing: string;
+  notTranscribed: string;
+  micFailed: string;
+  noRecorderLinux: string;
+  noRecorderMac: string;
+  noRecorderWindows: string;
+  notSpoken: string;
+  followUpFailed: string;
+  notRead: string;
+  sandboxFailed: string;
+  badSyntax: string;
+  challengeBody: string;
+}
+
+export const NOTICES: Both<Notices> = {
   hinglish: {
     followUpNeedsKey: "Aage ke sawaalon ke liye Sarvam key chahiye.",
     voiceNeedsKey: "Bolkar jawab dene ke liye Sarvam key chahiye. Tab tak type kar sakte ho.",
     heardNothing: "Kuch sunai nahi diya. Phir se bolo ya type karo.",
     notTranscribed: "Awaaz samajh nahi paaya. Phir se bolo ya type karo.",
     micFailed: "Mic nahi chala. Tab tak type kar sakte ho.",
+    noRecorderLinux: "Mic ke liye arecord (alsa-utils) ya ffmpeg chahiye. Tab tak type kar sakte ho.",
+    noRecorderMac: "Mic ke liye sox ya ffmpeg chahiye (brew install sox). Tab tak type kar sakte ho.",
+    noRecorderWindows: "Windows par voice abhi nahi chalti. Tab tak type kar sakte ho.",
+    notSpoken: "Awaaz abhi nahi aa paayi. Thodi der mein phir try karo.",
     followUpFailed: "Abhi jawab nahi mil paaya. Thodi der mein phir poocho.",
     notRead: "Claude ka kaam abhi padh nahi paaya. Built-in lessons chalte rahenge.",
+    sandboxFailed: "Sandbox nahi khula. Dekho ki file abhi bhi wahan hai, phir try karo.",
     badSyntax: "Code abhi adhoora lag raha hai. Brackets check karo.",
     challengeBody: "Sandbox is file ki safe copy hai. Asli code nahi badlega.",
   },
@@ -58,9 +79,19 @@ export const NOTICES: Both<{ followUpNeedsKey: string; voiceNeedsKey: string; he
     heardNothing: "I did not hear anything. Try again or type.",
     notTranscribed: "I could not make that out. Try again or type.",
     micFailed: "The microphone did not work. You can type for now.",
+    noRecorderLinux: "Halo needs arecord (alsa-utils) or ffmpeg to use your microphone. You can type instead.",
+    noRecorderMac: "Halo needs sox or ffmpeg to use your microphone (brew install sox). You can type instead.",
+    noRecorderWindows: "Voice is not available on Windows yet. You can type instead.",
+    notSpoken: "I could not say that just now. Try again shortly.",
     followUpFailed: "I could not get an answer just now. Ask again shortly.",
     notRead: "I could not read what Claude did just now. Built-in lessons still work.",
+    sandboxFailed: "Sandbox did not open. Check that the file is still there, then try again.",
     badSyntax: "The code looks unfinished. Check your brackets.",
     challengeBody: "The sandbox is a safe copy of this file. Your code will not change.",
   },
 };
+
+/** The learner can act on a key or credit problem, so it is named. Anything else gets the notice for what they were doing. */
+export function failureNotice(language: Language, failure: SarvamFailure, otherwise: keyof Notices): string {
+  return isKeyProblem(failure) ? FAILURES[language][failure] : NOTICES[language][otherwise];
+}

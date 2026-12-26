@@ -1,4 +1,4 @@
-export type SarvamFailure = "key" | "credits" | "busy" | "offline" | "rejected";
+import type { SarvamFailure } from "../shared/view";
 
 export class SarvamError extends Error {
   constructor(

@@ -2,6 +2,12 @@ import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import type { FromView, ToView, ViewState } from "../shared/view";
 
+/** Lessons the learner has not answered yet, for the badge and the status bar. */
+export function unread({ waiting, lesson }: ViewState): { count: number; label: string } {
+  const count = waiting + (lesson && !lesson.answered ? 1 : 0);
+  return { count, label: `${count} ${count === 1 ? "lesson" : "lessons"}` };
+}
+
 export class Panel implements vscode.WebviewViewProvider {
   static readonly id = "halo.panel";
   private view?: vscode.WebviewView;
@@ -39,8 +45,8 @@ export class Panel implements vscode.WebviewViewProvider {
 
   private badge(): void {
     if (!this.view || !this.last) return;
-    const unread = this.last.waiting + (this.last.lesson && !this.last.lesson.answered ? 1 : 0);
-    this.view.badge = unread > 0 ? { value: unread, tooltip: `${unread} ${unread === 1 ? "lesson" : "lessons"}` } : undefined;
+    const { count, label } = unread(this.last);
+    this.view.badge = count > 0 ? { value: count, tooltip: label } : undefined;
   }
 
   private html(webview: vscode.Webview): string {

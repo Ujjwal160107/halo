@@ -1,4 +1,4 @@
-import type { ConceptStatus, FromView, LessonView, ToView, Turn, ViewState } from "../shared/view";
+import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
 import { STRINGS } from "./strings";
@@ -152,14 +152,12 @@ const nextButton = () =>
 
 const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
 
-const STEPS: ConceptStatus[] = ["met", "understood", "practised"];
-
 /** Where the learner has got to with this concept. The tick marks say it without colour. */
 function renderSteps(lesson: LessonView): HTMLElement[] {
-  const status = state.progress.find((p) => p.title === lesson.title)?.status;
+  const { status } = lesson;
   if (!status) return [];
   const strings = STRINGS[state.language];
-  const reached = STEPS.indexOf(status);
+  const reached = CONCEPT_STEPS.indexOf(status);
   return [
     h(
       "section",
@@ -168,7 +166,7 @@ function renderSteps(lesson: LessonView): HTMLElement[] {
       h(
         "ol",
         { "aria-label": strings.steps },
-        ...STEPS.map((step, i) =>
+        ...CONCEPT_STEPS.map((step, i) =>
           h("li", { class: i <= reached && "reached", "aria-current": i === reached && "step" }, i <= reached && icon("check"), strings.status[step]),
         ),
       ),

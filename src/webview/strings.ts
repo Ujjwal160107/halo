@@ -1,6 +1,6 @@
-import type { Activity, AgentStatus, ConceptStatus, Language } from "../shared/view";
+import type { Activity, AgentStatus, ConceptStatus, Language, SarvamFailure } from "../shared/view";
 
-interface Strings {
+export interface Strings {
   listening: string;
   busy: Partial<Record<Activity, string>>;
   placeholder: string;
@@ -52,8 +52,7 @@ interface TopicStrings {
   explaining: (topic: string) => string;
   generated: string;
   unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
-  errors: Record<string, string>;
-  failed: string;
+  errors: Record<SarvamFailure, string>;
   retry: string;
   replaceKey: string;
 }
@@ -119,7 +118,6 @@ export const STRINGS: Record<Language, Strings> = {
         offline: "Internet nahi mil raha. Connection dekho, phir try karo.",
         rejected: "Is jawab ko verify nahi kar paaya, isliye nahi dikhaya. Phir try karo.",
       },
-      failed: "Abhi jawab nahi mil paaya. Phir try karo.",
       retry: "Try again",
       replaceKey: "Replace key",
     },
@@ -184,7 +182,6 @@ export const STRINGS: Record<Language, Strings> = {
         offline: "No connection. Check your internet, then try again.",
         rejected: "I could not verify this explanation, so I did not show it. Try again.",
       },
-      failed: "I could not get an answer just now. Try again.",
       retry: "Try again",
       replaceKey: "Replace key",
     },

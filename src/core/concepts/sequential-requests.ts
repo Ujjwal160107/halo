@@ -1,7 +1,6 @@
 import { calleePath, enclosingLoop, enclosingScope, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
-import { buildFinding, type Concept, type Finding } from "../concept";
+import { buildFinding, same, type Concept, type Finding } from "../concept";
 import { isBatch, pluralName, singular } from "../names";
-import { same } from "./n-plus-one";
 
 const SAMPLE = 100;
 const REQUEST = /^(fetch|axios|got|ky)$/;

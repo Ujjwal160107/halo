@@ -1,4 +1,4 @@
-import { totalCalls, type CallRow, type Language, type Picture } from "../shared/view";
+import { totalCalls, type Language, type Picture } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS } from "./strings";
 
@@ -10,8 +10,6 @@ const format = (n: number) => n.toLocaleString("en-IN");
 /** Remembers the size the learner chose, for as long as they stay on one lesson. */
 let chosen: { lesson: string; size: number } | undefined;
 let drawn: string | undefined;
-/** What the code cost when this lesson was first drawn, to compare with the learner's fix. */
-let original: { lesson: string; rows: CallRow[] } | undefined;
 
 export function renderPicture(picture: Picture, language: Language, lesson: string): HTMLElement {
   if (picture.kind === "query") return renderQuery(picture, language);
@@ -28,9 +26,8 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
   // Fill in once per change, not on every redraw.
   const fresh = drawn !== key;
   drawn = key;
-  if (original?.lesson !== lesson) original = { lesson, rows: picture.rows };
   const total = totalCalls(picture.rows, size);
-  const before = totalCalls(original.rows, size);
+  const before = totalCalls(picture.originalRows ?? picture.rows, size);
 
   const rows = picture.rows.map((row) => {
     const count = row.repeats ? size : 1;

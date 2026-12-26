@@ -1,7 +1,6 @@
 import type * as t from "@babel/types";
 import { calleePath, enclosingScope, walk, type Node, type ParsedFile } from "../ast";
-import { buildFinding, type Concept, type Finding } from "../concept";
-import { same } from "./n-plus-one";
+import { buildFinding, same, type Concept, type Finding } from "../concept";
 
 const RUNS_SQL = /^(query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)$/;
 const LOOKS_LIKE_SQL = /\b(select\b[\s\S]*\bfrom|insert\s+into|update\b[\s\S]*\bset|delete\s+from)\b/i;
