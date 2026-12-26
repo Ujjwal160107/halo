@@ -3,7 +3,7 @@
   "displayName": "Halo: learn the code your AI wrote",
   "description": "A mentor for vibe coders. Halo asks about the code your agent just wrote, explains it in Hinglish, and lets you practise on a safe copy.",
   "version": "0.1.0",
-  "publisher": "team-halo",
+  "publisher": "doublepacketmaggi",
   "license": "MIT",
   "private": true,
   "repository": {

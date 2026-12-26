@@ -1,6 +1,6 @@
 # Halo: product requirements
 
-Status: approved direction, Phase 1 in build · Owner: Team Halo · Hackathon ends 30 Dec 2026, 12 AM IST
+Status: approved direction, Phase 1 in build · Owner: Doublepacketmaggi · Hackathon ends 30 Dec 2026, 12 AM IST
 
 ## 1. The problem
 

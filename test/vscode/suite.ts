@@ -29,7 +29,7 @@ async function watcherReady(root: string): Promise<void> {
 }
 
 export async function run(): Promise<void> {
-  const extension = vscode.extensions.getExtension<HaloApi>("team-halo.halo-mentor")!;
+  const extension = vscode.extensions.getExtension<HaloApi>("doublepacketmaggi.halo-mentor")!;
   const halo = await extension.activate();
   const lesson = () => halo.state()?.lesson;
   const root = vscode.workspace.workspaceFolders![0]!.uri.fsPath;
