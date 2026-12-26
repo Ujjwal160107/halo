@@ -9,7 +9,10 @@ import type { Progress } from "../core/progress";
 import { detect } from "../core/registry";
 import { SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
-import { ClaudeLink, inside } from "./claude";
+import { realpath } from "node:fs/promises";
+import { LiveChats } from "./live-chats";
+import { TerminalSessions } from "./terminal";
+import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
 import { startRecording } from "./recorder";
@@ -31,6 +34,7 @@ export interface HaloApi {
   send(message: FromView): Promise<void>;
   /** Connects without the dialog, which a test cannot click. */
   connectClaude(): Promise<void>;
+  connectCodex(): Promise<void>;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<HaloApi> {
@@ -50,7 +54,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const sandbox = new Sandbox(vscode.Uri.joinPath(context.globalStorageUri, "sandbox"));
   let chat: ChatView | undefined;
   let requestedSource: ChatSource | undefined;
-  const panel = new Panel(context.extensionUri, (message) => void handle(message), () => void refreshChats(requestedSource));
+  const panel = new Panel(context.extensionUri, (message) => void handle(message), visibility);
+  const terminals = new TerminalSessions();
+  let claudeOn = false;
+  let codexOn = false;
+  let dynamic = context.workspaceState.get("dynamicTopics", false);
+  let activeTerminal = !!vscode.window.activeTerminal;
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.command = "halo.open";
 
@@ -92,24 +101,42 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const companion = new Companion(session, new LessonWriter(sarvam));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   const picker = project?.scheme === "file"
-    ? new TopicPicker(project.fsPath, () => !!latest && latest.agent !== "off", sarvam, () => session.language, state => {
+    ? new TopicPicker(project.fsPath, () => claudeOn, sarvam, () => session.language, state => {
         chat = state;
         if (latest) {
           latest = { ...latest, chat };
           panel.render(latest);
         }
-      })
+      }, undefined, () => dynamic && panel.visible && vscode.workspace.isTrusted)
     : undefined;
-  const claude =
-    project?.scheme === "file"
-      ? new ClaudeLink(vscode.Uri.joinPath(context.globalStorageUri, "claude-events").fsPath, project.fsPath, {
-          working: () => companion.working(),
-          idle: () => companion.idle(),
-          finished: async (message, written) => companion.finished({ message, changes: await changesIn(project, written) }),
-        })
-      : undefined;
+  const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
+  function visibility() {
+    if (!panel.visible) return live?.dispose();
+    if (vscode.workspace.isTrusted) live?.start(claudeOn);
+    void refreshChats(requestedSource);
+  }
 
-  function refreshChats(only?: ChatSource) {
+  function link(source: ChatSource) {
+    if (!project || project.scheme !== "file") return;
+    return new AgentLink(vscode.Uri.joinPath(context.globalStorageUri, source + "-events").fsPath, project.fsPath, {
+      session: (id, pid) => {
+        void terminals.observe(source, id, pid, vscode.window.terminals.map(t => t.processId))
+          .then(() => live?.changed(), () => undefined);
+      },
+      working: () => companion.working(),
+      idle: () => companion.idle(),
+      finished: async (message, written) => {
+        live?.changed();
+        const changes = await changesIn(project, written);
+        if (source === "claude" ? claudeOn : codexOn) await companion.finished({ message, changes });
+      },
+    }, source === "codex");
+  }
+  const claude = link("claude");
+  const codex = link("codex");
+
+  async function refreshChats(only?: ChatSource, background = false) {
+    if (background && !panel.visible) return;
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
     let focus: ChatFocus | undefined;
     if (tab?.input instanceof vscode.TabInputWebview) {
@@ -117,12 +144,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       if (/claude/i.test(type)) focus = { source: "claude", title: tab.label };
       else if (/openai|codex|chatgpt/i.test(type)) focus = { source: "codex", title: tab.label };
     }
-    return picker?.refresh(vscode.workspace.isTrusted, focus, only);
+    const terminal = vscode.window.activeTerminal;
+    if (terminal && (activeTerminal || !focus)) {
+      const pid = await terminal.processId;
+      const match = pid && await terminals.lookup(pid);
+      if (match && terminal === vscode.window.activeTerminal && (match.source === "claude" ? claudeOn : codexOn)) {
+        focus = { source: match.source, session: match.id, title: "" };
+      }
+    }
+    return picker?.refresh(vscode.workspace.isTrusted, focus, only, background);
   }
 
   async function openChats(source: ChatSource) {
     if (!picker) return void vscode.window.showInformationMessage("Halo: open a local project first.");
-    if (source === "claude" && latest?.agent === "off") {
+    if (source === "claude" && !claudeOn) {
       return void vscode.window.showInformationMessage("Halo: connect Claude Code first.");
     }
     requestedSource = source;
@@ -155,6 +190,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       [...written].map(async ([path, texts]) => {
         const uri = vscode.Uri.file(path);
         if (!inside(root.fsPath, path) || !CODE.test(path) || IGNORED.test(vscode.workspace.asRelativePath(uri))) return undefined;
+        const canonical = await realpath(path).catch(() => undefined);
+        if (!canonical || !inside(root.fsPath, canonical) || IGNORED.test(vscode.workspace.asRelativePath(vscode.Uri.file(canonical)))) return undefined;
         const bytes = await vscode.workspace.fs.readFile(uri).then((b) => b, () => undefined);
         if (!bytes || bytes.byteLength > MAX_BYTES) return undefined;
         const source = new TextDecoder().decode(bytes);
@@ -175,7 +212,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
-      case "selectChat": return picker?.select(message.id);
+      case "selectChat": picker?.select(message.id); live?.changed(); return;
       case "explainTopic":
         if (vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
         return;
@@ -223,13 +260,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlights,
     status,
     watcher,
-    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose()) },
+    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.workspace.onDidGrantWorkspaceTrust(() => { if (panel.visible) void refreshChats(); }),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => void restoreConnections()),
+    vscode.window.onDidChangeActiveTerminal(() => { activeTerminal = true; live?.changed(); }),
+    vscode.window.onDidCloseTerminal(t => void t.processId.then(pid => { if (pid) terminals.forget(pid); })),
+    vscode.window.tabGroups.onDidChangeTabs(event => {
+      if (event.changed.some(tab => tab.isActive)) { activeTerminal = false; live?.changed(); }
+    }),
     vscode.window.onDidChangeVisibleTextEditors(() => highlights.refresh()),
     vscode.workspace.onDidSaveTextDocument((document) => {
       const finding = sandbox.findingFor(document.uri);
@@ -243,6 +285,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     context.secrets.onDidChange(async (event) => {
       if (event.key !== SECRET) return;
       apiKey = await context.secrets.get(SECRET);
+      picker?.resetDiscovery();
+      if (panel.visible) void refreshChats();
       session.configure(settings());
     }),
 
@@ -276,15 +320,49 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }),
     command("halo.learnFromCodex", () => openChats("codex")),
     command("halo.learnFromChat", () => openChats("claude")),
+    command("halo.enableDynamicTopics", async () => {
+      if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
+      const answer = await vscode.window.showInformationMessage("Use Sarvam for live topic discovery in this project?", {
+        modal: true, detail: "While Halo is visible, the selected chat’s latest messages (up to 1,200 characters) go to Sarvam when they change. Likely secrets are filtered but private text may remain. Uses API credits. Disable anytime with Halo: Disable Dynamic Topics.",
+      }, "Enable");
+      if (answer !== "Enable") return;
+      if (!apiKey) await vscode.commands.executeCommand("halo.setApiKey");
+      if (!await context.secrets.get(SECRET)) return;
+      await context.workspaceState.update("dynamicTopics", true);
+      dynamic = true;
+      if (panel.visible) await refreshChats();
+      else await vscode.commands.executeCommand(Panel.id + ".focus");
+    }),
+    command("halo.disableDynamicTopics", async () => {
+      dynamic = false;
+      picker?.resetDiscovery();
+      await context.workspaceState.update("dynamicTopics", false);
+      if (panel.visible) await refreshChats();
+    }),
+    command("halo.connectCodex", async () => {
+      if (!codex || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
+      const answer = await vscode.window.showInformationMessage("Connect Codex in this project?", {
+        modal: true, detail: "Halo adds SessionStart, PostToolUse and Stop to .codex/hooks.json. With a key, the final message and matched code changes go to Sarvam. Review the hooks with /hooks in Codex before use.",
+      }, "Connect");
+      if (answer === "Connect") await connectCodex();
+    }),
+    command("halo.disconnectCodex", async () => {
+      await codex?.disconnect().then(() => {
+        codexOn = false;
+        companion.connected(claudeOn);
+        visibility();
+      }, settingsProblem);
+    }),
     command("halo.connectClaude", async () => {
+      if (!vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
       if (!claude) return void vscode.window.showInformationMessage("Halo: open a project folder first.");
       const answer = await vscode.window.showInformationMessage(
         "Connect Halo to Claude Code in this project?",
         {
           modal: true,
           detail:
-            "Halo adds two hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done.\n\n" +
-            "Halo looks for topics locally in recent project chats. Choosing a topic sends only the suggested keywords to Sarvam.\n\n" +
+            "Halo adds three hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done.\n\n" +
+            "Halo looks for topics locally in recent project chats. Dynamic topic extraction is a separate opt-in.\n\n" +
             "With a Sarvam key, Claude's closing message and the code it changed are sent to Sarvam to write a lesson. Likely secrets are removed first. You can disconnect at any time.",
         },
         "Connect",
@@ -293,8 +371,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }),
     command("halo.disconnectClaude", async () => {
       await claude?.disconnect().then(() => {
-        companion.connected(false);
-        if (panel.visible || chat) void refreshChats();
+        claudeOn = false;
+        companion.connected(codexOn);
+        visibility();
       }, settingsProblem);
     }),
     command("halo.setApiKey", async () => {
@@ -310,27 +389,40 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );
 
-  /** The learner has already agreed. */
   async function connectClaude(): Promise<void> {
     await claude?.connect().then(() => {
+      claudeOn = true;
       companion.connected(true);
-      if (panel.visible) void refreshChats();
+      visibility();
     }, settingsProblem);
   }
 
-  session.render();
-  if (await claude?.connected().catch(() => false)) {
-    await claude!.listen();
-    companion.connected(true);
-    // VS Code can restore the panel before the hook settings finish loading.
-    if (panel.visible) void refreshChats();
+  async function connectCodex(): Promise<void> {
+    await codex?.connect().then(() => {
+      codexOn = true;
+      companion.connected(true);
+      visibility();
+    }, settingsProblem);
   }
+
+  async function restoreConnections() {
+    if (!vscode.workspace.isTrusted) return;
+    claudeOn = !!await claude?.connected().catch(() => false);
+    codexOn = !!await codex?.connected().catch(() => false);
+    companion.connected(claudeOn || codexOn);
+    if (claudeOn) await claude!.listen();
+    if (codexOn) await codex!.listen();
+    visibility();
+  }
+
+  session.render();
+  await restoreConnections();
   if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
-  return { state: () => latest, send: handle, connectClaude };
+  return { state: () => latest, send: handle, connectClaude, connectCodex };
 }
 
 const settingsProblem = (error: Error) =>
-  void vscode.window.showErrorMessage(`Halo left .claude/settings.local.json unchanged because it could not be read or written: ${error.message}`);
+  void vscode.window.showErrorMessage(`Halo could not update the project hooks: ${error.message}`);
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();

@@ -45,7 +45,7 @@ export interface Strings {
 interface TopicStrings {
   title: string;
   question: string;
-  match: Record<"title" | "recent" | "chosen", string>;
+  match: Record<"terminal" | "title" | "recent" | "chosen", string>;
   switcher: string;
   refresh: string;
   needsKey: string;
@@ -65,10 +65,10 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Aur kuch poocho",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
     emptyHint: "Main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
-    agent: { working: "Claude kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon Claude ne kya banaya…" },
-    connectedHint: "Claude Code se juda hoon.",
+    agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
+    connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
-    written: "Claude ke kaam se AI ne banaya. Galti ho sakti hai.",
+    written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
@@ -99,7 +99,7 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "Yeh topics dikhe. Kya samajhna chahoge?",
-      match: { title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
+      match: { terminal: "Active terminal", title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
       switcher: "Chat badlo",
       refresh: "Refresh chats",
       needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
@@ -129,10 +129,10 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Ask a follow-up",
     empty: "Keep building. I'll tell you when there's something worth learning.",
     emptyHint: "I read JavaScript and TypeScript files when they are saved.",
-    agent: { working: "Claude is working. I'll ask when it finishes.", reading: "Looking at what Claude built…" },
-    connectedHint: "Connected to Claude Code.",
+    agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
+    connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
-    written: "Written by AI from Claude's work. It can be wrong.",
+    written: "Written by AI from your agent's work. It can be wrong.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
@@ -163,7 +163,7 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "I spotted these topics. What would you like to understand?",
-      match: { title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
+      match: { terminal: "Active terminal", title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
       switcher: "Switch chat",
       refresh: "Refresh chats",
       needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",

@@ -43,9 +43,9 @@ Nothing else changes. No branch elsewhere mentions a concept by name.
 ## Lessons from an agent's work
 
 ```
-Claude Code ──hook──► event file ──► ClaudeLink ──► Companion ──► LessonWriter ──► Session
+Claude/Codex ─hook──► event file ──► AgentLink ──► Companion ──► LessonWriter ──► Session
                       (private        (this window's   (quiet while    GLM 5.3 writes,
-                       folder)        project only)    Claude works)   Prism checks
+                       folder)        project only)    agent works)   Prism checks
 ```
 
 A lesson is dropped unless its line is one the agent wrote, its numbers appear in the code,
@@ -76,8 +76,8 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | 105B writes Devanagari, then we transliterate | Bulbul needs native script to pronounce Hindi; the panel shows Roman | One extra call |
 | Non-reasoning 105B variant | A silent pause ruins a conversation | Less depth, so facts are supplied |
 | Microphone in the extension host | VS Code webviews cannot use the microphone | Needs `arecord`, `sox` or `ffmpeg`; Windows is typed-only for now |
-| File watcher for every agent, hooks for Claude Code | Works with any agent, better with Claude | Two paths to keep working |
-| Hooks write files instead of calling a server | Needs no port, and can never block Claude | Shared by all windows, so each takes only its own project |
+| File watcher for every agent, hooks for Claude Code and Codex | Adds turn boundaries for connected CLIs | Two paths to keep working |
+| Hooks write files instead of calling a server | Needs no port, with a short hook timeout | Shared by all windows, so each takes only its own project |
 | GLM 5.3 writes, 105B talks | 105B answered faster but got code behaviour wrong too often | Lessons take a few seconds |
 | Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
 | Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |

@@ -22,6 +22,7 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 - [x] Lessons on any concept, written from Claude's message and code
 - [x] Every written lesson checked against the code by Prism
 - [x] Sidebar discovery for local Codex and connected Claude chats, including prompts before a response
+- [x] Live sidebar refresh, integrated terminal matching, Codex turn hooks and opt-in Sarvam discovery
 - [x] Selected topic explanations with Sarvam 105B and Prism
 - [x] Simulate the Chai Store orders fix at 10 and 100 orders and check the returned data
 - [x] [Checkpoint 2 answers and recording](checkpoints/checkpoint-2.md)
@@ -32,7 +33,7 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 Goal: extend the first orders simulator to show latency and concurrency.
 
 - [ ] Add simulated database delays and compare the original code to the attempted fix
-- [ ] Evaluate Cursor chat support and Codex turn-completion hooks
+- [ ] Evaluate Cursor chat support
 - [ ] Two incidents: slow orders page (N+1), last item sold twice (race condition)
 - [ ] Extend behaviour checks beyond the orders example
 - [ ] Concepts: race condition, missing index, missing idempotency
