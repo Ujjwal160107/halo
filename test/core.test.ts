@@ -16,6 +16,8 @@ describe("grading", () => {
     ["2", "incorrect"],
     ["pata nahi yaar", "unsure"],
     ["पता नहीं", "unsure"],
+    ["मुझे पता नहीं", "unsure"],
+    ["मुझे नहीं पता है", "unsure"],
     ["not sure, maybe 101?", "correct"],
     ["pata nahi chalega", undefined],
     ["ek sau ek", undefined],

@@ -1,17 +1,33 @@
 import type { Line } from "../core/concept";
 import { isKeyProblem, type Language, type SarvamFailure, type Verdict } from "../shared/view";
 
-type Both<T> = Record<Language, T>;
+type PerLanguage<T> = Record<Language, T>;
 const line = (text: string, speech = text): Line => ({ text, speech });
 
+/** Shown in Hindi, and spoken in Hinglish too. */
+const HINDI_OPENERS: Record<Verdict, string> = {
+  correct: "बिल्कुल सही।",
+  partial: "आधा सही है।",
+  incorrect: "अच्छा guess, पर देखो।",
+  unsure: "कोई बात नहीं, साथ में देखते हैं।",
+  ungraded: "अपने जवाब को इससे मिलाओ।",
+};
+
 /** How Halo opens a built-in reply. See "Voice" in DESIGN.md. */
-export const OPENERS: Both<Record<Verdict, Line>> = {
+export const OPENERS: PerLanguage<Record<Verdict, Line>> = {
   hinglish: {
-    correct: line("Bilkul sahi.", "बिल्कुल सही।"),
-    partial: line("Aadha sahi hai.", "आधा सही है।"),
-    incorrect: line("Achha guess, par dekho.", "अच्छा guess, पर देखो।"),
-    unsure: line("Koi baat nahi, saath mein dekhte hain.", "कोई बात नहीं, साथ में देखते हैं।"),
-    ungraded: line("Apne jawab ko isse milao.", "अपने जवाब को इससे मिलाओ।"),
+    correct: line("Bilkul sahi.", HINDI_OPENERS.correct),
+    partial: line("Aadha sahi hai.", HINDI_OPENERS.partial),
+    incorrect: line("Achha guess, par dekho.", HINDI_OPENERS.incorrect),
+    unsure: line("Koi baat nahi, saath mein dekhte hain.", HINDI_OPENERS.unsure),
+    ungraded: line("Apne jawab ko isse milao.", HINDI_OPENERS.ungraded),
+  },
+  hindi: {
+    correct: line(HINDI_OPENERS.correct),
+    partial: line(HINDI_OPENERS.partial),
+    incorrect: line(HINDI_OPENERS.incorrect),
+    unsure: line(HINDI_OPENERS.unsure),
+    ungraded: line(HINDI_OPENERS.ungraded),
   },
   english: {
     correct: line("Exactly right."),
@@ -22,13 +38,20 @@ export const OPENERS: Both<Record<Verdict, Line>> = {
   },
 };
 
-const FAILURES: Both<Record<SarvamFailure, string>> = {
+const FAILURES: PerLanguage<Record<SarvamFailure, string>> = {
   hinglish: {
     key: "Sarvam ne key accept nahi ki. Nayi key daalo.",
     credits: "Sarvam credits khatam ho gaye. Tab tak built-in lesson chalega.",
     busy: "Sarvam abhi busy hai. Yeh built-in jawab hai, thodi der mein phir try karo.",
     offline: "Internet nahi mil raha. Yeh built-in jawab hai.",
     rejected: "Sarvam se sahi jawab nahi aaya. Yeh built-in jawab hai.",
+  },
+  hindi: {
+    key: "Sarvam ने key accept नहीं की। नई key डालो।",
+    credits: "Sarvam credits खत्म हो गए। तब तक built-in lesson चलेगा।",
+    busy: "Sarvam अभी busy है। यह built-in जवाब है, थोड़ी देर में फिर try करो।",
+    offline: "Internet नहीं मिल रहा। यह built-in जवाब है।",
+    rejected: "Sarvam से सही जवाब नहीं आया। यह built-in जवाब है।",
   },
   english: {
     key: "Sarvam did not accept the key. Add a new one.",
@@ -61,7 +84,7 @@ interface Notices {
   challengeBody: string;
 }
 
-export const NOTICES: Both<Notices> = {
+export const NOTICES: PerLanguage<Notices> = {
   hinglish: {
     followUpNeedsKey: "Aage ke sawaalon ke liye Sarvam key chahiye.",
     voiceNeedsKey: "Bolkar jawab dene ke liye Sarvam key chahiye. Tab tak type kar sakte ho.",
@@ -77,6 +100,22 @@ export const NOTICES: Both<Notices> = {
     sandboxFailed: "Sandbox nahi khula. Dekho ki file abhi bhi wahan hai, phir try karo.",
     badSyntax: "Code abhi adhoora lag raha hai. Brackets check karo.",
     challengeBody: "Sandbox is file ki safe copy hai. Asli code nahi badlega.",
+  },
+  hindi: {
+    followUpNeedsKey: "आगे के सवालों के लिए Sarvam key चाहिए।",
+    voiceNeedsKey: "बोलकर जवाब देने के लिए Sarvam key चाहिए। तब तक type कर सकते हो।",
+    heardNothing: "कुछ सुनाई नहीं दिया। फिर से बोलो या type करो।",
+    notTranscribed: "आवाज़ समझ नहीं पाया। फिर से बोलो या type करो।",
+    micFailed: "Mic नहीं चला। तब तक type कर सकते हो।",
+    noRecorderLinux: "Mic के लिए arecord (alsa-utils) या ffmpeg चाहिए। तब तक type कर सकते हो।",
+    noRecorderMac: "Mic के लिए sox या ffmpeg चाहिए (brew install sox)। तब तक type कर सकते हो।",
+    noRecorderWindows: "Windows पर voice अभी नहीं चलती। तब तक type कर सकते हो।",
+    notSpoken: "आवाज़ अभी नहीं आ पाई। थोड़ी देर में फिर try करो।",
+    followUpFailed: "अभी जवाब नहीं मिल पाया। थोड़ी देर में फिर पूछो।",
+    notRead: "Claude का काम अभी पढ़ नहीं पाया। Built-in lessons चलते रहेंगे।",
+    sandboxFailed: "Sandbox नहीं खुला। देखो कि file अभी भी वहाँ है, फिर try करो।",
+    badSyntax: "Code अभी अधूरा लग रहा है। Brackets check करो।",
+    challengeBody: "Sandbox इस file की safe copy है। असली code नहीं बदलेगा।",
   },
   english: {
     followUpNeedsKey: "Follow-up questions need a Sarvam key.",

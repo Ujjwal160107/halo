@@ -22,7 +22,7 @@ try {
   const jobs = Object.entries(FLOWS).map(([name, flow]) => (page) => flow(page, check(name)));
   for (const theme of ["vscode-dark", "vscode-light", "vscode-high-contrast"])
     for (const width of [240, 320, 460])
-      for (const language of ["english", "hinglish"])
+      for (const language of ["english", "hinglish", "hindi"])
         for (const scenario of scenarios)
           jobs.push(async (page) => {
             await page.open({ theme, width, language, scenario });

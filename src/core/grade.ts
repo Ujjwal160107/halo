@@ -3,7 +3,7 @@ import type { Lesson } from "./concept";
 
 /** Matches the whole answer: "pata nahi chalega" (they won't find out) can be a correct one. */
 const DONT_KNOW =
-  /^\s*(mujhe )?(pata nahi|nahi pata|no idea|(i )?don'?t know|idk|not sure|पता नहीं|नहीं पता|मुझे नहीं पता)( (yaar|bhai|hai|है|यार))?[\s.!?।]*$/iu;
+  /^\s*((mujhe|मुझे) )?(pata nahi|nahi pata|no idea|(i )?don'?t know|idk|not sure|पता नहीं|नहीं पता)( (yaar|bhai|hai|है|यार))?[\s.!?।]*$/iu;
 
 export function numbersIn(text: string): number[] {
   const latin = text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));

@@ -1,6 +1,6 @@
 import type * as t from "@babel/types";
 import { calleePath, enclosingScope, walk, type Node, type ParsedFile } from "../ast";
-import { buildFinding, same, type Concept, type Finding } from "../concept";
+import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 
 const RUNS_SQL = /^(query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)$/;
 const LOOKS_LIKE_SQL = /\b(select\b[\s\S]*\bfrom|insert\s+into|update\b[\s\S]*\bset|delete\s+from)\b/i;
@@ -68,43 +68,55 @@ export const sqlInjection: Concept = {
 
   lesson(finding, language) {
     const { name, before, after } = finding.detail as { name: string; before: string; after: string };
-    const hinglish = language === "hinglish";
     return {
-      question: hinglish
-        ? {
-            text: `Agar koi ${name} mein ${HOSTILE} likh de, toh database kya karega?`,
-            speech: `अगर कोई ${name} में normal value की जगह SQL का टुकड़ा लिख दे, तो database क्या करेगा?`,
-          }
-        : same(`What does the database do if someone types ${HOSTILE} into ${name}?`),
+      question: everyLanguage({
+        hinglish: `Agar koi ${name} mein ${HOSTILE} likh de, toh database kya karega?`,
+        hindi: {
+          text: `अगर कोई ${name} में ${HOSTILE} लिख दे, तो database क्या करेगा?`,
+          speech: `अगर कोई ${name} में normal value की जगह SQL का टुकड़ा लिख दे, तो database क्या करेगा?`,
+        },
+        english: same(`What does the database do if someone types ${HOSTILE} into ${name}?`),
+      })[language],
       facts: [
         `The value of ${name} is pasted straight into the SQL text.`,
         `If someone types ${HOSTILE}, the SQL becomes: ${after}`,
         `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.`,
         `The fix is to send the value separately as a query parameter, so it is always treated as data.`,
       ],
-      explanation: hinglish
-        ? {
-            text: `Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.`,
-            speech: `Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।`,
-          }
-        : same(`The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.`),
+      explanation: everyLanguage({
+        hinglish: `Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.`,
+        hindi: same(`Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।`),
+        english: same(`The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.`),
+      })[language],
       picture: { kind: "query", caption: name, before, injected: HOSTILE, after },
-      notes: [{ line: finding.focus.line, text: "user text becomes SQL", strong: true }],
-      challenge: hinglish
-        ? {
-            title: "Ab tum try karo: value ko SQL se alag bhejo.",
-            goal: "Goal: value as a parameter",
-            fixed: "Ho gaya! Ab user kuch bhi likhe, woh sirf data rahega.",
-            stillThere: "Value abhi bhi SQL text ke andar jud rahi hai. Query mein placeholder rakho aur value alag se do.",
-            removed: "Query hi hat gayi. Query rakho, bas value alag se bhejo.",
-          }
-        : {
-            title: "Your turn: send the value separately from the SQL.",
-            goal: "Goal: value as a parameter",
-            fixed: "Done! Whatever the user types is now only data.",
-            stillThere: "The value is still joined into the SQL text. Put a placeholder in the query and pass the value separately.",
-            removed: "The query is gone. Keep it and pass the value separately.",
-          },
+      notes: [{
+        line: finding.focus.line,
+        text: { hinglish: "user text becomes SQL", hindi: "user का text SQL बन जाता है", english: "user text becomes SQL" }[language],
+        strong: true,
+      }],
+      challenge: {
+        hinglish: {
+          title: "Ab tum try karo: value ko SQL se alag bhejo.",
+          goal: "Goal: value as a parameter",
+          fixed: "Ho gaya! Ab user kuch bhi likhe, woh sirf data rahega.",
+          stillThere: "Value abhi bhi SQL text ke andar jud rahi hai. Query mein placeholder rakho aur value alag se do.",
+          removed: "Query hi hat gayi. Query rakho, bas value alag se bhejo.",
+        },
+        hindi: {
+          title: "अब तुम try करो: value को SQL से अलग भेजो।",
+          goal: "Goal: value एक parameter बने",
+          fixed: "हो गया! अब user कुछ भी लिखे, वह सिर्फ़ data रहेगा।",
+          stillThere: "Value अभी भी SQL text के अंदर जुड़ रही है। Query में placeholder रखो और value अलग से दो।",
+          removed: "Query ही हट गई। Query रखो, बस value अलग से भेजो।",
+        },
+        english: {
+          title: "Your turn: send the value separately from the SQL.",
+          goal: "Goal: value as a parameter",
+          fixed: "Done! Whatever the user types is now only data.",
+          stillThere: "The value is still joined into the SQL text. Put a placeholder in the query and pass the value separately.",
+          removed: "The query is gone. Keep it and pass the value separately.",
+        },
+      }[language],
     };
   },
 

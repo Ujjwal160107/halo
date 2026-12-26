@@ -28,11 +28,14 @@ const GRADES: Record<Exclude<Verdict, "ungraded">, string> = {
 /** Below this, Prism is close to guessing, so Halo does not claim to know. */
 const MIN_CONFIDENCE = 0.35;
 
-export const locale = (language: Language) => (language === "hinglish" ? "hi-IN" : "en-IN");
+const LOCALES: Record<Language, "hi-IN" | "en-IN"> = { hinglish: "hi-IN", hindi: "hi-IN", english: "en-IN" };
+export const locale = (language: Language) => LOCALES[language];
 
 export const STYLE: Record<Language, string> = {
   hinglish:
     "Speak casual Hinglish the way Indian developers talk. Write Hindi words in Devanagari and keep technical words and code names in English letters. Use तुम, never आप.",
+  hindi:
+    "Speak the simple, everyday Hindi a student uses. Write it in Devanagari, never in Roman letters. Keep technical words and code names in English letters, as developers say them. No formal or Sanskritised words. Use तुम, never आप.",
   english: "Speak simple, friendly English for someone whose first language may not be English.",
 };
 
@@ -87,7 +90,8 @@ export class Mentor {
 /** Model output, cleaned up for the screen and for Bulbul. */
 export async function toLine(sarvam: Sarvam, output: string, language: Language): Promise<Line> {
   const speech = plain(output);
-  if (language === "english" || speech.length > 1000) return { text: speech, speech };
+  // Only Hinglish is read in Latin letters but written by the model in Devanagari.
+  if (language !== "hinglish" || speech.length > 1000) return { text: speech, speech };
   return { text: await sarvam.toRoman(speech).catch(() => speech), speech };
 }
 

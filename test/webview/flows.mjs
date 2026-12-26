@@ -90,6 +90,25 @@ export const FLOWS = {
     check("the panel does not jump", (await page.run(() => document.querySelector(".topics").scrollTop)) === place);
   },
 
+  async "switches to Hindi from the menu"(page, check) {
+    await page.open({ scenario: "lesson answered", width: 240 });
+    await page.run(() => {
+      const menu = document.querySelector("[data-focus=language]");
+      menu.focus();
+      menu.value = "hindi";
+      menu.dispatchEvent(new Event("change"));
+    });
+    const { type, language } = await lastSent(page);
+    check("the host is told", type === "language" && language === "hindi");
+    check("the menu names it in Hindi", await page.run(() => document.querySelector("[data-focus=language]").selectedOptions[0].textContent === "हिंदी"));
+    check("the words change", await shows(page, "[data-focus=sandbox]", "Sandbox में fix try करो"));
+    check("the picture changes", await shows(page, ".db-wait", "हर query 10 ms। 1,010 ms"));
+    check("the page is marked as Hindi", await page.run(() => document.documentElement.lang === "hi"));
+    check("focus stays on the menu", (await focused(page)) === "language");
+    check("Devanagari uses the bundled font", await page.until(() =>
+      [...document.fonts].some((font) => font.family.includes("Anek") && font.unicodeRange.includes("U+900") && font.status === "loaded")));
+  },
+
   async "folds for a new lesson before the chats have loaded"(page, check) {
     await page.open({ scenario: "lesson" });
     await click(page, ".topics-toggle");

@@ -1,0 +1,895 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`changing key > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! A retry now gets the first payment intent back.",
+    "goal": "Goal: same key on every attempt",
+    "removed": "Halo could not see one key for this order. Keep the Stripe call and pass { idempotencyKey } as its second argument, for example built from the order id.",
+    "stillThere": "The attempts do not share a key. Create it before the retry, or build it from the order id.",
+    "title": "Your turn: make the retry safe.",
+  },
+  "explanation": {
+    "speech": "It can create two. Stripe cannot tell this is the same request, because the key changes each time. Send the same idempotency key on every attempt and Stripe returns the first result.",
+    "text": "It can create 2. Stripe cannot tell this is the same request, because the key changes each time. Send the same idempotencyKey on every attempt and Stripe returns the first result.",
+  },
+  "facts": [
+    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "The idempotency key changes on every attempt, so Stripe can treat the retry as a new request and create 2 payment intents.",
+    "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
+    "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
+    "An extra payment intent takes no money until it is confirmed, but each one can be confirmed and charged.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "new key on every try",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [],
+  },
+  "question": {
+    "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
+    "text": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
+  },
+}
+`;
+
+exports[`changing key > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab retry ko pehla payment intent hi wapas milega.",
+    "goal": "Goal: har attempt mein same key",
+    "removed": "Halo ko is order ki ek pakki key nahi dikhi. Stripe call rakho aur doosre argument mein { idempotencyKey } bhejo, jaise order id se bani key.",
+    "stillThere": "Har attempt mein same key nahi jaa rahi. Key ko retry se pehle banao, ya order id use karo.",
+    "title": "Ab tum try karo: retry ko safe banao.",
+  },
+  "explanation": {
+    "speech": "दो बन सकते हैं। Stripe को नहीं पता कि यह वही request है, क्योंकि key हर बार बदल जाती है। हर attempt में same idempotency key भेजो, तो Stripe पहला result ही लौटा देगा।",
+    "text": "2 ban sakte hain. Stripe ko nahi pata ki yeh wahi request hai, kyunki key har baar badal jaati hai. Har attempt mein same idempotencyKey bhejo, toh Stripe pehla result hi lauta dega.",
+  },
+  "facts": [
+    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "The idempotency key changes on every attempt, so Stripe can treat the retry as a new request and create 2 payment intents.",
+    "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
+    "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
+    "An extra payment intent takes no money until it is confirmed, but each one can be confirmed and charged.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "har try par nayi key",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [],
+  },
+  "question": {
+    "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
+    "text": "Pehli request Stripe tak pahunch gayi, par jawab raaste mein kho gaya. Yeh code dobara try karta hai. Stripe kitne payment intents bana sakta hai?",
+  },
+}
+`;
+
+exports[`index > still teaches the same lesson in english 1`] = `
+{
+  "explanation": {
+    "speech": "Without an index the database may check all 1000 rows. Add an index on customerId and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.",
+    "text": "Without an index the database may check all 1000 rows. Add @@index([customerId]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.",
+  },
+  "facts": [
+    "The query filters order by customerId. The Prisma schema declares no index that starts with customerId.",
+    "Without a usable index the database may check every row, so up to 1000 of 1000 here.",
+    "Adding @@index([customerId]) to the model lets the database find exact matches directly, once a migration has created it.",
+    "Each index uses storage and adds a little work to every write. On a small table the database may ignore it.",
+    "Halo read the schema and the query. It did not measure this query or look at the live database.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "no index for this in the schema",
+    },
+  ],
+  "numeric": {
+    "answer": 1000,
+    "close": [],
+  },
+  "question": {
+    "speech": "The order table has 1000 rows and no index on customerId. Up to how many rows might the database check to find the matches?",
+    "text": "The order table has 1000 rows and no index on customerId. Up to how many rows might the database check to find the matches?",
+  },
+}
+`;
+
+exports[`index > still teaches the same lesson in hinglish 1`] = `
+{
+  "explanation": {
+    "speech": "Index के बिना database को सारी 1000 rows देखनी पड़ सकती हैं। Schema में customerId पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।",
+    "text": "Index ke bina database ko saari 1000 rows dekhni pad sakti hain. Schema mein @@index([customerId]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.",
+  },
+  "facts": [
+    "The query filters order by customerId. The Prisma schema declares no index that starts with customerId.",
+    "Without a usable index the database may check every row, so up to 1000 of 1000 here.",
+    "Adding @@index([customerId]) to the model lets the database find exact matches directly, once a migration has created it.",
+    "Each index uses storage and adds a little work to every write. On a small table the database may ignore it.",
+    "Halo read the schema and the query. It did not measure this query or look at the live database.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "schema mein iska index nahi hai",
+    },
+  ],
+  "numeric": {
+    "answer": 1000,
+    "close": [],
+  },
+  "question": {
+    "speech": "order table में 1000 rows हैं और customerId पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?",
+    "text": "order table mein 1000 rows hain aur customerId par index nahi hai. Match dhoondhne ke liye database ko zyada se zyada kitni rows dekhni pad sakti hain?",
+  },
+}
+`;
+
+exports[`loop > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! The number of queries no longer grows with orders.",
+    "goal": "Goal: 2 queries",
+    "removed": "The query left the loop, but now the data is never loaded. Fetch it in one query.",
+    "stillThere": "The query is still inside the loop. Could you send all the ids at once?",
+    "title": "Your turn: turn 101 into 2.",
+  },
+  "explanation": {
+    "speech": "Inside the loop, findUnique runs a separate query for every order. With 100 orders that is 101 queries. This is called the N+1 problem.",
+    "text": "Inside the loop, findUnique runs a separate query for every order. With 100 orders that is 101 queries. This is called the N+1 problem.",
+  },
+  "facts": [
+    "The function getRecentOrders runs 1 database call(s) once, before or after the loop.",
+    "Inside the loop over orders, 1 database call(s) run again for every order.",
+    "For 100 orders that is 1 + 1 x 100 = 101 queries.",
+    "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": false,
+      "text": "runs once",
+    },
+    {
+      "line": 14,
+      "strong": true,
+      "text": "runs for every order",
+    },
+  ],
+  "numeric": {
+    "answer": 101,
+    "close": [
+      100,
+    ],
+  },
+  "picture": {
+    "items": "orders",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "order",
+        "line": 6,
+        "repeats": false,
+      },
+      {
+        "label": "customer",
+        "line": 14,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "simulatedQueryMs": 10,
+    "unit": "queries",
+  },
+  "question": {
+    "speech": "How many queries run when this loads 100 orders?",
+    "text": "How many queries run when this loads 100 orders?",
+  },
+}
+`;
+
+exports[`loop > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab orders kitne bhi hon, queries nahi badhengi.",
+    "goal": "Goal: 2 queries",
+    "removed": "Loop se query hat gayi, par ab data hi load nahi ho raha. Use ek hi query mein lao.",
+    "stillThere": "Query abhi bhi loop ke andar hai. Socho: saare ids ek saath bhej sakte ho kya?",
+    "title": "Ab tum try karo: 101 ko 2 bana do.",
+  },
+  "explanation": {
+    "speech": "Loop में findUnique हर order के लिए एक अलग query चलाता है। 100 orders मतलब total 101 queries। इसे N plus one problem कहते हैं।",
+    "text": "Loop mein findUnique har order ke liye ek alag query chalata hai. 100 orders matlab total 101 queries. Ise N+1 problem kehte hain.",
+  },
+  "facts": [
+    "The function getRecentOrders runs 1 database call(s) once, before or after the loop.",
+    "Inside the loop over orders, 1 database call(s) run again for every order.",
+    "For 100 orders that is 1 + 1 x 100 = 101 queries.",
+    "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": false,
+      "text": "runs once",
+    },
+    {
+      "line": 14,
+      "strong": true,
+      "text": "runs for every order",
+    },
+  ],
+  "numeric": {
+    "answer": 101,
+    "close": [
+      100,
+    ],
+  },
+  "picture": {
+    "items": "orders",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "order",
+        "line": 6,
+        "repeats": false,
+      },
+      {
+        "label": "customer",
+        "line": 14,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "simulatedQueryMs": 10,
+    "unit": "queries",
+  },
+  "question": {
+    "speech": "100 orders load करने पर कितनी queries चलेंगी?",
+    "text": "100 orders load karne par kitni queries chalengi?",
+  },
+}
+`;
+
+exports[`no key > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! A retry now gets the first payment intent back.",
+    "goal": "Goal: same key on every attempt",
+    "removed": "Halo could not see one key for this order. Keep the Stripe call and pass { idempotencyKey } as its second argument, for example built from the order id.",
+    "stillThere": "The attempts do not share a key. Create it before the retry, or build it from the order id.",
+    "title": "Your turn: make the retry safe.",
+  },
+  "explanation": {
+    "speech": "It can create two. Stripe cannot tell this is the same request. Send the same idempotency key on every attempt and Stripe returns the first result.",
+    "text": "It can create 2. Stripe cannot tell this is the same request. Send the same idempotencyKey on every attempt and Stripe returns the first result.",
+  },
+  "facts": [
+    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "The retry sends no idempotency key, so Stripe can treat it as a new request and create 2 payment intents.",
+    "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
+    "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
+    "An extra payment intent takes no money until it is confirmed, but each one can be confirmed and charged.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "no idempotency key",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [],
+  },
+  "question": {
+    "speech": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
+    "text": "The first request reaches Stripe, but the reply gets lost. This code tries once more. How many payment intents can Stripe create?",
+  },
+}
+`;
+
+exports[`no key > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab retry ko pehla payment intent hi wapas milega.",
+    "goal": "Goal: har attempt mein same key",
+    "removed": "Halo ko is order ki ek pakki key nahi dikhi. Stripe call rakho aur doosre argument mein { idempotencyKey } bhejo, jaise order id se bani key.",
+    "stillThere": "Har attempt mein same key nahi jaa rahi. Key ko retry se pehle banao, ya order id use karo.",
+    "title": "Ab tum try karo: retry ko safe banao.",
+  },
+  "explanation": {
+    "speech": "दो बन सकते हैं। Stripe को नहीं पता कि यह वही request है। हर attempt में same idempotency key भेजो, तो Stripe पहला result ही लौटा देगा।",
+    "text": "2 ban sakte hain. Stripe ko nahi pata ki yeh wahi request hai. Har attempt mein same idempotencyKey bhejo, toh Stripe pehla result hi lauta dega.",
+  },
+  "facts": [
+    "A lost reply looks like a failure, although Stripe may already have done the work.",
+    "The retry sends no idempotency key, so Stripe can treat it as a new request and create 2 payment intents.",
+    "With the same idempotency key on both attempts, Stripe returns the first result, even if that was an error, instead of creating another payment intent.",
+    "Make the key once per purchase, before the first attempt, and save it with the order so it survives a restart. Stripe may forget a key after 24 hours.",
+    "An extra payment intent takes no money until it is confirmed, but each one can be confirmed and charged.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "idempotency key nahi hai",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [],
+  },
+  "question": {
+    "speech": "पहली request Stripe तक पहुँच गई, पर जवाब रास्ते में खो गया। यह code दोबारा try करता है। Stripe कितने payment intents बना सकता है?",
+    "text": "Pehli request Stripe tak pahunch gayi, par jawab raaste mein kho gaya. Yeh code dobara try karta hai. Stripe kitne payment intents bana sakta hai?",
+  },
+}
+`;
+
+exports[`one query > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! The number of queries no longer grows with ids.",
+    "goal": "Goal: 1 query",
+    "removed": "The query left the loop, but now the data is never loaded. Fetch it in one query.",
+    "stillThere": "The query is still inside the loop. Could you send all the ids at once?",
+    "title": "Your turn: turn 100 into 1.",
+  },
+  "explanation": {
+    "speech": "Inside the loop, findById runs a separate query for every id. With 100 ids that is 100 queries. This is called the N+1 problem.",
+    "text": "Inside the loop, findById runs a separate query for every id. With 100 ids that is 100 queries. This is called the N+1 problem.",
+  },
+  "facts": [
+    "The function f runs 0 database call(s) once, before or after the loop.",
+    "Inside the loop over ids, 1 database call(s) run again for every id.",
+    "For 100 ids that is 0 + 1 x 100 = 100 queries.",
+    "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "runs for every id",
+    },
+  ],
+  "numeric": {
+    "answer": 100,
+    "close": [
+      100,
+    ],
+  },
+  "picture": {
+    "items": "ids",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "User",
+        "line": 1,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "simulatedQueryMs": 10,
+    "unit": "queries",
+  },
+  "question": {
+    "speech": "How many queries run when this loads 100 ids?",
+    "text": "How many queries run when this loads 100 ids?",
+  },
+}
+`;
+
+exports[`one query > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab ids kitne bhi hon, queries nahi badhengi.",
+    "goal": "Goal: 1 query",
+    "removed": "Loop se query hat gayi, par ab data hi load nahi ho raha. Use ek hi query mein lao.",
+    "stillThere": "Query abhi bhi loop ke andar hai. Socho: saare ids ek saath bhej sakte ho kya?",
+    "title": "Ab tum try karo: 100 ko 1 bana do.",
+  },
+  "explanation": {
+    "speech": "Loop में findById हर id के लिए एक अलग query चलाता है। 100 ids मतलब total 100 queries। इसे N plus one problem कहते हैं।",
+    "text": "Loop mein findById har id ke liye ek alag query chalata hai. 100 ids matlab total 100 queries. Ise N+1 problem kehte hain.",
+  },
+  "facts": [
+    "The function f runs 0 database call(s) once, before or after the loop.",
+    "Inside the loop over ids, 1 database call(s) run again for every id.",
+    "For 100 ids that is 0 + 1 x 100 = 100 queries.",
+    "This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "runs for every id",
+    },
+  ],
+  "numeric": {
+    "answer": 100,
+    "close": [
+      100,
+    ],
+  },
+  "picture": {
+    "items": "ids",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "User",
+        "line": 1,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "simulatedQueryMs": 10,
+    "unit": "queries",
+  },
+  "question": {
+    "speech": "100 ids load करने पर कितनी queries चलेंगी?",
+    "text": "100 ids load karne par kitni queries chalengi?",
+  },
+}
+`;
+
+exports[`requests > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! The requests no longer queue up.",
+    "goal": "Goal: 1 wait",
+    "removed": "No request is sent any more. Keep the requests and change how you wait for them.",
+    "stillThere": "await is still inside the loop. Create all the promises first, then wait for them together.",
+    "title": "Your turn: send all the requests together.",
+  },
+  "explanation": {
+    "speech": "await pauses the loop on every shop, so requests run one after another: 100 x 200 ms, or 20 seconds. Sent together, they take about as long as the slowest one.",
+    "text": "await pauses the loop on every shop, so requests run one after another: 100 x 200 ms, or 20 seconds. Sent together, they take about as long as the slowest one.",
+  },
+  "facts": [
+    "The loop over shops awaits a network request, so each request starts only after the previous one ends.",
+    "At 200 ms each, 100 requests take 100 x 200 ms = 20 seconds.",
+    "The requests do not depend on each other. Starting them together with Promise.all takes roughly as long as the slowest one.",
+    "For very long lists, send them in batches so the other server is not overloaded.",
+  ],
+  "notes": [
+    {
+      "line": 4,
+      "strong": true,
+      "text": "waits for every shop",
+    },
+  ],
+  "numeric": {
+    "answer": 20,
+    "close": [
+      20000,
+    ],
+  },
+  "picture": {
+    "items": "shops",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "request",
+        "line": 4,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "unit": "waits, one after another",
+  },
+  "question": {
+    "speech": "One request takes 200 ms. How many seconds do 100 shops take?",
+    "text": "One request takes 200 ms. How many seconds do 100 shops take?",
+  },
+}
+`;
+
+exports[`requests > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab requests line mein khadi nahi rehtin.",
+    "goal": "Goal: 1 wait",
+    "removed": "Ab koi request ja hi nahi rahi. Requests rakho, bas wait karne ka tareeka badlo.",
+    "stillThere": "await abhi bhi loop ke andar hai. Pehle saare promises bana lo, phir ek saath wait karo.",
+    "title": "Ab tum try karo: sab requests ek saath bhejo.",
+  },
+  "explanation": {
+    "speech": "Loop में await हर shop पर रुकता है, इसलिए requests एक के बाद एक चलती हैं। 100 गुना 200 milliseconds, यानी 20 seconds। एक साथ भेजो तो लगभग उतना ही time लगेगा जितना सबसे slow request लेती है।",
+    "text": "Loop mein await har shop par rukta hai, isliye requests ek ke baad ek chalti hain: 100 x 200 ms, yaani 20 seconds. Ek saath bhejo toh lagbhag utna hi time lagega jitna sabse slow request leti hai.",
+  },
+  "facts": [
+    "The loop over shops awaits a network request, so each request starts only after the previous one ends.",
+    "At 200 ms each, 100 requests take 100 x 200 ms = 20 seconds.",
+    "The requests do not depend on each other. Starting them together with Promise.all takes roughly as long as the slowest one.",
+    "For very long lists, send them in batches so the other server is not overloaded.",
+  ],
+  "notes": [
+    {
+      "line": 4,
+      "strong": true,
+      "text": "waits for every shop",
+    },
+  ],
+  "numeric": {
+    "answer": 20,
+    "close": [
+      20000,
+    ],
+  },
+  "picture": {
+    "items": "shops",
+    "kind": "calls",
+    "rows": [
+      {
+        "label": "request",
+        "line": 4,
+        "repeats": true,
+      },
+    ],
+    "sampleSize": 100,
+    "unit": "waits, one after another",
+  },
+  "question": {
+    "speech": "एक request 200 milliseconds लेती है। 100 shops के लिए कितने seconds लगेंगे?",
+    "text": "Ek request 200 ms leti hai. 100 shops ke liye kitne seconds lagenge?",
+  },
+}
+`;
+
+exports[`sql > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! Whatever the user types is now only data.",
+    "goal": "Goal: value as a parameter",
+    "removed": "The query is gone. Keep it and pass the value separately.",
+    "stillThere": "The value is still joined into the SQL text. Put a placeholder in the query and pass the value separately.",
+    "title": "Your turn: send the value separately from the SQL.",
+  },
+  "explanation": {
+    "speech": "The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
+    "text": "The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
+  },
+  "facts": [
+    "The value of email is pasted straight into the SQL text.",
+    "If someone types ' OR '1'='1, the SQL becomes: SELECT * FROM customers WHERE email = '' OR '1'='1'",
+    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.",
+    "The fix is to send the value separately as a query parameter, so it is always treated as data.",
+  ],
+  "notes": [
+    {
+      "line": 5,
+      "strong": true,
+      "text": "user text becomes SQL",
+    },
+  ],
+  "picture": {
+    "after": "SELECT * FROM customers WHERE email = '' OR '1'='1'",
+    "before": "SELECT * FROM customers WHERE email = '{email}'",
+    "caption": "email",
+    "injected": "' OR '1'='1",
+    "kind": "query",
+  },
+  "question": {
+    "speech": "What does the database do if someone types ' OR '1'='1 into email?",
+    "text": "What does the database do if someone types ' OR '1'='1 into email?",
+  },
+}
+`;
+
+exports[`sql > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab user kuch bhi likhe, woh sirf data rahega.",
+    "goal": "Goal: value as a parameter",
+    "removed": "Query hi hat gayi. Query rakho, bas value alag se bhejo.",
+    "stillThere": "Value abhi bhi SQL text ke andar jud rahi hai. Query mein placeholder rakho aur value alag se do.",
+    "title": "Ab tum try karo: value ko SQL se alag bhejo.",
+  },
+  "explanation": {
+    "speech": "Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।",
+    "text": "Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.",
+  },
+  "facts": [
+    "The value of email is pasted straight into the SQL text.",
+    "If someone types ' OR '1'='1, the SQL becomes: SELECT * FROM customers WHERE email = '' OR '1'='1'",
+    "The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.",
+    "The fix is to send the value separately as a query parameter, so it is always treated as data.",
+  ],
+  "notes": [
+    {
+      "line": 5,
+      "strong": true,
+      "text": "user text becomes SQL",
+    },
+  ],
+  "picture": {
+    "after": "SELECT * FROM customers WHERE email = '' OR '1'='1'",
+    "before": "SELECT * FROM customers WHERE email = '{email}'",
+    "caption": "email",
+    "injected": "' OR '1'='1",
+    "kind": "query",
+  },
+  "question": {
+    "speech": "अगर कोई email में normal value की जगह SQL का टुकड़ा लिख दे, तो database क्या करेगा?",
+    "text": "Agar koi email mein ' OR '1'='1 likh de, toh database kya karega?",
+  },
+}
+`;
+
+exports[`stock > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "The update now checks availability.",
+    "goal": "Decrement only when stock is positive.",
+    "removed": "Use updateMany with stock > 0 and a decrement. Return whether count === 1.",
+    "stillThere": "The write still uses the earlier stock value.",
+    "title": "Sell the last item only once.",
+  },
+  "explanation": {
+    "speech": "Both buyers can write zero. That can sell one item twice. Check availability and decrement stock in one atomic update.",
+    "text": "Both buyers can write zero. That can sell one item twice. Check availability and decrement stock in one atomic update.",
+  },
+  "facts": [
+    "Both buyers can read stock 1 before either writes. Both can then write 0, selling one item twice.",
+    "An atomic update with stock greater than zero decrements one unit only if available. Confirm only if exactly one row changed.",
+  ],
+  "notes": [
+    {
+      "line": 17,
+      "strong": true,
+      "text": "Stock from an earlier read",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [
+      1,
+    ],
+  },
+  "picture": {
+    "kind": "race",
+  },
+  "question": {
+    "speech": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+    "text": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+  },
+}
+`;
+
+exports[`stock > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ab update stock check karta hai.",
+    "goal": "Stock positive ho toh hi decrement karo.",
+    "removed": "updateMany mein stock > 0 par decrement karo aur count === 1 return karo.",
+    "stillThere": "Abhi bhi purana stock use ho raha hai.",
+    "title": "Aakhri item sirf ek buyer ko do.",
+  },
+  "explanation": {
+    "speech": "दोनों buyers शून्य लिख सकते हैं। एक ही item दो बार बिक सकता है। Stock check और decrement एक ही update में करो।",
+    "text": "Dono buyers 0 likh sakte hain. Ek hi item do baar bik sakta hai. Stock check aur decrement ek hi update mein karo.",
+  },
+  "facts": [
+    "Both buyers can read stock 1 before either writes. Both can then write 0, selling one item twice.",
+    "An atomic update with stock greater than zero decrements one unit only if available. Confirm only if exactly one row changed.",
+  ],
+  "notes": [
+    {
+      "line": 17,
+      "strong": true,
+      "text": "Purana stock",
+    },
+  ],
+  "numeric": {
+    "answer": 2,
+    "close": [
+      1,
+    ],
+  },
+  "picture": {
+    "kind": "race",
+  },
+  "question": {
+    "speech": "दोनों buyers ने stock एक पढ़ा। दोनों पुरानी value से एक घटाएँ, तो कितनी writes हो सकती हैं?",
+    "text": "Dono buyers ne stock 1 padha. Dono purani value se 1 ghataayein, toh kitni writes ho sakti hain?",
+  },
+}
+`;
+
+exports[`swallowed error > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! If something breaks, someone will know.",
+    "goal": "Goal: failure is visible",
+    "removed": "The function is gone. Bring it back and handle the error.",
+    "stillThere": "The catch is still empty. Throw the error again, or tell the caller.",
+    "title": "Your turn: make the failure visible.",
+  },
+  "explanation": {
+    "speech": "They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.",
+    "text": "They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.",
+  },
+  "facts": [
+    "The catch block is empty, so any error thrown inside try is discarded.",
+    "The caller is not told: nothing is thrown again, returned or logged.",
+    "Code after the try block keeps running as if everything succeeded.",
+    "The fix is to handle the error, report it to the caller, or let it propagate.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "error disappears here",
+    },
+  ],
+  "picture": {
+    "fails": {
+      "code": "await gateway.charge({ orderId, amount });",
+      "line": 5,
+    },
+    "kind": "path",
+    "lost": {
+      "code": "catch (error) {}",
+      "line": 6,
+    },
+    "next": {
+      "code": "return { orderId, status: "paid" };",
+      "line": 8,
+    },
+  },
+  "question": {
+    "speech": "If something inside try fails, how does the caller of chargeCustomer find out?",
+    "text": "If something inside try fails, how does the caller of chargeCustomer find out?",
+  },
+}
+`;
+
+exports[`swallowed error > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab kuch toota toh pata chalega.",
+    "goal": "Goal: failure is visible",
+    "removed": "Function hi hat gaya. Use wapas lao aur error handle karo.",
+    "stillThere": "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
+    "title": "Ab tum try karo: error ko chhupne mat do.",
+  },
+  "explanation": {
+    "speech": "पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।",
+    "text": "Pata hi nahi chalega. Khaali catch error ko chupchaap nigal leta hai, aur aage ka code aise chalta hai jaise sab theek ho. Bug tab dikhta hai jab bahut der ho chuki hoti hai.",
+  },
+  "facts": [
+    "The catch block is empty, so any error thrown inside try is discarded.",
+    "The caller is not told: nothing is thrown again, returned or logged.",
+    "Code after the try block keeps running as if everything succeeded.",
+    "The fix is to handle the error, report it to the caller, or let it propagate.",
+  ],
+  "notes": [
+    {
+      "line": 6,
+      "strong": true,
+      "text": "error disappears here",
+    },
+  ],
+  "picture": {
+    "fails": {
+      "code": "await gateway.charge({ orderId, amount });",
+      "line": 5,
+    },
+    "kind": "path",
+    "lost": {
+      "code": "catch (error) {}",
+      "line": 6,
+    },
+    "next": {
+      "code": "return { orderId, status: "paid" };",
+      "line": 8,
+    },
+  },
+  "question": {
+    "speech": "अगर try के अंदर कुछ fail हो जाए, तो chargeCustomer चलाने वाले को कैसे पता चलेगा?",
+    "text": "Agar try ke andar kuch fail ho jaaye, toh chargeCustomer chalane wale ko kaise pata chalega?",
+  },
+}
+`;
+
+exports[`swallowed error outside a function > still teaches the same lesson in english 1`] = `
+{
+  "challenge": {
+    "fixed": "Done! If something breaks, someone will know.",
+    "goal": "Goal: failure is visible",
+    "removed": "The function is gone. Bring it back and handle the error.",
+    "stillThere": "The catch is still empty. Throw the error again, or tell the caller.",
+    "title": "Your turn: make the failure visible.",
+  },
+  "explanation": {
+    "speech": "They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.",
+    "text": "They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.",
+  },
+  "facts": [
+    "The catch block is empty, so any error thrown inside try is discarded.",
+    "The caller is not told: nothing is thrown again, returned or logged.",
+    "Code after the try block keeps running as if everything succeeded.",
+    "The fix is to handle the error, report it to the caller, or let it propagate.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "error disappears here",
+    },
+  ],
+  "picture": {
+    "fails": {
+      "code": "await send();",
+      "line": 1,
+    },
+    "kind": "path",
+    "lost": {
+      "code": "catch {}",
+      "line": 1,
+    },
+  },
+  "question": {
+    "speech": "If something inside try fails, how does the caller of this code find out?",
+    "text": "If something inside try fails, how does the caller of this code find out?",
+  },
+}
+`;
+
+exports[`swallowed error outside a function > still teaches the same lesson in hinglish 1`] = `
+{
+  "challenge": {
+    "fixed": "Ho gaya! Ab kuch toota toh pata chalega.",
+    "goal": "Goal: failure is visible",
+    "removed": "Function hi hat gaya. Use wapas lao aur error handle karo.",
+    "stillThere": "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
+    "title": "Ab tum try karo: error ko chhupne mat do.",
+  },
+  "explanation": {
+    "speech": "पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।",
+    "text": "Pata hi nahi chalega. Khaali catch error ko chupchaap nigal leta hai, aur aage ka code aise chalta hai jaise sab theek ho. Bug tab dikhta hai jab bahut der ho chuki hoti hai.",
+  },
+  "facts": [
+    "The catch block is empty, so any error thrown inside try is discarded.",
+    "The caller is not told: nothing is thrown again, returned or logged.",
+    "Code after the try block keeps running as if everything succeeded.",
+    "The fix is to handle the error, report it to the caller, or let it propagate.",
+  ],
+  "notes": [
+    {
+      "line": 1,
+      "strong": true,
+      "text": "error disappears here",
+    },
+  ],
+  "picture": {
+    "fails": {
+      "code": "await send();",
+      "line": 1,
+    },
+    "kind": "path",
+    "lost": {
+      "code": "catch {}",
+      "line": 1,
+    },
+  },
+  "question": {
+    "speech": "अगर try के अंदर कुछ fail हो जाए, तो yeh code चलाने वाले को कैसे पता चलेगा?",
+    "text": "Agar try ke andar kuch fail ho jaaye, toh yeh code chalane wale ko kaise pata chalega?",
+  },
+}
+`;

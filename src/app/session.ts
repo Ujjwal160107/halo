@@ -189,7 +189,7 @@ export class Session {
   /** The learner would rather see the answer than guess. */
   reveal(): Promise<void> {
     if (this.active?.answered) return Promise.resolve();
-    return this.submit(this.settings.language === "hinglish" ? "Pata nahi" : "I don't know");
+    return this.submit({ hinglish: "Pata nahi", hindi: "पता नहीं", english: "I don't know" }[this.settings.language]);
   }
 
   async hear(): Promise<void> {
