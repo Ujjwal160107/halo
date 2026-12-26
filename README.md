@@ -82,6 +82,13 @@ Phase 1 of the [roadmap](docs/ROADMAP.md) is built, along with the Claude Code c
 Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
 Windows are still untested. Fixes are checked by reading the code. Running it comes next.
 
+## Team
+
+| | |
+|---|---|
+| [@Antra1705](https://github.com/Antra1705) | Frontend and interface |
+| [@Ujjwal160107](https://github.com/Ujjwal160107) | Backend and Sarvam integration |
+
 ## Development
 
 | Command | What it does |

@@ -14,6 +14,9 @@ export interface Strings {
   example: string;
   addKey: string;
   addKeyHint: string;
+  /** What leaves the computer once there is a key. Keep in step with "Privacy" in the README. */
+  keyShares: string;
+  keySharesClaude: string;
   reveal: string;
   next: string;
   finish: string;
@@ -24,6 +27,7 @@ export interface Strings {
   skipFix: string;
   sandbox: string;
   openAgain: string;
+  saveToCheck: string;
   hear: string;
   speak: string;
   stop: string;
@@ -72,6 +76,8 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
+    keyShares: "Key ke bina kuch bahar nahi jaata. Key ke saath, jis function ki baat ho rahi ho woh aur tumhare jawab Sarvam ko jaate hain. Code mein jo secret jaisa dikhe, woh pehle hata diya jaata hai.",
+    keySharesClaude: "Claude Code juda hai, isliye uska aakhri message aur badla hua code bhi jayega.",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -82,6 +88,7 @@ export const STRINGS: Record<Language, Strings> = {
     skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
+    saveToCheck: "Sandbox mein code badlo aur file save karo. Save hote hi main check karunga.",
     hear: "Sawaal suno",
     speak: "Bolkar jawab do",
     stop: "Ho gaya",
@@ -136,6 +143,8 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
+    keyShares: "Without a key, nothing leaves your computer. With one, Halo sends Sarvam the function you are discussing and your answers. Anything in the code that looks like a secret is removed first.",
+    keySharesClaude: "Claude Code is connected, so its closing message and the code it changed will be sent too.",
     reveal: "I don't know, explain it",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -146,6 +155,7 @@ export const STRINGS: Record<Language, Strings> = {
     skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
+    saveToCheck: "Change the code in the sandbox. Save the file and I'll check it.",
     hear: "Hear the question",
     speak: "Answer by voice",
     stop: "Done",

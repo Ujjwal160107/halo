@@ -88,6 +88,7 @@ function renderEmpty(): HTMLElement[] {
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
+      !state.hasKey && h("p", { class: "label" }, strings.keyShares, state.agent !== "off" && ` ${strings.keySharesClaude}`),
     ),
     ...renderProgress(),
   ];
@@ -180,11 +181,12 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
     return h("section", { class: "challenge" }, h("h2", {}, challenge.message!), h("div", { class: "choices" }, nextButton(), waitingNote()));
   }
   const open = challenge.status === "ready" ? strings.sandbox : strings.openAgain;
+  const hint = challenge.status === "open" ? strings.saveToCheck : challenge.body;
   return h(
     "section",
     { class: "challenge" },
     h("h2", {}, challenge.title),
-    h("p", { class: "label", role: "status" }, challenge.message ?? challenge.body),
+    h("p", { class: "label", role: "status" }, challenge.message ?? hint),
     h(
       "div",
       { class: "choices" },

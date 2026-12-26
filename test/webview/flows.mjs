@@ -206,4 +206,23 @@ export const FLOWS = {
     await activity(page, "idle");
     check("focus is not taken back from elsewhere", (await focused(page)) === "language");
   },
+
+  async "says how to check a fix"(page, check) {
+    const challenge = () => page.run(() => document.querySelector(".challenge").textContent);
+    await page.open({ scenario: "lesson answered" });
+    check("not before the sandbox is open", !(await challenge()).includes("Save the file"));
+    await page.open({ scenario: "lesson sandbox open" });
+    check("saving is mentioned once it is open", (await challenge()).includes("Save the file"));
+  },
+
+  async "says what a key shares"(page, check) {
+    const text = () => page.run(() => document.querySelector("#app > main").textContent);
+    await page.open({ scenario: "welcome, no key" });
+    check("before a key is added", (await text()).includes("sends Sarvam the function"));
+    check("Claude is left out until it is connected", !(await text()).includes("closing message"));
+    await page.open({ scenario: "connected, no key" });
+    check("Claude's work is included once connected", (await text()).includes("closing message"));
+    await page.open({ scenario: "no folder" });
+    check("not once there is a key", !(await text()).includes("sends Sarvam"));
+  },
 };

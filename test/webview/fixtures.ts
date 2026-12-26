@@ -69,6 +69,7 @@ export const answered: LessonView = {
     status: "ready",
   },
 };
+const practising: LessonView = { ...answered, challenge: { ...answered.challenge!, status: "open" } };
 export const fixed: LessonView = {
   ...answered,
   status: "practised",
@@ -104,11 +105,14 @@ export const SCENARIOS: Record<string, PreviewState> = {
   empty: { ...base, agent: "off", chat: { status: "empty" } },
   failed: { ...base, chat: { status: "failed" } },
   "no folder": { ...base, chat: undefined },
+  "welcome, no key": { ...base, agent: "off", chat: undefined, hasKey: false },
+  "connected, no key": { ...base, chat: undefined, hasKey: false },
   lesson: { ...base, lesson },
   listening: { ...base, chat: undefined, lesson, activity: "listening" },
   transcribing: { ...base, chat: undefined, lesson, activity: "transcribing" },
   thinking: { ...base, chat: undefined, lesson, activity: "thinking" },
   "lesson answered": { ...base, chat: undefined, lesson: answered, waiting: 2, progress: [{ title: "N+1 queries", status: "understood" }] },
+  "lesson sandbox open": { ...base, chat: undefined, lesson: practising, progress: [{ title: "N+1 queries", status: "understood" }] },
   "lesson fixed": { ...base, chat: undefined, lesson: fixed, waiting: 2, progress: [{ title: "N+1 queries", status: "practised" }] },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };
