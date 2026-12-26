@@ -82,6 +82,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
 | Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |
 | A schema change re-reads the files Halo has already looked at | An index lesson depends on two files, and either can be saved first | A few extra local reads |
+| Payment retries are matched against an allowlist | Many retry loops are safe or never resend a lost request, and calling them broken teaches something false | Misses unusual retries |
 | Whole-state messages to the webview | One render path, no drift | Slightly more data per update |
 | Plain DOM in the webview | One screen does not need a framework | Hand-written rendering |
 

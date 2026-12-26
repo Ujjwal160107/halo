@@ -26,10 +26,22 @@ Hackathon.
 | Waiting one by one | `await fetch` inside a loop |
 | Race condition | Reading a product and writing its stale stock minus one to the same record |
 | Missing index | A Prisma `findMany` or `findFirst` that filters on one column the schema does not index |
+| Missing idempotency | A Stripe payment in a hand-written retry, with no idempotency key or a new one per attempt |
 
 The missing index lesson needs exactly one `.prisma` file in the project, which Halo reads on your machine. It skips
 booleans, enums, several conditions and operators. It reads the schema, not your database, so it cannot see indexes
 added by hand and does not measure speed.
+
+The idempotency lesson covers `create` on Stripe payment intents, charges and transfers. The retry must be visible in the
+same function, in one of two shapes:
+
+- A loop that stops after success, whose `catch` only logs, waits, or gives up after a number of tries.
+- A callback passed to `retry`, `pRetry`, `withRetry` or `backOff`.
+
+Halo stays quiet when the code filters errors, looks for an earlier payment, or builds the options or key in a way it
+cannot read, such as `keyFor(order)` inside the retry. It does not report a key shared by every order. It cannot tell an
+order id from a customer id, so check that your key is new for each purchase. It does not see retries made by queues,
+webhooks or users clicking twice.
 
 ## Try the last-item race
 

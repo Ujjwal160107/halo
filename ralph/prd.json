@@ -62,6 +62,6 @@
       "Identify a high-confidence retryable payment operation without a stable idempotency key. Suppress unrelated and protected calls.",
       "Add bilingual teaching and tests for risky, protected and unrelated cases. Document supported patterns and limitations."
     ],
-    "passes": false
+    "passes": true
   }
 ]

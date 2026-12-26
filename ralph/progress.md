@@ -33,3 +33,9 @@ Known limits: one fixed schedule and no database errors. After a restart, a copy
 Reads the project's only `.prisma` file and reports a `findMany` or `findFirst` on one unindexed column. Review reproduced false credit when the schema was deleted or half saved, false lessons on spaced attributes and operators held in variables, and a schema missed when created with its folder. `indexState` now answers indexed, missing or unknown, and only indexed earns credit. Reapproved. 235 tests, 650 browser checks and the VS Code suite passed.
 
 Known limits: deleting a whole folder can leave the old schema cached until the next `.prisma` change. MySQL with `relationMode = "prisma"` is treated as indexed. Worth its own story: renaming a function counts as a fix in the older concepts.
+
+## HALO-307 · Detect missing idempotency
+
+Reports a Stripe payment inside a certain hand-written retry when its idempotency key is missing or changes per attempt. Took all three attempts. Review reproduced bad keys accepted as fixed, safe keys reported, and retries that never resend a lost request. `payment-retry.ts` now decides whether the retry is certain from an allowlist, and `idempotency-key.ts` gives one key state used for both detection and fixes. Approved. 311 tests, 650 browser checks and the VS Code suite passed.
+
+Known limits: a fix can be wrongly accepted when the learner rewrites the retry over a named list (`for (const ms of delays)`) or as recursion and also makes a new key per attempt. Correct keys that join a batch id with an order id, or are built inside a worker loop, are not credited yet.

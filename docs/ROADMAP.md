@@ -36,7 +36,7 @@ Goal: extend the first orders simulator to show latency and concurrency.
 - [ ] Evaluate Cursor chat support
 - [x] Two incidents: slow orders page (N+1), last item sold twice (race condition)
 - [x] Extend behaviour checks beyond the orders example
-- [ ] Concepts: race condition, missing index, missing idempotency
+- [x] Concepts: race condition, missing index, missing idempotency
 
 ## Phase 4: a mentor who knows you (28 Dec)
 

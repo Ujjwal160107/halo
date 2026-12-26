@@ -141,8 +141,9 @@ export function propertyOf(object: Node | undefined, name: string): Node | undef
   if (object?.type !== "ObjectExpression") return;
   let value: Node | undefined;
   for (const prop of object.properties) {
-    if (prop.type !== "ObjectProperty" || prop.computed || prop.key.type !== "Identifier") return;
-    if (prop.key.name === name) {
+    if (prop.type !== "ObjectProperty" || prop.computed) return;
+    const key = prop.key.type === "Identifier" ? prop.key.name : prop.key.type === "StringLiteral" ? prop.key.value : undefined;
+    if (key === name) {
       if (value) return;
       value = prop.value;
     }
