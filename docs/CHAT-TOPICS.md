@@ -29,7 +29,7 @@ Example of the chat portion of a snapshot
 }
 ```
 
-Treat IDs as opaque. Times are Unix milliseconds. The host sets `match` to `title` for a unique active editor tab title match, `recent` for the latest eligible chat from the active provider or project, and `chosen` after manual selection. Never label a recent fallback as the active conversation.
+Treat IDs as opaque. Times are Unix milliseconds. The host sets `match` to `terminal` for an integrated terminal linked by a CLI hook, `title` for a unique active editor tab title match, `recent` for the latest eligible chat from the active provider or project, and `chosen` after manual selection. Never label a recent fallback as the active conversation.
 
 For a ready snapshot, an absent `topic` means the learner can pick. A `topic` without `answer` or `error` means the request is in progress. Show the answer as text. A failed request has an `error`: `key`, `credits`, `busy`, `offline` or `rejected` (`SarvamFailure` in `shared/view.ts`). Offer key replacement for a key error and retry for a transient failure. Explain that Halo could not verify an answer when appropriate.
 
@@ -49,6 +49,6 @@ Opening the view already triggers discovery. Avoid sending another refresh on ev
 
 ## Scope and privacy
 
-Discovery uses the first local workspace folder. Codex works independently. Claude chats require a connected project. A terminal, external app or sidebar may expose no tab title. The host then uses recency. Reopening the panel or refreshing repeats detection. Browser-only ChatGPT conversations are unavailable.
+Discovery uses the first local workspace folder. Codex works independently. Claude chats require a connected project. The host refreshes while visible and follows integrated terminal sessions on Linux and macOS with approved hooks. It falls back to tab titles and then recency. A manual choice persists across background scans until focus changes. Browser-only ChatGPT conversations are unavailable.
 
-Keep transcript titles, raw messages, tool output, filesystem paths and secrets out of the topic UI. The host passes catalog labels to Sarvam after selection and asks Prism to check the generated explanation. A successful check can still miss mistakes. Code-change lessons use their own data flow.
+Keep transcript titles, raw messages, tool output, filesystem paths and secrets out of the topic UI. With Dynamic Topics enabled, the host can send up to 1,200 filtered characters from the selected chat to Sarvam during discovery. Treat labels as untrusted plain text. The host passes validated labels to Sarvam after selection and asks Prism to check the generated explanation. A successful check can still miss mistakes. Code-change lessons use their own data flow.

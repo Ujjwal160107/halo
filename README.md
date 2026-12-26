@@ -27,17 +27,27 @@ Hackathon.
 
 ## Learn from a chat
 
-Open the Halo sidebar in a trusted local project. It automatically shows topics from local Codex chats and connected Claude Code chats. Halo tries to match the active editor tab by title. If there is no unique match it shows the most recent eligible chat from that provider or project. Use the switcher to correct it. Reopen the panel or choose Refresh to rescan. Choosing a topic starts the Sarvam request.
+Open the Halo sidebar in a trusted local project. It automatically shows topics from local Codex chats and connected Claude Code chats. Halo tries to match the active editor tab by title. If there is no unique match it shows the most recent eligible chat from that provider or project. Use the switcher to correct it. Halo watches for saved messages while the sidebar is visible. By default, discovery runs locally and choosing a topic starts the Sarvam request.
+
+### Follow an integrated terminal
+
+Run **Halo: Connect Codex** or **Halo: Connect Claude Code** once per project. Reconnect older Claude installations to upgrade the hooks. Review the [Codex hooks](https://learn.chatgpt.com/docs/hooks) in `/hooks` and approve the Halo commands. Start or resume the CLI in a VS Code terminal. On Linux and macOS, Halo matches the hook process to the terminal shell using process IDs. Look for **Active terminal**. For external terminals, unavailable process information or sessions without hooks, check the title or recency label and switch chats if needed. Halo reads saved chats, never terminal scrollback.
+
+The hooks report session start, file edits and turn completion. Codex lessons use successful `apply_patch` additions and updates. Shell writes may only trigger ordinary file detection. Use the corresponding Disconnect command to remove Halo's entries. Keep machine-specific hook commands out of commits.
+
+### Discover more topics
+
+**Halo: Enable Dynamic Topics** lets Sarvam suggest terms outside the local catalog. While the panel is visible, Halo sends up to 1,200 characters of recent messages from the automatically or manually selected chat. Filtering can miss private information. Each new excerpt can cost API credits. Halo checks suggestions against the excerpt and falls back to local topics on failure. Use **Halo: Disable Dynamic Topics** to turn this off for the workspace.
 
 For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
 
 ### Codex
 
-To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. Only catalog keywords leave your machine. Chats stored exclusively on the ChatGPT website are outside this flow.
+To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. By default, topic explanations use catalog keywords. Chats stored exclusively on the ChatGPT website are outside this flow.
 
 ## Connect Claude Code
 
-Run **Halo: Connect Claude Code** in a trusted project. Open Halo or run **Halo: Learn from Claude Chat** to pick a topic before Claude writes any code. Halo checks recent local chats for technical keywords. If it cannot match a Claude editor tab by title, choose a saved chat by its keywords and time. A Sarvam key is needed for the explanation. Only the suggested keywords and your selection go to Sarvam for this feature.
+Run **Halo: Connect Claude Code** in a trusted project. Open Halo or run **Halo: Learn from Claude Chat** to pick a topic before Claude writes any code. Halo checks recent local chats for technical keywords. If it cannot match a Claude editor tab by title, choose a saved chat by its keywords and time. A Sarvam key is needed for the explanation. Dynamic discovery is optional.
 
 In this repository, type `/halo` inside Claude Code to ask Claude itself for topics from the current conversation. This project skill uses your Claude allowance. It works independently of the VS Code connection.
 
@@ -85,10 +95,10 @@ Halo drops an explanation that contains a number it cannot account for.
 ## Privacy
 
 - Without a key, nothing leaves your machine.
-- With a key, Halo sends Sarvam the function being discussed, with things that look like secrets removed, plus your answers.
-- Picking a chat topic sends only topic names from that chat, never what was said in it.
-- If you connect Claude Code, its closing message and the code it changed are sent too. Halo adds two hooks to `.claude/settings.local.json`, and **Halo: Disconnect Claude Code** removes them.
-- The microphone is on only while you are answering. Recordings are not saved.
+- With a key, Halo sends Sarvam the function being discussed and your answers. Secret filtering can miss sensitive content.
+- Topic discovery runs locally by default. Picking a topic sends topic names for an explanation. Enabling Dynamic Topics also sends up to 1,200 filtered characters from the selected chat while the sidebar is visible.
+- Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
+- The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.
 
 ## Status

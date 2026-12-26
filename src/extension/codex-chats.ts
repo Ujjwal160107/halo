@@ -1,11 +1,11 @@
 import { open, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { rankTopics } from "../app/chat-topics";
+import { excerpt, rankTopics } from "../app/chat-topics";
 
 // Read visible conversation messages only. The rollout also contains system
 // prompts, commands, reasoning, and tool results, none of which are chat topics.
-export function codexTopics(input: string) {
+export function codexTopics(input: string, capture?: (text: string) => void) {
   const turns: string[] = [];
   for (const line of input.split("\n")) {
     let event;
@@ -20,6 +20,7 @@ export function codexTopics(input: string) {
       turns.push(text.slice(-4000));
     }
   }
+  if (capture) capture(excerpt(turns));
   return rankTopics(turns);
 }
 
@@ -53,7 +54,7 @@ async function matchingTitle(home: string, title: string, ids: Set<string>) {
   } finally { await file.close(); }
 }
 
-export async function codexChoices(project: string, home = process.env.CODEX_HOME || join(homedir(), ".codex"), title = "") {
+export async function codexChoices(project: string, home = process.env.CODEX_HOME || join(homedir(), ".codex"), title = "", samples?: Map<string, string>) {
   const chats: { id: string; modified: number; labels: string[] }[] = [];
   let inspected = 0;
   for await (const path of rollouts(join(home, "sessions"))) {
@@ -70,8 +71,8 @@ export async function codexChoices(project: string, home = process.env.CODEX_HOM
       const { size, mtimeMs } = await file.stat();
       const tail = Buffer.alloc(Math.min(size, 1024 * 1024));
       const read = await file.read(tail, 0, tail.length, size - tail.length);
-      const labels = codexTopics(tail.toString("utf8", 0, read.bytesRead));
-      if (labels.length) chats.push({ id, modified: mtimeMs, labels });
+      const labels = codexTopics(tail.toString("utf8", 0, read.bytesRead), samples && (text => { if (text) samples.set("codex/" + id, text); }));
+      if (labels.length || samples?.has("codex/" + id)) chats.push({ id, modified: mtimeMs, labels });
     } catch { /* Skip unreadable or incomplete sessions. */ }
     finally { await file.close(); }
   }

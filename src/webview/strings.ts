@@ -16,7 +16,7 @@ export interface Strings {
   addKeyHint: string;
   /** What leaves the computer once there is a key. Keep in step with "Privacy" in the README. */
   keyShares: string;
-  keySharesClaude: string;
+  keySharesAgent: string;
   reveal: string;
   next: string;
   finish: string;
@@ -52,7 +52,7 @@ export interface Strings {
 interface TopicStrings {
   title: string;
   question: string;
-  match: Record<"title" | "recent" | "chosen", string>;
+  match: Record<"terminal" | "title" | "recent" | "chosen", string>;
   switcher: string;
   refresh: string;
   needsKey: string;
@@ -71,15 +71,15 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Aur kuch poocho",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
     emptyHint: "Main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
-    agent: { working: "Claude kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon Claude ne kya banaya…" },
-    connectedHint: "Claude Code se juda hoon.",
+    agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
+    connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
-    written: "Claude ke kaam se AI ne banaya. Galti ho sakti hai.",
+    written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
-    keyShares: "Key ke bina kuch bahar nahi jaata. Key ke saath, jis function ki baat ho rahi ho woh, tumhare jawab, aur chuni hui chat ke topic names Sarvam ko jaate hain. Code mein jo secret jaisa dikhe, woh pehle hata diya jaata hai.",
-    keySharesClaude: "Claude Code juda hai, isliye uska aakhri message aur badla hua code bhi jayega.",
+    keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 1,200 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
+    keySharesAgent: "Jude hue agent (Claude Code ya Codex) ka aakhri message aur badla hua code bhi ja sakta hai.",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -111,7 +111,7 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "Yeh topics dikhe. Kya samajhna chahoge?",
-      match: { title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
+      match: { terminal: "Active terminal", title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
       switcher: "Chat badlo",
       refresh: "Refresh chats",
       needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
@@ -140,15 +140,15 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Ask a follow-up",
     empty: "Keep building. I'll tell you when there's something worth learning.",
     emptyHint: "I read JavaScript and TypeScript files when they are saved.",
-    agent: { working: "Claude is working. I'll ask when it finishes.", reading: "Looking at what Claude built…" },
-    connectedHint: "Connected to Claude Code.",
+    agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
+    connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
-    written: "Written by AI from Claude's work. It can be wrong.",
+    written: "Written by AI from your agent's work. It can be wrong.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
-    keyShares: "Without a key, nothing leaves your computer. With one, Halo sends Sarvam the function you are discussing, your answers, and topic names from a chat you ask about. Anything in the code that looks like a secret is removed first.",
-    keySharesClaude: "Claude Code is connected, so its closing message and the code it changed will be sent too.",
+    keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 1,200 characters from the selected chat. Filtering can miss secrets.",
+    keySharesAgent: "The connected agent (Claude Code or Codex) may also share its closing message and changed code.",
     reveal: "I don't know, explain it",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -180,7 +180,7 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "I spotted these topics. What would you like to understand?",
-      match: { title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
+      match: { terminal: "Active terminal", title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
       switcher: "Switch chat",
       refresh: "Refresh chats",
       needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",
@@ -205,4 +205,4 @@ export const STRINGS: Record<Language, Strings> = {
 };
 
 /** Said wherever a learner without a key starts. */
-export const keyPrivacy = (strings: Strings, agent: AgentStatus) => (agent === "off" ? strings.keyShares : `${strings.keyShares} ${strings.keySharesClaude}`);
+export const keyPrivacy = (strings: Strings, agent: AgentStatus) => (agent === "off" ? strings.keyShares : `${strings.keyShares} ${strings.keySharesAgent}`);

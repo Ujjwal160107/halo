@@ -77,7 +77,7 @@ agent saves a file
 | ID | Requirement | Acceptance check |
 |---|---|---|
 | F16 | Offer topics before the agent produces code | Opening a trusted project’s sidebar surfaces a saved Codex prompt or connected Claude conversation. A recency fallback is labelled and switchable. |
-| F17 | Explain a selected topic without uploading the transcript | Send only catalog labels as chat context. Show the explanation after Prism accepts it. Mark examples as hypothetical in the prompt. |
+| F17 | Explain a selected topic without uploading the transcript | Use local labels by default. With explicit workspace consent, discover additional terms from up to 1,200 filtered characters of the selected chat. Show the explanation after Prism accepts it. Mark examples as hypothetical in the prompt. |
 | F18 | Validate one real practice fix | For the bundled orders exercise, the saved copy must return correctly ordered rows and customer names with two calls on both 10 and 100 orders. Reject empty results. |
 | F19 | Demonstrate a working Sarvam product | Capture a 15-second Bulbul demonstration and document the product, learner experience and API connection. |
 

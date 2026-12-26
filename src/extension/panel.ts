@@ -25,7 +25,7 @@ export class Panel implements vscode.WebviewViewProvider {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    view.onDidChangeVisibility(() => { if (view.visible) this.onOpen(); });
+    view.onDidChangeVisibility(() => { this.onOpen(); });
     if (view.visible) this.onOpen();
     view.webview.options = {
       enableScripts: true,
@@ -35,7 +35,7 @@ export class Panel implements vscode.WebviewViewProvider {
       if (message.type === "ready") this.last && this.send({ type: "state", state: this.last });
       else this.onMessage(message);
     });
-    view.onDidDispose(() => (this.view = undefined));
+    view.onDidDispose(() => { this.view = undefined; this.onOpen(); });
     view.webview.html = this.html(view.webview);
     this.badge();
   }

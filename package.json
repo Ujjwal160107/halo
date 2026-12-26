@@ -73,6 +73,26 @@
         "category": "Halo"
       },
       {
+        "command": "halo.connectCodex",
+        "title": "Connect Codex",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.disconnectCodex",
+        "title": "Disconnect Codex",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.enableDynamicTopics",
+        "title": "Enable Dynamic Topics",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.disableDynamicTopics",
+        "title": "Disable Dynamic Topics",
+        "category": "Halo"
+      },
+      {
         "command": "halo.connectClaude",
         "title": "Connect Claude Code",
         "category": "Halo"

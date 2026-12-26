@@ -114,6 +114,7 @@ export async function run(): Promise<void> {
   assert.ok(picture.rows.every(row => !row.repeats));
 
   await followsClaude(halo, root);
+  await followsCodex(halo, root);
   console.log("HALO_SUITE_PASSED");
 }
 
@@ -161,6 +162,8 @@ async function opensChat(halo: HaloApi, root: string): Promise<void> {
   await save("01234567-1234-1234-1234-012345678901", "Explain Redis");
   await vscode.commands.executeCommand("halo.panel.focus");
   await until("automatic topics without Claude connected", () => selected() === "Redis");
+  await save("01234567-1234-1234-1234-012345678901", "Explain Docker");
+  await until("live chat update with the sidebar still open", () => selected() === "Docker");
   await vscode.commands.executeCommand("workbench.view.explorer");
   await save("01234567-1234-1234-1234-012345678902", "Explain OAuth");
   await vscode.commands.executeCommand("halo.panel.focus");
@@ -168,5 +171,53 @@ async function opensChat(halo: HaloApi, root: string): Promise<void> {
   const chat = halo.state()?.chat;
   assert.ok(chat?.status === "ready" && chat.chats.length === 2);
   await halo.send({ type: "selectChat", id: chat.chats[1]!.id });
-  assert.equal(selected(), "Redis");
+  assert.equal(selected(), "Docker");
+}
+
+async function followsCodex(halo: HaloApi, root: string): Promise<void> {
+  await halo.connectCodex();
+  const config = join(root, ".codex/hooks.json");
+  const { hooks } = JSON.parse(await readFile(config, "utf8"));
+  assert.equal(hooks.PostToolUse[0].matcher, "^apply_patch$");
+  const command = (name: string) => hooks[name][0].hooks[0].command;
+  const first = "01234567-1234-1234-1234-012345678901";
+  const second = "01234567-1234-1234-1234-012345678902";
+  const start = async (id: string) => {
+    const terminal = vscode.window.createTerminal({ name: "Halo fixture", shellPath: "/bin/sh", cwd: root });
+    terminal.show();
+    const event = JSON.stringify({ hook_event_name: "SessionStart", session_id: id, cwd: root });
+    const input = join(root, id + ".json");
+    await writeFile(input, event);
+    terminal.sendText("sh -c '" + command("SessionStart").replaceAll("'", "'\\''") + "' < " + id + ".json");
+    await until("terminal match " + id, () => {
+      const chat = halo.state()?.chat;
+      return chat?.status === "ready" && chat.match === "terminal" && chat.selected === "codex/" + id;
+    });
+    return terminal;
+  };
+  await vscode.commands.executeCommand("halo.panel.focus");
+  const a = await start(first);
+  const b = await start(second);
+  a.show();
+  await until("return to the first terminal", () => {
+    const chat = halo.state()?.chat;
+    return chat?.status === "ready" && chat.match === "terminal" && chat.selected === "codex/" + first;
+  });
+  a.dispose();
+  b.dispose();
+  while (halo.state()?.lesson) await halo.send({ type: "next" });
+  const hook = (name: string, extra: object) => execFileSync("sh", ["-c", command(name)], {
+    input: JSON.stringify({ hook_event_name: name, session_id: first, cwd: root, ...extra }),
+  });
+  const code = "export function run() { try { send() } catch {} }";
+  hook("PostToolUse", { tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Add File: src/job.ts\n+" + code + "\n*** End Patch" } });
+  await until("Codex working", () => halo.state()?.agent === "working");
+  await writeFile(join(root, "src/job.ts"), code);
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  assert.equal(halo.state()?.lesson, undefined);
+  hook("Stop", { last_assistant_message: "Added job." });
+  await until("Codex completion", () => halo.state()?.lesson?.title === "Swallowed error");
+  await vscode.commands.executeCommand("halo.disconnectCodex");
+  assert.equal(halo.state()?.agent, "off");
+  assert.deepEqual(JSON.parse(await readFile(config, "utf8")), {});
 }

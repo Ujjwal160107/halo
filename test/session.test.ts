@@ -251,6 +251,20 @@ describe("a clip that is still being fetched", () => {
     expect(t.log.played).toEqual(["question"]);
   });
 
+  it("replaces a loading question when the language changes", async () => {
+    const t = fetching();
+    const speak = vi.spyOn(t.mentor, "speak");
+    const first = t.session.hear();
+    t.session.configure({ language: "english" });
+    const second = t.session.hear();
+    expect(speak.mock.calls.map(([, language]) => language)).toEqual(["hinglish", "english"]);
+    t.deliver[1]!("English");
+    await second;
+    t.deliver[0]!("Hinglish");
+    await first;
+    expect(t.log.played).toEqual(["English"]);
+  });
+
   it("does not play over a recording", async () => {
     const t = fetching();
     t.session.configure({ hasKey: true });

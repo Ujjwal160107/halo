@@ -8,14 +8,15 @@ const OLD = 10 * 60_000;
 const QUIET = 2 * 60_000;
 
 export interface AgentEvents {
+  session?(id: string, pid: number): void;
   working(): void;
   idle(): void;
   /** `written` holds everything the agent wrote, by file path. */
   finished(message: string, written: Map<string, string[]>): void;
 }
 
-/** Listens to Claude Code sessions working in this project, through hooks the learner agreed to. */
-export class ClaudeLink {
+/** Listens to CLI sessions working in this project, through hooks the learner agreed to. */
+export class AgentLink {
   private readonly command: string;
   private readonly settings: string;
   private readonly sessions = new Map<string, Map<string, string[]>>();
@@ -27,17 +28,20 @@ export class ClaudeLink {
     private readonly inbox: string,
     private readonly project: string,
     private readonly events: AgentEvents,
+    private readonly codex = false,
   ) {
     this.command = hookCommand(inbox);
-    this.settings = join(project, ".claude", "settings.local.json");
+    this.settings = codex ? join(project, ".codex", "hooks.json") : join(project, ".claude", "settings.local.json");
   }
 
   async connected(): Promise<boolean> {
-    return hasHooks(await this.readSettings(), this.command);
+    const settings = await this.readSettings();
+    return hasHooks(settings, this.command) || (!this.codex && hasHooks(settings, hookCommand(this.inbox, true)));
   }
 
   async connect(): Promise<void> {
-    const next = addHooks(await this.readSettings(), this.command);
+    const previous = await this.readSettings();
+    const next = addHooks(removeHooks(previous, hookCommand(this.inbox, true)), this.command, this.codex);
     await mkdir(dirname(this.settings), { recursive: true });
     await writeFile(this.settings, next);
     await this.listen();
@@ -45,7 +49,7 @@ export class ClaudeLink {
 
   async disconnect(): Promise<void> {
     this.dispose();
-    if (await this.connected()) await writeFile(this.settings, removeHooks(await this.readSettings(), this.command));
+    if (await this.connected()) await writeFile(this.settings, removeHooks(removeHooks(await this.readSettings(), this.command), hookCommand(this.inbox, true)));
   }
 
   async listen(): Promise<void> {
@@ -89,7 +93,11 @@ export class ClaudeLink {
         // Every VS Code window shares this folder. Leave events for the window they belong to.
         if (event && !this.isOurs(event)) continue;
         await rm(path, { force: true });
-        if (event) this.handle(event);
+        if (event && this.watcher) {
+          const pid = /\d+-\d+-(\d+)\.json$/.exec(path)?.[1];
+          if (pid) this.events.session?.(event.session, Number(pid));
+          this.handle(event);
+        }
       }
     }
   }
@@ -99,13 +107,17 @@ export class ClaudeLink {
   }
 
   private handle(event: HookEvent): void {
+    if (event.kind === "start") return;
     clearTimeout(this.quiet);
     const written = this.sessions.get(event.session) ?? new Map<string, string[]>();
     if (event.kind === "stop") {
       this.sessions.delete(event.session);
       return this.events.finished(event.message, written);
     }
-    this.sessions.set(event.session, written.set(event.file, [...(written.get(event.file) ?? []), event.written]));
+    for (const edit of event.kind === "patch" ? event.edits : [event]) {
+      written.set(edit.file, [...(written.get(edit.file) ?? []), edit.written]);
+    }
+    this.sessions.set(event.session, written);
     this.events.working();
     this.quiet = setTimeout(() => this.events.idle(), QUIET);
   }

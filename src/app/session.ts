@@ -116,8 +116,9 @@ export class Session {
   }
 
   configure(settings: Partial<Settings>): void {
+    const languageChanged = settings.language !== undefined && settings.language !== this.settings.language;
     this.settings = { ...this.settings, ...settings };
-    if (settings.speakReplies === false) this.silence();
+    if (languageChanged || settings.speakReplies === false) this.silence();
     if (settings.hasKey) this.notice = undefined;
     this.render();
   }

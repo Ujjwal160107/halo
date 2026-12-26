@@ -162,6 +162,13 @@ describe("swallowed-error", () => {
     expect(picture(source)).toMatchObject({ fails: { code: "await fetch(url, 'a   b')" } });
     expect(picture("function f(){ try { const url = '/pay' } catch {} }")).toBeUndefined();
   });
+  it("does not send a locally handled throw to the outer catch", () => {
+    expect(picture("function f(){ try { try { throw 1; } catch(e) { return e; } } catch {} done(); }")).toBeUndefined();
+    expect(picture("function f(){ try { return; throw 1; } catch {} done(); }")).toBeUndefined();
+    expect(picture("function f(){ try { throw 1; } catch {} done(); }")).toMatchObject({
+      fails: { code: "throw 1;" }, next: { code: "done();" },
+    });
+  });
   it("only claims what the code shows", () => {
     expect(picture("function f(){ try { a() } catch {} }")).not.toHaveProperty("next");
     expect(picture("function f(){ try { a() } catch {} finally { return 1 } b() }")).not.toHaveProperty("next");

@@ -129,7 +129,7 @@ export type ChatView =
       status: "ready";
       chats: ChatSummary[];
       selected: string;
-      match: "title" | "recent" | "chosen";
+      match: "terminal" | "title" | "recent" | "chosen";
       topic?: string;
       answer?: string;
       error?: SarvamFailure;

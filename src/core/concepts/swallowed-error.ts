@@ -1,6 +1,6 @@
 import type { TryStatement } from "@babel/types";
 import type { CodeLine, ErrorPath } from "../../shared/view";
-import { enclosingScope, isFunction, walk, type Node, type ParsedFile } from "../ast";
+import { enclosingScope, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, same, type Concept, type Finding } from "../concept";
 
 export const swallowedError: Concept = {
@@ -84,11 +84,11 @@ const MAX_CODE = 90;
 
 /** Statements that do nothing when the program reaches them. */
 const DEFINES_ONLY = /^(FunctionDeclaration|ClassDeclaration|Import|Export|TS|EmptyStatement)/;
-const CAN_FAIL = /^(CallExpression|OptionalCallExpression|NewExpression|AwaitExpression|ThrowStatement)$/;
+const CAN_FAIL = /^(CallExpression|OptionalCallExpression|NewExpression|AwaitExpression)$/;
 
 /** Undefined when nothing inside `try` clearly fails. */
 function pathOf(file: ParsedFile, tryNode: TryStatement, caught: Node, container: Node | undefined): ErrorPath | undefined {
-  const fails = tryNode.block.body.find(canFail);
+  const fails = firstFailure(tryNode.block.body);
   if (!fails) return undefined;
   const siblings: Node[] = container && "body" in container && Array.isArray(container.body) ? container.body : [];
   // A finally block runs first and may return, so nothing is claimed about what follows it.
@@ -97,13 +97,18 @@ function pathOf(file: ParsedFile, tryNode: TryStatement, caught: Node, container
   return { fails: codeLine(file, fails), lost: codeLine(file, caught), ...(next && { next: codeLine(file, next) }) };
 }
 
-/** A call inside a function that is only being defined does not run here. */
-function canFail(statement: Node): boolean {
-  let found = false;
-  walk(statement, (node, parents) => {
-    if (CAN_FAIL.test(node.type) && !parents.some(isFunction)) found = true;
-  });
-  return found;
+/** Stick to straight-line code. Nested handlers and branches can redirect control flow. */
+function firstFailure(statements: TryStatement["block"]["body"]): Node | undefined {
+  for (const statement of statements) {
+    if (statement.type === "ThrowStatement") return statement;
+    if (statement.type === "VariableDeclaration") {
+      if (statement.declarations.some(({ init }) => init && CAN_FAIL.test(init.type))) return statement;
+    } else if (statement.type === "ExpressionStatement") {
+      if (CAN_FAIL.test(statement.expression.type)) return statement;
+    } else if (statement.type === "ReturnStatement") {
+      return statement.argument && CAN_FAIL.test(statement.argument.type) ? statement : undefined;
+    } else if (!DEFINES_ONLY.test(statement.type)) return undefined;
+  }
 }
 
 function codeLine(file: ParsedFile, node: Node): CodeLine {
