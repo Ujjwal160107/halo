@@ -101,6 +101,16 @@ const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...re
 
 export const SCENARIOS: Record<string, PreviewState> = {
   ready: base,
+  "last item": {
+    ...base,
+    lesson: {
+      ...answered, id: "demo-race", title: "Race condition", file: "stock.ts", line: 17,
+      question: "Both buyers read one packet in stock. How many writes can succeed?",
+      turns: [{ who: "you", text: "Two" }, { who: "halo", text: "Both can write zero." }],
+      picture: { kind: "race" },
+      challenge: { ...answered.challenge!, title: "Sell the last item only once.", goal: "Check stock and decrement together." },
+    },
+  },
   "one chat": { ...base, chat: { ...ready, match: "title", chats: ready.chats.slice(0, 1) } },
   "long labels": {
     ...base,

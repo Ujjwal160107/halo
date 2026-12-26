@@ -94,6 +94,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .sizes button:hover { border-color: var(--muted); }
 .sizes button[aria-pressed="true"] { color: var(--ivory); border-color: var(--ivory); font-weight: 600; }
 
+.race ol { padding-inline-start: 1.6em; margin-block: 12px; color: var(--soft); }
+.race li::marker { color: var(--muted); }
+.race strong { color: var(--butter); font-weight: 600; }
 .path { padding: 0; list-style: none; }
 .path .lost .label { color: var(--butter); font-weight: 500; }
 .path .lost code { color: var(--butter); }

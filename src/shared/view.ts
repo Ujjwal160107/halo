@@ -16,6 +16,7 @@ export const isKeyProblem = (failure: SarvamFailure) => failure === "key" || fai
 export const RECORDING_LIMIT_SECONDS = 28;
 
 export type Picture =
+  | { kind: "race" }
   /** Calls that run once, and calls that run again for every item. `originalRows` is set once the learner has fixed it. */
   | { kind: "calls"; rows: CallRow[]; originalRows?: CallRow[]; simulatedQueryMs?: number; unit: string; items: string; sampleSize: number }
   /** What a string turns into when someone types something hostile. */

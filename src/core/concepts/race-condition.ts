@@ -81,6 +81,7 @@ export const raceCondition: Concept = {
       question: hi
         ? { text: "Dono buyers ne stock 1 padha. Dono purani value se 1 ghataayein, toh kitni writes ho sakti hain?", speech: "दोनों buyers ने stock एक पढ़ा। दोनों पुरानी value से एक घटाएँ, तो कितनी writes हो सकती हैं?" }
         : same("Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
+      picture: { kind: "race" },
       numeric: { answer: 2, close: [1] },
       facts: [
         "Both buyers can read stock 1 before either writes. Both can then write 0, selling one item twice.",

@@ -17,3 +17,7 @@ Atomic checkout checks and decrements stock in one turn. The unsafe mode still d
 ## HALO-303 · Detect stale inventory writes
 
 Registered a bilingual Prisma-style race lesson. Review caught unreachable fixes and reassigned keys. Added regressions and received reapproval. Nine targeted tests and npm run check (166 tests) passed. Static fix recognition intentionally accepts only the direct two-statement pattern.
+
+## HALO-304 · Make the last-item race interactive
+
+Added the VS Code exercise and bilingual unsafe and atomic comparison after answering. Review approved. 16 focused tests, 166 full tests, 650 browser checks, VS Code and VSIX passed. Reopening an active lesson preserves its current answer.

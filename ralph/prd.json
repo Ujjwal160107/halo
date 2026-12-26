@@ -35,7 +35,7 @@
       "Expose a Chai Store last-item exercise from VS Code and display the existing simulator in the answered race lesson.",
       "Let learners switch unsafe and atomic modes and see ordered events, remaining stock and confirmations in both languages. Test browser interaction and host activation."
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "HALO-305",

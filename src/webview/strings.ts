@@ -39,6 +39,13 @@ export interface Strings {
   each: (items: string) => string;
   typed: string;
   becomes: string;
+  race: {
+    title: string; unsafe: string; atomic: string;
+    read: (stock: number) => string;
+    write: (stock: number) => string;
+    confirm: string;
+    summary: (stock: number, confirmations: number) => string;
+  };
   path: Record<"fails" | "lost" | "next", string>;
   showCode: string;
   replaceKey: string;
@@ -102,6 +109,11 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `Agar itne ${items} hon`,
     typed: "User ne likha",
     becomes: "Database ko mila",
+    race: {
+      title: "Ek packet, do buyers", unsafe: "Alag steps", atomic: "Atomic update",
+      read: n => `stock ${n} padha`, write: n => `stock ${n} likha`, confirm: "order pakka hua",
+      summary: (stock, count) => `${count} order confirm hue. Stock bacha ${stock}.`,
+    },
     path: { fails: "Agar yeh fail ho jaaye", lost: "Error yahin gayab ho jaata hai", next: "Yeh phir bhi chalta hai, jaise sab theek ho" },
     showCode: "Editor mein dikhao",
     replaceKey: "Replace key",
@@ -171,6 +183,11 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `If there are this many ${items}`,
     typed: "The user types",
     becomes: "The database receives",
+    race: {
+      title: "One packet, two buyers", unsafe: "Separate steps", atomic: "Atomic update",
+      read: n => `reads stock ${n}`, write: n => `writes stock ${n}`, confirm: "order confirmed",
+      summary: (stock, count) => `${count} ${count === 1 ? "order" : "orders"} confirmed. Stock left ${stock}.`,
+    },
     path: { fails: "If this fails", lost: "The error disappears here", next: "This still runs, as if all went well" },
     showCode: "Show in the editor",
     replaceKey: "Replace key",

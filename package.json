@@ -73,6 +73,11 @@
         "category": "Halo"
       },
       {
+        "command": "halo.openRaceExample",
+        "title": "Try the Last Item Race",
+        "category": "Halo"
+      },
+      {
         "command": "halo.connectCodex",
         "title": "Connect Codex",
         "category": "Halo"

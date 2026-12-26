@@ -12,6 +12,21 @@ const onMic = (page) => page.run(() => document.activeElement.matches(".mic"));
 const shows = (page, selector, text) => page.until((s, t) => document.querySelector(s)?.textContent.includes(t), selector, text);
 
 export const FLOWS = {
+  async "compares both checkout schedules"(page, check) {
+    await page.open({ scenario: "last item" });
+    check("both read first", await shows(page, ".race li:nth-child(2)", "B reads stock 1"));
+    check("two orders", await shows(page, ".race strong", "2 orders confirmed. Stock left 0."));
+    await focus(page, "[data-focus=race-atomic]");
+    await page.press("Enter");
+    check("only one order", await shows(page, ".race strong", "1 order confirmed. Stock left 0."));
+    check("B sees the decrement", await shows(page, ".race li:last-child", "B reads stock 0"));
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("mode survives language change", await shows(page, ".race li:last-child", "B stock 0 padha"));
+    check("focus stays on the mode", await focused(page) === "race-atomic");
+    await click(page, "[data-focus=race-unsafe]");
+    check("switches back", await shows(page, ".race strong", "2 order confirm hue"));
+  },
+
   async "explains a topic and keeps keyboard focus"(page, check) {
     await page.open();
     await focus(page, "[data-focus=chat-topic-0]");

@@ -258,6 +258,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
   const folders = vscode.workspace.createFileSystemWatcher("**/*", false, true, true);
+  async function openExample(first: string, related: string[] = []) {
+    const source = vscode.Uri.joinPath(context.extensionUri, "examples/chai-store/src/services");
+    const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services");
+    await vscode.workspace.fs.createDirectory(target);
+    const files = await Promise.all([first, ...related].map(async name => {
+      const file = vscode.Uri.joinPath(target, name);
+      await vscode.workspace.fs.copy(vscode.Uri.joinPath(source, name), file, { overwrite: true });
+      return file;
+    }));
+    // Retrying this example leaves the other exercise and its progress alone.
+    store.saveFinished(store.finished().filter(id => !files.some(file => id.includes(nameOf(file)))));
+    await vscode.window.showTextDocument(files[0]!, { preview: false });
+    await look(files[0]!);
+    session.focusFile(nameOf(files[0]!));
+    for (const file of files.slice(1)) await look(file);
+    await vscode.commands.executeCommand(`${Panel.id}.focus`);
+  }
+
   const command = (name: string, run: () => unknown) => vscode.commands.registerCommand(name, run);
 
   context.subscriptions.push(
@@ -308,20 +326,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
         read ? "Halo: nothing new to teach in this file." : "Halo: I can only read JavaScript and TypeScript files that parse.",
       );
     }),
-    command("halo.openExample", async () => {
-      const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store");
-      await vscode.workspace.fs.copy(vscode.Uri.joinPath(context.extensionUri, "examples", "chai-store"), target, { overwrite: true });
-      const orders = vscode.Uri.joinPath(target, "src", "services", "orders.ts");
-      // Trying the example again should start it again.
-      store.saveFinished(store.finished().filter((id) => !id.includes(nameOf(target))));
-      await vscode.window.showTextDocument(orders, { preview: false });
-      await look(orders);
-      session.focusFile(nameOf(orders));
-      for (const name of ["customers.ts", "payments.ts", "delivery.ts"]) {
-        await look(vscode.Uri.joinPath(target, "src", "services", name));
-      }
-      await vscode.commands.executeCommand(`${Panel.id}.focus`);
-    }),
+    command("halo.openExample", () => openExample("orders.ts", ["customers.ts", "payments.ts", "delivery.ts"])),
+    command("halo.openRaceExample", () => openExample("stock.ts")),
     command("halo.learnFromCodex", () => openChats("codex")),
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.enableDynamicTopics", async () => {

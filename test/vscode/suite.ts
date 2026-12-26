@@ -113,6 +113,13 @@ export async function run(): Promise<void> {
   assert.ok(picture?.kind === "calls" && picture.originalRows?.some(row => row.repeats));
   assert.ok(picture.rows.every(row => !row.repeats));
 
+  await vscode.commands.executeCommand("halo.openRaceExample");
+  assert.match(lesson()!.file, /chai-store.*stock\.ts$/);
+  assert.equal(lesson()?.picture, undefined, "hide checkout events before answering");
+  await halo.send({ type: "answer", text: "2" });
+  assert.equal(lesson()?.picture?.kind, "race");
+  assert.equal(lesson()?.challenge?.status, "ready");
+
   await followsClaude(halo, root);
   await followsCodex(halo, root);
   console.log("HALO_SUITE_PASSED");
