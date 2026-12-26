@@ -25,6 +25,11 @@ Hackathon.
 | Swallowed error | An empty `catch` |
 | Waiting one by one | `await fetch` inside a loop |
 | Race condition | Reading a product and writing its stale stock minus one to the same record |
+| Missing index | A Prisma `findMany` or `findFirst` that filters on one column the schema does not index |
+
+The missing index lesson needs exactly one `.prisma` file in the project, which Halo reads on your machine. It skips
+booleans, enums, several conditions and operators. It reads the schema, not your database, so it cannot see indexes
+added by hand and does not measure speed.
 
 ## Try the last-item race
 

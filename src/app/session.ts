@@ -126,7 +126,7 @@ export class Session {
   }
 
   /** A project file changed. `findings` is everything Halo sees in it now. */
-  fileChanged(file: string, source: string, findings: Finding[]): void {
+  fileChanged(file: string, source: string, findings: Finding[], schema?: string): void {
     const finished = new Set(this.store.finished());
     for (const [id, finding] of this.queue) {
       if (finding.file !== file) continue;
@@ -140,7 +140,7 @@ export class Session {
       const current = this.queue.get(this.active.finding.id);
       // Fixing it in the real project counts just as much as fixing the copy.
       if (current) this.active.finding = current;
-      else if (!this.active.finding.written) this.judge(source);
+      else if (!this.active.finding.written) this.judge(source, schema);
       this.active.lost = !current && !!this.active.finding.written;
     }
     this.startIfFree();
@@ -312,13 +312,13 @@ export class Session {
     return waiting.find((f) => !progress[f.conceptId]) ?? waiting.find((f) => progress[f.conceptId]?.status !== "practised") ?? waiting[0];
   }
 
-  private judge(source: string): void {
+  private judge(source: string, schema?: string): void {
     const active = this.active!;
     if (active.challenge === "fixed") return;
     // The original is newer than the practice copy, so drop that copy's result and any run in progress.
     active.simulation = undefined;
     active.save = (active.save ?? 0) + 1;
-    this.settle(active, checkFix(source, active.finding), source);
+    this.settle(active, checkFix(source, active.finding, schema), source);
   }
 
   private settle(active: Active, result: FixResult, source: string): void {

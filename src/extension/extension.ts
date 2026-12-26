@@ -22,6 +22,7 @@ import { verifyExercise } from "./simulator";
 import { Sandbox } from "./sandbox";
 
 const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
+const SCHEMA_GLOB = "**/*.prisma";
 const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
 /** Lessons about an agent's work are not tied to our parser, so they cover more languages. */
 const CODE = /\.([mc]?[jt]sx?|vue|svelte|py|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|hpp|swift|dart|scala|ex|sql|prisma|graphql)$/;
@@ -166,6 +167,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     } finally { requestedSource = undefined; }
   }
 
+  const isProjectFile = (uri: vscode.Uri) => !IGNORED.test(vscode.workspace.asRelativePath(uri));
+  let schema: Promise<string | undefined> | undefined;
+  /** The Prisma schema, kept until it changes. With several, Halo cannot tell which one a query uses. */
+  const projectSchema = () => (schema ??= (async () => {
+    const files = (await vscode.workspace.findFiles(SCHEMA_GLOB)).filter(isProjectFile);
+    return files.length === 1 ? new TextDecoder().decode(await vscode.workspace.fs.readFile(files[0]!)) : undefined;
+  })().catch(() => undefined));
+
+  /** Files read so far. A schema change can add or settle lessons in any of them. */
+  const seen = new Map<string, vscode.Uri>();
+  const schemaChanged = (changed: vscode.Uri) => {
+    if (!isProjectFile(changed)) return;
+    schema = undefined;
+    for (const uri of seen.values()) lookSoon(uri);
+  };
+
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
     if (IGNORED.test(vscode.workspace.asRelativePath(uri))) return false;
@@ -173,9 +190,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       const bytes = await vscode.workspace.fs.readFile(uri);
       if (bytes.byteLength > MAX_BYTES) return false;
       const source = new TextDecoder().decode(bytes);
-      const findings = detect(source, nameOf(uri));
+      const inProject = vscode.workspace.getWorkspaceFolder(uri);
+      if (inProject) seen.set(nameOf(uri), uri);
+      const prisma = inProject && (await projectSchema());
+      const findings = detect(source, nameOf(uri), prisma);
       if (!findings) return false;
-      session.fileChanged(nameOf(uri), source, findings);
+      session.fileChanged(nameOf(uri), source, findings, prisma);
       return true;
     } catch {
       return false; // Deleted between the event and the read.
@@ -252,9 +272,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     if (stat?.type !== vscode.FileType.Directory) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
     for (const file of await vscode.workspace.findFiles(new vscode.RelativePattern(uri, SOURCE_GLOB), undefined, 200)) lookSoon(file);
+    for (const file of await vscode.workspace.findFiles(new vscode.RelativePattern(uri, SCHEMA_GLOB))) schemaChanged(file);
   }
 
   const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
+  const schemas = vscode.workspace.createFileSystemWatcher(SCHEMA_GLOB);
   const folders = vscode.workspace.createFileSystemWatcher("**/*", false, true, true);
   async function openExample(first: string, related: string[] = []) {
     const source = vscode.Uri.joinPath(context.extensionUri, "examples/chai-store/src/services");
@@ -283,6 +305,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
+    schemas,
+    schemas.onDidChange(schemaChanged),
+    schemas.onDidCreate(schemaChanged),
+    schemas.onDidDelete(schemaChanged),
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),

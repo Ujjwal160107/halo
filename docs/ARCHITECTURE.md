@@ -33,9 +33,9 @@
 
 One file in `src/core/concepts/` implementing `Concept`, and one line in `registry.ts`:
 
-- `detect` finds it in a parsed file
+- `detect` finds it in a parsed file. It also gets the Prisma schema text when the project has exactly one
 - `lesson` returns the question, facts, explanation, picture and challenge
-- `stillDoesTheJob` tells a real fix from deleted code
+- `stillDoesTheJob` tells a real fix from deleted code, or from a schema that no longer says anything
 - `callsAfterFix` (optional) counts what the edited code costs, for the "after" picture
 
 Nothing else changes. No branch elsewhere mentions a concept by name.
@@ -81,6 +81,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | GLM 5.3 writes, 105B talks | 105B answered faster but got code behaviour wrong too often | Lessons take a few seconds |
 | Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
 | Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |
+| A schema change re-reads the files Halo has already looked at | An index lesson depends on two files, and either can be saved first | A few extra local reads |
 | Whole-state messages to the webview | One render path, no drift | Slightly more data per update |
 | Plain DOM in the webview | One screen does not need a framework | Hand-written rendering |
 

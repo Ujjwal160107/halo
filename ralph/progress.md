@@ -27,3 +27,9 @@ Added the VS Code exercise and bilingual unsafe and atomic comparison after answ
 The stock practice copy now runs against competing buyers, empty stock and enough stock. `core/exercises.ts` lists runnable exercises and `core/scenarios/` holds their fake databases. Where a copy can run, behaviour decides, so correct shapes the syntax check does not know also pass. Review caught an old practice result shown over a later fix to the original file. Fixed with two regression tests and reapproved. 191 tests, 650 browser checks and the VS Code suite passed (the VS Code suite ran before the review fixes).
 
 Known limits: one fixed schedule and no database errors. After a restart, a copy fixed in a shape the syntax check does not know reopens solved instead of starting over. Set CHROME=/usr/bin/google-chrome-stable for the browser checks on this machine.
+
+## HALO-306 · Detect missing database indexes
+
+Reads the project's only `.prisma` file and reports a `findMany` or `findFirst` on one unindexed column. Review reproduced false credit when the schema was deleted or half saved, false lessons on spaced attributes and operators held in variables, and a schema missed when created with its folder. `indexState` now answers indexed, missing or unknown, and only indexed earns credit. Reapproved. 235 tests, 650 browser checks and the VS Code suite passed.
+
+Known limits: deleting a whole folder can leave the old schema cached until the next `.prisma` change. MySQL with `relationMode = "prisma"` is treated as indexed. Worth its own story: renaming a function counts as a fix in the older concepts.

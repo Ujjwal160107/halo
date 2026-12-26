@@ -61,10 +61,11 @@ export type FixResult = "fixed" | "still-there" | "removed" | "syntax";
 export interface Concept {
   id: string;
   title: string;
-  detect(file: ParsedFile, fileName: string): Finding[];
+  /** `schema` is the project's Prisma schema, when there is exactly one. */
+  detect(file: ParsedFile, fileName: string, schema?: string): Finding[];
   lesson(finding: Finding, language: Language): Lesson;
   /** Called only once `detect` no longer reports the problem: did they solve it, or delete it? */
-  stillDoesTheJob(file: ParsedFile, finding: Finding): boolean;
+  stillDoesTheJob(file: ParsedFile, finding: Finding, schema?: string): boolean;
   /** For concepts with a "calls" picture: what the learner's own fix costs. */
   callsAfterFix?(file: ParsedFile, finding: Finding): CallRow[];
 }

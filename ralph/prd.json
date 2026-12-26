@@ -53,7 +53,7 @@
       "Use local schema and query evidence for a conservative index suggestion. Suppress indexed or ambiguous cases.",
       "Provide bilingual teaching and tests for indexed, unindexed and insufficient evidence cases. Avoid claiming actual query performance."
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "HALO-307",

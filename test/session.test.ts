@@ -498,3 +498,18 @@ describe("a practice copy that can run", () => {
     expect(t.state.lesson!.challenge!.status).toBe("removed");
   });
 });
+
+it("credits an index lesson only when the schema shows the index", async () => {
+  const t = setup({ key: false });
+  const query = "export const history = (id) => prisma.order.findMany({ where: { customerId: id } });";
+  const schema = (extra = "") => `model Order {\n  customerId String\n${extra}}`;
+  const change = (text?: string) => t.session.fileChanged("a.ts", query, detect(query, "a.ts", text)!, text);
+  change(schema());
+  await t.session.submit("1000");
+  for (const unclear of [undefined, "model Order {"]) {
+    change(unclear);
+    expect(t.progress["missing-index"]!.status).toBe("understood");
+  }
+  change(schema("  @@index([customerId])\n"));
+  expect(t.progress["missing-index"]!.status).toBe("practised");
+});

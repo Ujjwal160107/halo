@@ -1,29 +1,15 @@
-import { calleePath, enclosingScope, walk, type Node } from "../ast";
+import { calleePath, enclosingScope, propertyOf, walk, type Node } from "../ast";
 import { buildFinding, same, type Concept, type Finding } from "../concept";
-
-/** Dynamic properties or spreads could replace a condition, so skip those objects. */
-function field(object: Node | undefined, name: string): Node | undefined {
-  if (object?.type !== "ObjectExpression") return;
-  let value: Node | undefined;
-  for (const prop of object.properties) {
-    if (prop.type !== "ObjectProperty" || prop.computed || prop.key.type !== "Identifier") return;
-    if (prop.key.name === name) {
-      if (value) return;
-      value = prop.value;
-    }
-  }
-  return value;
-}
 
 function operation(node: Node | null | undefined, method: string) {
   if (node?.type !== "AwaitExpression" || node.argument.type !== "CallExpression") return;
   const path = calleePath(node.argument);
   if (!path || path.length !== 3 || path[2] !== method) return;
   const options = node.argument.arguments[0];
-  const where = field(options, "where");
-  const id = field(where, "id");
+  const where = propertyOf(options, "where");
+  const id = propertyOf(where, "id");
   if (where?.type !== "ObjectExpression" || id?.type !== "Identifier") return;
-  return { target: [path[0], path[1], id.name].join("."), where, stock: field(field(options, "data"), "stock") };
+  return { target: [path[0], path[1], id.name].join("."), where, stock: propertyOf(propertyOf(options, "data"), "stock") };
 }
 
 function member(node: Node, object: string, name: string) {
@@ -118,7 +104,7 @@ export const raceCondition: Concept = {
       if (!variable || variable.id.type !== "Identifier" || !member(result.left, variable.id.name, "count")) return;
       const write = operation(variable.init, "updateMany");
       if (!write || write.target !== finding.detail.target) return;
-      matched ||= numberIs(field(field(write.where, "stock"), "gt"), 0) && numberIs(field(write.stock, "decrement"), 1);
+      matched ||= numberIs(propertyOf(propertyOf(write.where, "stock"), "gt"), 0) && numberIs(propertyOf(write.stock, "decrement"), 1);
     });
     return matched;
   },
