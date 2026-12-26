@@ -1,5 +1,5 @@
 import type { FromView, LessonView, ToView, Turn, ViewState } from "../shared/view";
-import { h, icon } from "./dom";
+import { h, icon, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
 import { STRINGS } from "./strings";
 import "./style.css";
@@ -115,15 +115,13 @@ function renderTop(): HTMLElement[] {
   return state.hasKey ? [language, sound] : [language, key];
 }
 
-const mascot = () => h("img", { class: "mascot", src: mascotUrl, alt: "" });
-
 function renderEmpty(): HTMLElement[] {
   const strings = STRINGS[state.language];
   return [
     h(
       "div",
       { class: "empty" },
-      mascot(),
+      mascot(mascotUrl),
       h("h1", { role: "status" }, strings.agent[state.agent] ?? strings.empty),
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
@@ -149,22 +147,16 @@ function renderProgress(): HTMLElement[] {
 function renderLesson(lesson: LessonView): HTMLElement[] {
   const strings = STRINGS[state.language];
   const parts = [
-    h(
-      "div",
-      { class: "ask" },
-      mascot(),
+    speech(
+      mascotUrl,
+      h("h1", {}, lesson.question),
       h(
-        "div",
-        {},
-        h("h1", {}, lesson.question),
-        h(
-          "p",
-          { class: "where label" },
-          `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
-          state.hasKey && h("button", { class: "quiet", "aria-label": strings.hear, title: strings.hear, "data-focus": "hear", onclick: send({ type: "hear" }) }, icon("sound")),
-        ),
-        lesson.written && h("p", { class: "label" }, strings.written),
+        "p",
+        { class: "where label" },
+        `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
+        state.hasKey && h("button", { class: "quiet", "aria-label": strings.hear, title: strings.hear, "data-focus": "hear", onclick: send({ type: "hear" }) }, icon("sound")),
       ),
+      lesson.written && h("p", { class: "label" }, strings.written),
     ),
     h("div", { class: "turns", "aria-live": "polite" }, ...lesson.turns.map(renderTurn)),
   ];

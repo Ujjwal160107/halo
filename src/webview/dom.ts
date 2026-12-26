@@ -20,6 +20,9 @@ const PATHS = {
   flask: "M9 3h6M10 3v6.500L4.700 18.300A1.800 1.800 0 0 0 6.300 21h11.400a1.800 1.800 0 0 0 1.600-2.700L14 9.500V3M7.500 15h9",
   sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11",
   muted: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5",
+  refresh: "M20 5v5h-5M4 19v-5h5M19.500 10A8 8 0 0 0 5.600 7.300M4.500 14a8 8 0 0 0 13.900 2.700",
+  check: "M5 12.500l4.500 4.500L19 7.500",
+  chevron: "M9 6l6 6-6 6",
 };
 
 export function icon(name: keyof typeof PATHS): SVGElement {
@@ -33,3 +36,10 @@ export function icon(name: keyof typeof PATHS): SVGElement {
   svg.append(path);
   return svg;
 }
+
+/** Halo's face beside whatever it is saying. */
+export function speech(mascotUrl: string, ...words: Child[]): HTMLElement {
+  return h("div", { class: "ask" }, mascot(mascotUrl), h("div", {}, ...words));
+}
+
+export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt: "" });

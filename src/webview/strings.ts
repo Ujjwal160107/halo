@@ -31,6 +31,24 @@ interface Strings {
   status: Record<ConceptStatus, string>;
   learned: string;
   sound: string;
+  topics: TopicStrings;
+}
+
+/** Copy for picking a topic from a coding chat. Topic names themselves stay as they are. */
+interface TopicStrings {
+  title: string;
+  question: string;
+  match: Record<"title" | "recent" | "chosen", string>;
+  switcher: string;
+  refresh: string;
+  needsKey: string;
+  explaining: (topic: string) => string;
+  generated: string;
+  unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
+  errors: Record<string, string>;
+  failed: string;
+  retry: string;
+  replaceKey: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -65,6 +83,32 @@ export const STRINGS: Record<Language, Strings> = {
     status: { met: "dekha", understood: "samjha", practised: "khud kiya" },
     learned: "Ab tak",
     sound: "Halo's voice",
+    topics: {
+      title: "Chat topics",
+      question: "Yeh topics dikhe. Kya samajhna chahoge?",
+      match: { title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
+      switcher: "Chat badlo",
+      refresh: "Refresh chats",
+      needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
+      explaining: (topic) => `${topic} samjhane ki taiyari…`,
+      generated: "AI ne banaya. Galti ho sakti hai.",
+      unavailable: {
+        restricted: { title: "Pehle is folder ko trust karo.", hint: "Uske baad hi main yahan ki chats dekh sakta hoon. Tab tak example try karo." },
+        loading: { title: "Recent chats dekh raha hoon…", hint: "Yeh tumhare computer par hi hota hai." },
+        empty: { title: "Abhi koi topic nahi dikha.", hint: "Apne coding assistant se kuch poocho, phir refresh karo." },
+        failed: { title: "Chats padh nahi paaya.", hint: "Refresh karke phir try karo." },
+      },
+      errors: {
+        key: "Sarvam ne key accept nahi ki. Nayi key daalo, phir try karo.",
+        credits: "Sarvam credits khatam ho gaye. Credits add karo ya doosri key daalo.",
+        busy: "Sarvam abhi busy hai. Thodi der mein phir try karo.",
+        offline: "Internet nahi mil raha. Connection dekho, phir try karo.",
+        rejected: "Is jawab ko verify nahi kar paaya, isliye nahi dikhaya. Phir try karo.",
+      },
+      failed: "Abhi jawab nahi mil paaya. Phir try karo.",
+      retry: "Try again",
+      replaceKey: "Replace key",
+    },
   },
   english: {
     listening: "Listening…",
@@ -97,5 +141,31 @@ export const STRINGS: Record<Language, Strings> = {
     status: { met: "seen", understood: "understood", practised: "practised" },
     learned: "So far",
     sound: "Halo's voice",
+    topics: {
+      title: "Chat topics",
+      question: "I spotted these topics. What would you like to understand?",
+      match: { title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
+      switcher: "Switch chat",
+      refresh: "Refresh chats",
+      needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",
+      explaining: (topic) => `Getting ready to explain ${topic}…`,
+      generated: "AI-generated. It can be wrong.",
+      unavailable: {
+        restricted: { title: "Trust this folder first.", hint: "I can only look at its chats after that. Try the example for now." },
+        loading: { title: "Looking at your recent chats…", hint: "This happens on your computer." },
+        empty: { title: "No topics to show yet.", hint: "Ask your coding assistant something, then refresh." },
+        failed: { title: "I could not read your chats.", hint: "Refresh to try again." },
+      },
+      errors: {
+        key: "Sarvam did not accept the key. Add a new one, then try again.",
+        credits: "Your Sarvam credits have run out. Add credits or use another key.",
+        busy: "Sarvam is busy. Try again shortly.",
+        offline: "No connection. Check your internet, then try again.",
+        rejected: "I could not verify this explanation, so I did not show it. Try again.",
+      },
+      failed: "I could not get an answer just now. Try again.",
+      retry: "Try again",
+      replaceKey: "Replace key",
+    },
   },
 };

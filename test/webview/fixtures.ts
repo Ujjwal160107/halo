@@ -1,0 +1,82 @@
+import type { ViewState } from "../../src/shared/view";
+import type { ChatState } from "../../src/webview/topic-list";
+
+/** Synthetic data only. Never paste a real chat here. */
+export type PreviewState = ViewState & { chat?: ChatState };
+
+type Ready = Extract<ChatState, { status: "ready" }>;
+
+// Today at 4:30 pm and 3:32 pm, so the times on screen stay readable.
+const today = new Date().setHours(16, 30, 0, 0);
+export const ready: Ready = {
+  status: "ready",
+  selected: "codex/demo",
+  match: "recent",
+  chats: [
+    { id: "codex/demo", source: "codex", modified: today, labels: ["Redis", "Cache expiry", "API design"] },
+    { id: "claude/other", source: "claude", modified: today - 58 * 60_000, labels: ["OAuth", "Authentication"] },
+  ],
+};
+
+export const ANSWERS = {
+  english:
+    "Redis can keep a copy of a recent result in memory, so your app does not ask the database for the same thing again.\n\nThe copy can go stale, which is why you give it an expiry time.\n\nWhich result in your app is read often but changes rarely?",
+  hinglish:
+    "Redis recent result ki ek copy memory mein rakhta hai, taaki app ko database se wahi cheez baar-baar na maangni pade.\n\nCopy purani ho sakti hai, isliye uska expiry time set karte hain.\n\nTumhare app mein kaunsa data baar-baar padha jaata hai par kam badalta hai?",
+};
+
+const base: PreviewState = {
+  agent: "ready",
+  language: "english",
+  hasKey: true,
+  speakReplies: true,
+  activity: "idle",
+  waiting: 0,
+  progress: [],
+  chat: ready,
+};
+
+const lesson: ViewState["lesson"] = {
+  id: "demo-lesson",
+  title: "N+1 queries",
+  file: "src/services/orders.ts",
+  line: 14,
+  written: false,
+  question: "How many queries run to load 100 orders?",
+  turns: [
+    { who: "you", text: "I think it is just one." },
+    { who: "halo", text: "Good guess, but look closer. The first query loads the orders. What happens inside the loop?" },
+  ],
+  answered: false,
+};
+
+const failed = (error: string): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
+
+export const SCENARIOS: Record<string, PreviewState> = {
+  ready: base,
+  "one chat": { ...base, chat: { ...ready, match: "title", chats: ready.chats.slice(0, 1) } },
+  "long labels": {
+    ...base,
+    agent: "off",
+    chat: {
+      ...ready,
+      chats: [{ ...ready.chats[0]!, labels: ["Redis", "Optimistic concurrency control in distributed databases", "TTL", "<img src=x onerror=alert(1)>", "Averyveryverylongunbrokentechnicalidentifiername"] }],
+    },
+  },
+  "no key": { ...base, hasKey: false },
+  explaining: { ...base, chat: { ...ready, topic: "Redis" } },
+  answer: { ...base, chat: { ...ready, topic: "Redis", answer: ANSWERS.english } },
+  "long answer": { ...base, chat: { ...ready, topic: "Redis", answer: Array(5).fill(ANSWERS.english).join("\n\n") } },
+  "error: key": failed("key"),
+  "error: credits": failed("credits"),
+  "error: busy": failed("busy"),
+  "error: offline": failed("offline"),
+  "error: rejected": failed("rejected"),
+  "error: unknown": failed("something-new"),
+  restricted: { ...base, agent: "off", chat: { status: "restricted" } },
+  loading: { ...base, chat: { status: "loading" } },
+  empty: { ...base, agent: "off", chat: { status: "empty" } },
+  failed: { ...base, chat: { status: "failed" } },
+  "no folder": { ...base, chat: undefined },
+  lesson: { ...base, lesson },
+};
