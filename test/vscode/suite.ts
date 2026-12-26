@@ -1,7 +1,7 @@
 /** Runs inside a real VS Code window. See scripts/test-vscode.mjs. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import type { HaloApi } from "../../src/extension/extension";
@@ -113,6 +113,9 @@ async function followsClaude(halo: HaloApi, root: string): Promise<void> {
   hook("Stop", { last_assistant_message: "Added payments." });
   const lesson = await until("a lesson once Claude stops", () => halo.state()!.lesson);
   assert.equal(lesson.title, "Swallowed error");
+
+  await rm(path);
+  await halo.send({ type: "code" }); // Says the file is gone. It must not throw.
 
   await vscode.commands.executeCommand("halo.disconnectClaude");
   assert.equal(await readFile(join(root, ".claude/settings.local.json"), "utf8"), "{}\n");

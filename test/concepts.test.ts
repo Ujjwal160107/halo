@@ -157,6 +157,11 @@ describe("swallowed-error", () => {
       next: { line: 8, code: 'return { orderId, status: "paid" };' },
     });
   });
+  it("points at the first line that can fail, exactly as written", () => {
+    const source = "async function f(){ try { const url = '/pay'; const later = () => a(); await fetch(url, 'a   b') } catch {} }";
+    expect(picture(source)).toMatchObject({ fails: { code: "await fetch(url, 'a   b')" } });
+    expect(picture("function f(){ try { const url = '/pay' } catch {} }")).toBeUndefined();
+  });
   it("only claims what the code shows", () => {
     expect(picture("function f(){ try { a() } catch {} }")).not.toHaveProperty("next");
     expect(picture("function f(){ try { a() } catch {} finally { return 1 } b() }")).not.toHaveProperty("next");

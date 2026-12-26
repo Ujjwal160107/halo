@@ -1,5 +1,6 @@
-import type { CodeLine } from "../../shared/view";
-import { enclosingScope, walk, type Node, type ParsedFile } from "../ast";
+import type { TryStatement } from "@babel/types";
+import type { CodeLine, ErrorPath } from "../../shared/view";
+import { enclosingScope, isFunction, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, same, type Concept, type Finding } from "../concept";
 
 export const swallowedError: Concept = {
@@ -14,12 +15,6 @@ export const swallowedError: Concept = {
       if (/\/[/*]/.test(file.text(node.body))) return;
       const tryNode = parents.at(-1)!;
       if (tryNode.type !== "TryStatement") return;
-      const container = parents.at(-2);
-      const siblings: Node[] = container && "body" in container && Array.isArray(container.body) ? container.body : [];
-      // A finally block runs first and may return, so nothing is claimed about what follows it.
-      const after = tryNode.finalizer ? undefined : siblings[siblings.indexOf(tryNode) + 1];
-      const next = after && !DEFINES_ONLY.test(after.type) ? after : undefined;
-      const fails = tryNode.block.body[0];
       const nth = findings.length;
       findings.push(
         buildFinding(file, fileName, enclosingScope(parents), {
@@ -29,7 +24,8 @@ export const swallowedError: Concept = {
           block: tryNode,
           calls: [],
           terms: ["try", "catch", "error", "throw", "log"],
-          detail: { ...codeLine("fails", file, fails), ...codeLine("lost", file, node), ...codeLine("next", file, next) },
+          errorPath: pathOf(file, tryNode, node, parents.at(-2)),
+          detail: {},
         }),
       );
     });
@@ -39,9 +35,6 @@ export const swallowedError: Concept = {
   lesson(finding, language) {
     const name = finding.scopeName ?? "yeh code";
     const hinglish = language === "hinglish";
-    const fails = readLine("fails", finding.detail);
-    const lost = readLine("lost", finding.detail);
-    const next = readLine("next", finding.detail);
     return {
       question: hinglish
         ? {
@@ -61,7 +54,7 @@ export const swallowedError: Concept = {
             speech: `पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।`,
           }
         : same(`They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.`),
-      picture: fails && lost && { kind: "path", fails, lost, ...(next && { next }) },
+      picture: finding.errorPath && { kind: "path", ...finding.errorPath },
       notes: [{ line: finding.focus.line, text: "error disappears here", strong: true }],
       challenge: hinglish
         ? {
@@ -91,15 +84,29 @@ const MAX_CODE = 90;
 
 /** Statements that do nothing when the program reaches them. */
 const DEFINES_ONLY = /^(FunctionDeclaration|ClassDeclaration|Import|Export|TS|EmptyStatement)/;
+const CAN_FAIL = /^(CallExpression|OptionalCallExpression|NewExpression|AwaitExpression|ThrowStatement)$/;
 
-/** A finding holds plain words only, so a line of code is kept as two of them. */
-function codeLine(name: string, file: ParsedFile, node: Node | undefined): Record<string, string> {
-  if (!node) return {};
-  const code = file.text(node).replace(/\s+/g, " ");
-  return { [name]: code.length > MAX_CODE ? `${code.slice(0, MAX_CODE)}…` : code, [`${name}Line`]: String(node.loc!.start.line) };
+/** Undefined when nothing inside `try` clearly fails. */
+function pathOf(file: ParsedFile, tryNode: TryStatement, caught: Node, container: Node | undefined): ErrorPath | undefined {
+  const fails = tryNode.block.body.find(canFail);
+  if (!fails) return undefined;
+  const siblings: Node[] = container && "body" in container && Array.isArray(container.body) ? container.body : [];
+  // A finally block runs first and may return, so nothing is claimed about what follows it.
+  const after = tryNode.finalizer ? undefined : siblings[siblings.indexOf(tryNode) + 1];
+  const next = after && !DEFINES_ONLY.test(after.type) ? after : undefined;
+  return { fails: codeLine(file, fails), lost: codeLine(file, caught), ...(next && { next: codeLine(file, next) }) };
 }
 
-function readLine(name: string, detail: Finding["detail"]): CodeLine | undefined {
-  const code = detail[name];
-  return code === undefined ? undefined : { line: Number(detail[`${name}Line`]), code };
+/** A call inside a function that is only being defined does not run here. */
+function canFail(statement: Node): boolean {
+  let found = false;
+  walk(statement, (node, parents) => {
+    if (CAN_FAIL.test(node.type) && !parents.some(isFunction)) found = true;
+  });
+  return found;
+}
+
+function codeLine(file: ParsedFile, node: Node): CodeLine {
+  const code = file.text(node).replace(/\s*\n\s*/g, " ");
+  return { line: node.loc!.start.line, code: code.length > MAX_CODE ? `${code.slice(0, MAX_CODE)}…` : code };
 }

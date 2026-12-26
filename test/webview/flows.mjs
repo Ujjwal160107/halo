@@ -252,4 +252,15 @@ export const FLOWS = {
     const lines = await page.run(() => [...document.querySelectorAll(".path code")].map((code) => code.textContent));
     check("in the order it happens", lines.length === 3 && lines[0].includes("charge") && lines[1].includes("catch") && lines[2].includes("paid"));
   },
+
+  async "keeps its place after a key is added on the welcome screen"(page, check) {
+    await page.open({ scenario: "welcome, no key" });
+    await focus(page, "[data-focus=key]");
+    await page.press("Enter");
+    check("from the header", (await focused(page)) === "sound");
+    await page.run(() => preview.show({ notice: "Sarvam did not accept the key.", noticeAboutKey: true }));
+    await focus(page, ".notice button");
+    await page.press("Enter");
+    check("from a notice", (await focused(page)) === "sound");
+  },
 };

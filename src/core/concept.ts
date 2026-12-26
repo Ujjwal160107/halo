@@ -1,4 +1,4 @@
-import type { CallRow, Language, Picture } from "../shared/view";
+import type { CallRow, ErrorPath, Language, Picture } from "../shared/view";
 import type { Written } from "./written";
 import type { Node, ParsedFile, Scope } from "./ast";
 
@@ -23,6 +23,8 @@ export interface Finding {
   /** Just the function under discussion. The only code that is ever sent to Sarvam. */
   snippet: string;
   calls: CallRow[];
+  /** For a swallowed error: where it goes. */
+  errorPath?: ErrorPath;
   /** Names a learner is likely to say out loud. */
   terms: string[];
   /** Concept-specific words used to build the lesson. */
@@ -76,7 +78,7 @@ export function buildFinding(
   file: ParsedFile,
   fileName: string,
   scope: Scope,
-  part: Pick<Finding, "conceptId" | "calls" | "terms" | "detail"> & { key: string; focus: Node; block: Node },
+  part: Pick<Finding, "conceptId" | "calls" | "errorPath" | "terms" | "detail"> & { key: string; focus: Node; block: Node },
 ): Finding {
   const { key, focus, block, ...rest } = part;
   // At the top level the scope is the whole file, so send only the block.

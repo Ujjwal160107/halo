@@ -20,8 +20,14 @@ export type Picture =
   | { kind: "calls"; rows: CallRow[]; originalRows?: CallRow[]; unit: string; items: string; sampleSize: number }
   /** What a string turns into when someone types something hostile. */
   | { kind: "query"; caption: string; before: string; injected: string; after: string }
-  /** Where an error goes. `next` is the code that runs as if nothing failed, when there is some. */
-  | { kind: "path"; fails: CodeLine; lost: CodeLine; next?: CodeLine };
+  | ({ kind: "path" } & ErrorPath);
+
+/** Where an error goes. `next` is the code that runs as if nothing failed, when there is some. */
+export interface ErrorPath {
+  fails: CodeLine;
+  lost: CodeLine;
+  next?: CodeLine;
+}
 
 export interface CodeLine {
   line: number;

@@ -124,7 +124,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const lesson = latest?.lesson;
     if (!lesson) return;
     const at = new vscode.Position(lesson.line - 1, 0);
-    await vscode.window.showTextDocument(vscode.Uri.parse(lesson.file), { selection: new vscode.Range(at, at), preserveFocus: true });
+    const uri = vscode.Uri.parse(lesson.file);
+    await vscode.window
+      .showTextDocument(uri, { selection: new vscode.Range(at, at), preserveFocus: true })
+      .then(undefined, () => void vscode.window.showWarningMessage(`Halo could not open ${uri.path.split("/").at(-1)}. It may have been moved or deleted.`));
   }
 
   async function handle(message: FromView): Promise<void> {

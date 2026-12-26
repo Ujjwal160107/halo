@@ -16,7 +16,7 @@ let state: ViewState;
 const top = h("header");
 const main = h("main");
 const noticeText = h("p", { role: "status" });
-const noticeKey = h("button", { class: "link", onclick: send({ type: "addKey" }) });
+const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar((message) => vscode.postMessage(message), keepReplyInView);
 app.append(top, main, notice, ...voice.elements);
@@ -50,6 +50,7 @@ function render(before: ViewState | undefined): void {
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   renderNotice();
   voice.update(state);
+  if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
   if (lesson?.id !== before?.lesson?.id) {
@@ -61,15 +62,21 @@ function render(before: ViewState | undefined): void {
   }
 }
 
+/** The button that asked for a key goes once there is one. */
+function keepPlaceAfterKey(focused: string): void {
+  const find = (name: string) => document.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+  if (find(focused)?.offsetParent) return;
+  if (state.lesson) voice.focus();
+  else find("sound")?.focus();
+}
+
 function renderNotice(): void {
   const strings = STRINGS[state.language];
-  const leaving = document.activeElement === noticeKey && !state.noticeAboutKey;
   notice.hidden = !state.notice;
   // Setting the same words again would make a screen reader repeat them.
   if (noticeText.textContent !== (state.notice ?? "")) noticeText.textContent = state.notice ?? "";
   noticeKey.hidden = !state.noticeAboutKey;
   noticeKey.textContent = state.hasKey ? strings.replaceKey : strings.addKey;
-  if (leaving) voice.focus();
 }
 
 function renderTop(): HTMLElement[] {
