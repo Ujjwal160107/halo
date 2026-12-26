@@ -25,6 +25,16 @@ Hackathon.
 | Swallowed error | An empty `catch` |
 | Waiting one by one | `await fetch` inside a loop |
 
+## Connect Claude Code
+
+Run **Halo: Connect Claude Code** in a project. Halo then waits while Claude works, reads its
+closing message and the code it changed, and teaches the one idea most worth knowing: a cache
+that goes stale, a race condition, a missing check. These lessons work in most languages.
+
+A model writes them, so Halo is strict: the lesson must point at a real line that Claude wrote,
+and Prism has to agree that the answer matches the code. Lessons that fail are never shown. The
+rest are marked as AI-written, because they can still be wrong.
+
 ## Try it
 
 You need Node 24 and VS Code 1.90 or later.
@@ -49,26 +59,28 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 | Product | Job |
 |---|---|
 | Saaras v4 | Hears code-mixed answers, with your function names as key terms |
-| Prism | Judges answers given in your own words |
+| Prism | Judges answers given in your own words, and checks AI-written lessons against the code |
+| Token Factory (GLM 5.3) | Writes a lesson from what Claude Code just did |
 | Sarvam 105B | Explains, and answers follow-up questions |
 | Transliterate | Shows spoken Hindi in Roman script |
 | Bulbul v4 Flash | Speaks |
 
-Code finds the concept and works out the numbers. The model only chooses the words, and
+For the four built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
 Halo drops an explanation that contains a number it cannot account for.
 
 ## Privacy
 
 - Without a key, nothing leaves your machine.
 - With a key, Halo sends Sarvam the function being discussed, with things that look like secrets removed, plus your answers.
+- If you connect Claude Code, its closing message and the code it changed are sent too. Halo adds two hooks to `.claude/settings.local.json`, and **Halo: Disconnect Claude Code** removes them.
 - The microphone is on only while you are answering. Recordings are not saved.
 - Your key is kept in VS Code's secret storage.
 
 ## Status
 
-Phase 1 of the [roadmap](docs/ROADMAP.md) is built. The Sarvam calls follow the published
-API and are tested against a fake server. They have **not yet been run against the live API**.
-Fixes are checked by reading the code. Running it comes in Phase 2.
+Phase 1 of the [roadmap](docs/ROADMAP.md) is built, along with the Claude Code connection. Every
+Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
+Windows are still untested. Fixes are checked by reading the code. Running it comes next.
 
 ## Development
 

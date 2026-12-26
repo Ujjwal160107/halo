@@ -1,11 +1,11 @@
 import type { Finding, Lesson, Line } from "../core/concept";
-import { gradeLocally, numbersIn } from "../core/grade";
+import { gradeLocally, onlyKnownNumbers } from "../core/grade";
 import { redact } from "../core/redact";
 import { SarvamError, type ChatMessage, type SarvamClient } from "../sarvam/client";
 import type { Language, Turn, Verdict } from "../shared/view";
 import { FAILURES, NOTICES, OPENERS } from "./phrases";
 
-export type Sarvam = Pick<SarvamClient, "chat" | "choose" | "transcribe" | "toRoman" | "speak">;
+export type Sarvam = Pick<SarvamClient, "chat" | "write" | "choose" | "transcribe" | "toRoman" | "speak">;
 
 export interface Context {
   finding: Finding;
@@ -29,6 +29,12 @@ const GRADES: Record<Exclude<Verdict, "ungraded">, string> = {
 const MIN_CONFIDENCE = 0.35;
 
 export const locale = (language: Language) => (language === "hinglish" ? "hi-IN" : "en-IN");
+
+export const STYLE: Record<Language, string> = {
+  hinglish:
+    "Speak casual Hinglish the way Indian developers talk. Write Hindi words in Devanagari and keep technical words and code names in English letters. Use तुम, never आप.",
+  english: "Speak simple, friendly English for someone whose first language may not be English.",
+};
 
 /** Grades and explains. Facts come from the lesson; Sarvam supplies the judgement and the words. */
 export class Mentor {
@@ -77,11 +83,15 @@ export class Mentor {
   }
 
   private async compose(sarvam: Sarvam, context: Context, history: ChatMessage[]): Promise<Line> {
-    const speech = plain(await sarvam.chat([{ role: "system", content: systemPrompt(context) }, ...history]));
-    if (context.language === "english" || speech.length > 1000) return { text: speech, speech };
-    const text = await sarvam.toRoman(speech).catch(() => speech);
-    return { text, speech };
+    return toLine(sarvam, await sarvam.chat([{ role: "system", content: systemPrompt(context) }, ...history]), context.language);
   }
+}
+
+/** Model output, cleaned up for the screen and for Bulbul. */
+export async function toLine(sarvam: Sarvam, output: string, language: Language): Promise<Line> {
+  const speech = plain(output);
+  if (language === "english" || speech.length > 1000) return { text: speech, speech };
+  return { text: await sarvam.toRoman(speech).catch(() => speech), speech };
 }
 
 export function builtIn({ lesson, language }: Context, verdict: Verdict): Line {
@@ -102,16 +112,12 @@ async function grade(sarvam: Sarvam, { lesson }: Context, learner: string): Prom
 }
 
 function systemPrompt({ finding, lesson, language }: Context): string {
-  const style =
-    language === "hinglish"
-      ? "Speak casual Hinglish the way Indian developers talk. Write Hindi words in Devanagari and keep technical words and code names in English letters. Use तुम, never आप."
-      : "Speak simple, friendly English for someone whose first language may not be English.";
   return `You are Halo, a calm senior developer sitting beside a learner whose AI agent wrote this code. Your words are spoken aloud.
 
-${style}
+${STYLE[language]}
 At most three short sentences. One idea. No markdown, lists, emoji or code blocks. Never scold. Never write the full solution; give a hint instead.
 
-These facts were computed from the learner's code and are correct. Do not contradict them and do not state any other number:
+These facts are about the learner's code. Do not contradict them and do not state any other number:
 ${lesson.facts.map((fact) => `- ${fact}`).join("\n")}
 
 You asked: ${lesson.question.text}
@@ -123,8 +129,7 @@ ${redact(finding.snippet).slice(0, 6000)}
 }
 
 function isGrounded(reply: string, { lesson, finding }: Context, learner: string): boolean {
-  const known = new Set(numbersIn([...lesson.facts, lesson.question.text, finding.snippet, learner].join(" ")));
-  return numbersIn(reply).every((n) => n <= 10 || known.has(n));
+  return onlyKnownNumbers(reply, [...lesson.facts, lesson.question.text, finding.snippet, learner]);
 }
 
 const plain = (text: string) => text.replace(/```[\s\S]*?```/g, "").replace(/[*_`#]+(?=\S)|(?<=\S)[*`]+/g, "").replace(/\s+/g, " ").trim();

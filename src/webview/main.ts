@@ -124,9 +124,10 @@ function renderEmpty(): HTMLElement[] {
       "div",
       { class: "empty" },
       mascot(),
-      h("h1", {}, strings.empty),
-      h("p", { class: "label" }, strings.emptyHint),
+      h("h1", { role: "status" }, strings.agent[state.agent] ?? strings.empty),
+      h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
+      state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
     ),
     ...renderProgress(),
   ];
@@ -162,6 +163,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
           `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
           state.hasKey && h("button", { class: "quiet", "aria-label": strings.hear, title: strings.hear, "data-focus": "hear", onclick: send({ type: "hear" }) }, icon("sound")),
         ),
+        lesson.written && h("p", { class: "label" }, strings.written),
       ),
     ),
     h("div", { class: "turns", "aria-live": "polite" }, ...lesson.turns.map(renderTurn)),
@@ -180,7 +182,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
     return parts;
   }
   if (lesson.picture) parts.push(renderPicture(lesson.picture, state.language, lesson.id));
-  if (lesson.challenge) parts.push(renderChallenge(lesson.challenge));
+  parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton("primary")));
   return parts;
 }
 
@@ -190,11 +192,13 @@ function renderTurn(turn: Turn): HTMLElement {
   return h("div", { class: `turn ${turn.who}` }, you && h("p", { class: "label" }, STRINGS[state.language].you + time), h("p", {}, turn.text));
 }
 
+const nextButton = (style: string) =>
+  h("button", { class: style, "data-focus": "next", onclick: send({ type: "next" }) }, STRINGS[state.language].next);
+
 function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLElement {
   const strings = STRINGS[state.language];
   const fixed = challenge.status === "fixed";
   const started = challenge.status !== "ready";
-  const next = (style: string) => h("button", { class: style, "data-focus": "next", onclick: send({ type: "next" }) }, strings.next);
   return h(
     "section",
     { class: "challenge" },
@@ -204,10 +208,10 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
       "div",
       { class: "choices" },
       fixed
-        ? next("primary")
+        ? nextButton("primary")
         : h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), started ? strings.openAgain : strings.sandbox),
       !fixed && h("span", { class: "goal" }, challenge.goal),
-      !fixed && next("link"),
+      !fixed && nextButton("link"),
     ),
   );
 }

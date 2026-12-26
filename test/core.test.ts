@@ -45,6 +45,6 @@ describe("redact", () => {
 
 it("progress only moves forward", () => {
   const now = new Date("2026-12-26T00:00:00Z");
-  const practised = advance({}, "n-plus-one", "practised", now);
-  expect(advance(practised, "n-plus-one", "met", now)).toBe(practised);
+  const practised = advance({}, "n-plus-one", "N+1 query", "practised", now);
+  expect(advance(practised, "n-plus-one", "N+1 query", "met", now)).toBe(practised);
 });

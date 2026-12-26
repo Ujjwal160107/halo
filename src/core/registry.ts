@@ -1,6 +1,7 @@
 import { parseSource } from "./ast";
-import type { Concept, Finding, FixResult } from "./concept";
-import type { CallRow } from "../shared/view";
+import type { Concept, Finding, FixResult, Lesson } from "./concept";
+import { writtenLesson } from "./written";
+import type { CallRow, Language } from "../shared/view";
 import { nPlusOne } from "./concepts/n-plus-one";
 import { sequentialRequests } from "./concepts/sequential-requests";
 import { sqlInjection } from "./concepts/sql-injection";
@@ -14,6 +15,11 @@ export function conceptById(id: string): Concept {
   if (!concept) throw new Error(`Unknown concept: ${id}`);
   return concept;
 }
+
+export const titleOf = (finding: Finding): string => finding.written?.title ?? conceptById(finding.conceptId).title;
+
+export const lessonFor = (finding: Finding, language: Language): Lesson =>
+  finding.written ? writtenLesson(finding) : conceptById(finding.conceptId).lesson(finding, language);
 
 /** Bundled output. Nobody writes lines this long, so there is nothing in it to learn from. */
 const MINIFIED = /[^\n]{5000}/;

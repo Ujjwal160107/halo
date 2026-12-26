@@ -1,7 +1,9 @@
 import type { Finding, Lesson, Line } from "../core/concept";
 import { advance, type Progress } from "../core/progress";
-import { callsAfterFix, checkFix, CONCEPTS, conceptById } from "../core/registry";
-import type { Activity, CallRow, ChallengeStatus, Language, Turn, ViewState } from "../shared/view";
+import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
+import { relocate } from "../core/written";
+import type { SarvamFailure } from "../sarvam/client";
+import type { Activity, AgentStatus, CallRow, ChallengeStatus, Language, Turn, ViewState } from "../shared/view";
 import { failureOf, type Context, type Mentor } from "./mentor";
 import { FAILURES, NOTICES } from "./phrases";
 
@@ -42,6 +44,8 @@ interface Active {
   challenge: ChallengeStatus;
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
+  /** The line it points at was edited away, so there is nothing to highlight. */
+  lost?: boolean;
 }
 
 class MicrophoneError extends Error {}
@@ -50,6 +54,7 @@ class MicrophoneError extends Error {}
 export class Session {
   private readonly queue = new Map<string, Finding>();
   private active?: Active;
+  private agent: AgentStatus = "off";
   private activity: Activity = "idle";
   private notice?: string;
   private recording?: Recording;
@@ -67,6 +72,37 @@ export class Session {
     return this.queue.size;
   }
 
+  get language(): Language {
+    return this.settings.language;
+  }
+
+  /** What not to teach again. */
+  knownTitles(): string[] {
+    const met = Object.values(this.store.progress()).map((p) => p.title);
+    return [...new Set([...met, ...[...this.queue.values()].map(titleOf)])];
+  }
+
+  /** While the agent is working its code is still changing, so new lessons wait. */
+  agentIs(status: AgentStatus): void {
+    this.agent = status;
+    this.startIfFree();
+    this.render();
+  }
+
+  /** A lesson written from an agent's work. */
+  add(finding: Finding): void {
+    if (this.store.finished().includes(finding.id)) return;
+    this.queue.set(finding.id, finding);
+    this.startIfFree();
+    this.render();
+  }
+
+  couldNotRead(failure: SarvamFailure): void {
+    const { language } = this.settings;
+    this.notice = failure === "key" || failure === "credits" ? FAILURES[language][failure] : NOTICES[language].notRead;
+    this.render();
+  }
+
   configure(settings: Partial<Settings>): void {
     this.settings = { ...this.settings, ...settings };
     if (settings.speakReplies === false) this.host.silence();
@@ -77,16 +113,22 @@ export class Session {
   /** A project file changed. `findings` is everything Halo sees in it now. */
   fileChanged(file: string, source: string, findings: Finding[]): void {
     const finished = new Set(this.store.finished());
-    for (const [id, finding] of this.queue) if (finding.file === file) this.queue.delete(id);
+    for (const [id, finding] of this.queue) {
+      if (finding.file !== file) continue;
+      const moved = finding.written && relocate(finding, source);
+      if (moved) this.queue.set(id, moved);
+      else this.queue.delete(id);
+    }
     for (const finding of findings) if (!finished.has(finding.id)) this.queue.set(finding.id, finding);
 
     if (this.active?.finding.file === file) {
       const current = this.queue.get(this.active.finding.id);
       // Fixing it in the real project counts just as much as fixing the copy.
       if (current) this.active.finding = current;
-      else this.judge(source);
+      else if (!this.active.finding.written) this.judge(source);
+      this.active.lost = !current && !!this.active.finding.written;
     }
-    if (!this.active) this.start();
+    this.startIfFree();
     this.render();
   }
 
@@ -162,7 +204,7 @@ export class Session {
 
   async openSandbox(): Promise<void> {
     const active = this.active;
-    if (!active?.answered) return;
+    if (!active?.answered || active.finding.written) return;
     await this.host.openSandbox(active.finding);
     if (active.challenge !== "fixed") active.challenge = "open";
     this.render();
@@ -181,13 +223,14 @@ export class Session {
       this.queue.delete(id);
       this.store.saveFinished([...new Set([...this.store.finished(), id])]);
     }
-    this.start();
+    this.active = undefined;
+    this.start(this.agent === "working" ? undefined : this.pick());
     this.render();
   }
 
   render(): void {
     const { active } = this;
-    this.host.highlight(active?.finding, active?.answered ? this.context(active).lesson.notes : []);
+    this.host.highlight(active?.lost ? undefined : active?.finding, active?.answered ? this.context(active).lesson.notes : []);
     this.host.render(this.view());
   }
 
@@ -196,7 +239,14 @@ export class Session {
     void this.recording?.stop().catch(() => undefined);
   }
 
-  private start(finding = this.pick()): void {
+  private startIfFree(): void {
+    if (this.active || this.agent === "working") return;
+    const next = this.pick();
+    // Starting clears the notice, so only start when there is a lesson to show instead.
+    if (next) this.start(next);
+  }
+
+  private start(finding: Finding | undefined): void {
     this.epoch++;
     this.host.silence();
     void this.recording?.stop().catch(() => undefined);
@@ -226,7 +276,7 @@ export class Session {
 
   private reach(active: Active, status: "met" | "understood" | "practised"): void {
     const before = this.store.progress();
-    const after = advance(before, active.finding.conceptId, status, new Date());
+    const after = advance(before, active.finding.conceptId, titleOf(active.finding), status, new Date());
     if (after !== before) this.store.saveProgress(after);
   }
 
@@ -265,7 +315,7 @@ export class Session {
 
   private context(active: Active): Context {
     const { language } = this.settings;
-    return { finding: active.finding, language, lesson: conceptById(active.finding.conceptId).lesson(active.finding, language) };
+    return { finding: active.finding, language, lesson: lessonFor(active.finding, language) };
   }
 
   private setActivity(activity: Activity): void {
@@ -277,34 +327,36 @@ export class Session {
     const { language, hasKey, speakReplies } = this.settings;
     const progress = this.store.progress();
     const state: ViewState = {
+      agent: this.agent,
       language,
       hasKey,
       speakReplies,
       activity: this.activity,
       waiting: Math.max(0, this.queue.size - (this.active && this.queue.has(this.active.finding.id) ? 1 : 0)),
       notice: this.notice,
-      progress: CONCEPTS.filter((c) => progress[c.id]).map((c) => ({ title: c.title, status: progress[c.id]!.status })),
+      progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
     };
     const { active } = this;
     if (!active) return state;
     const { lesson } = this.context(active);
     const { challenge } = lesson;
     const messages: Partial<Record<ChallengeStatus, string>> = {
-      fixed: challenge.fixed,
-      "still-there": challenge.stillThere,
-      removed: challenge.removed,
+      fixed: challenge?.fixed,
+      "still-there": challenge?.stillThere,
+      removed: challenge?.removed,
       syntax: NOTICES[language].badSyntax,
     };
     state.lesson = {
       id: active.finding.id,
-      title: conceptById(active.finding.conceptId).title,
+      title: titleOf(active.finding),
       file: active.finding.file,
       line: active.finding.focus.line,
+      written: !!active.finding.written,
       question: lesson.question.text,
       turns: active.turns,
       answered: active.answered,
       picture: active.answered ? withFix(lesson.picture, active.fixedCalls) : undefined,
-      challenge: active.answered
+      challenge: challenge && active.answered
         ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: messages[active.challenge] }
         : undefined,
     };

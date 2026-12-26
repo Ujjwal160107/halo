@@ -27,6 +27,7 @@ void main();
 
 async function main() {
   await step("Sarvam 105B", () => sarvam.chat([{ role: "user", content: "एक वाक्य में बताओ: loop क्या होता है?" }]), String);
+  await step("Token Factory", () => sarvam.write([{ role: "user", content: "In one sentence: what is a race condition?" }]), String);
   await step(
     "Prism",
     () => sarvam.choose({ question: "What is 1 + 100?", learner_answer: "ek sau ek" }, "Is the learner's answer right?", { correct: "Right", incorrect: "Wrong" }),

@@ -30,6 +30,8 @@ export interface LessonView {
   title: string;
   file: string;
   line: number;
+  /** A model wrote this lesson, so it can be wrong. */
+  written: boolean;
   question: string;
   turns: Turn[];
   answered: boolean;
@@ -40,7 +42,11 @@ export interface LessonView {
 
 export type Activity = "idle" | "listening" | "transcribing" | "thinking";
 
+/** The connected coding agent. "reading" means Halo is working out what it did. */
+export type AgentStatus = "off" | "ready" | "working" | "reading";
+
 export interface ViewState {
+  agent: AgentStatus;
   language: Language;
   hasKey: boolean;
   speakReplies: boolean;
@@ -68,6 +74,7 @@ export type FromView =
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }
   | { type: "addKey" }
+  | { type: "connect" }
   | { type: "example" };
 
 /** The one place the cost of a loop is worked out. */

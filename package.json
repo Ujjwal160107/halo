@@ -73,6 +73,16 @@
         "category": "Halo"
       },
       {
+        "command": "halo.connectClaude",
+        "title": "Connect Claude Code",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.disconnectClaude",
+        "title": "Disconnect Claude Code",
+        "category": "Halo"
+      },
+      {
         "command": "halo.setApiKey",
         "title": "Add Sarvam API Key",
         "category": "Halo"

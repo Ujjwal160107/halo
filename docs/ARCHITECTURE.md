@@ -40,12 +40,29 @@ One file in `src/core/concepts/` implementing `Concept`, and one line in `regist
 
 Nothing else changes. No branch elsewhere mentions a concept by name.
 
+## Lessons from an agent's work
+
+```
+Claude Code ──hook──► event file ──► ClaudeLink ──► Companion ──► LessonWriter ──► Session
+                      (private        (this window's   (quiet while    GLM 5.3 writes,
+                       folder)        project only)    Claude works)   Prism checks
+```
+
+A lesson is dropped unless its line is one the agent wrote, its numbers appear in the code,
+message or question, and Prism is at least 0.8 sure the answer matches the code. That limit came
+from ten hand-labelled lessons about one file: four right ones scored 0.86 or more, and all six
+wrong ones were rejected. It is a small sample, so written lessons are labelled as AI-made.
+
+These lessons have no sandbox challenge, because Halo cannot check an arbitrary fix yet.
+
 ## Where each Sarvam product earns its place
 
 | Product | Job | If it fails |
 |---|---|---|
 | **Saaras v4** (`codemix`, with identifiers as `keyterms`) | Hears the answer | Ask the learner to type |
 | **Prism** (`sarvam-prism`, one choice question) | Grades free-form answers | Lesson continues ungraded |
+| **Prism** again | Checks written lessons against the code | The lesson is not shown |
+| **Token Factory** (`glm5.3`, low effort) | Writes lessons about the agent's work | Built-in concepts still work |
 | **Sarvam 105B** (`sarvam-105b-conversations`) | Explains, and answers follow-ups | Built-in explanation |
 | **Transliterate** | Shows spoken Hindi in Roman script | Show Devanagari |
 | **Bulbul v4 Flash** | Speaks | Text only |
@@ -59,7 +76,9 @@ Nothing else changes. No branch elsewhere mentions a concept by name.
 | 105B writes Devanagari, then we transliterate | Bulbul needs native script to pronounce Hindi; the panel shows Roman | One extra call |
 | Non-reasoning 105B variant | A silent pause ruins a conversation | Less depth, so facts are supplied |
 | Microphone in the extension host | VS Code webviews cannot use the microphone | Needs `arecord`, `sox` or `ffmpeg`; Windows is typed-only for now |
-| File watcher first, agent hooks later | Works with every agent on day one | Cannot tell whether a person or an agent made the edit |
+| File watcher for every agent, hooks for Claude Code | Works with any agent, better with Claude | Two paths to keep working |
+| Hooks write files instead of calling a server | Needs no port, and can never block Claude | Shared by all windows, so each takes only its own project |
+| GLM 5.3 writes, 105B talks | 105B answered faster but got code behaviour wrong too often | Lessons take a few seconds |
 | Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
 | Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |
 | Whole-state messages to the webview | One render path, no drift | Slightly more data per update |

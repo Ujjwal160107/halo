@@ -1,4 +1,5 @@
 import type { CallRow, Language, Picture } from "../shared/view";
+import type { Written } from "./written";
 import type { Node, ParsedFile, Scope } from "./ast";
 
 /** 1-based lines and 0-based columns, as the parser reports them. */
@@ -26,6 +27,8 @@ export interface Finding {
   terms: string[];
   /** Concept-specific words used to build the lesson. */
   detail: Record<string, string>;
+  /** Set when a model wrote the lesson, instead of one of the concepts in the registry. */
+  written?: Written;
 }
 
 /** Text on screen, and how to say it. Hindi must be spoken from Devanagari to sound right. */
@@ -36,7 +39,7 @@ export interface Line {
 
 export interface Lesson {
   question: Line;
-  /** True statements, in English, for grading and grounding. Nothing here may be a guess. */
+  /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */
   facts: string[];
   /** Set when one number settles the question. `close` numbers show half the idea. */
   numeric?: { answer: number; close: number[] };
@@ -44,7 +47,8 @@ export interface Lesson {
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */
   notes: { line: number; text: string; strong: boolean }[];
-  challenge: { title: string; goal: string; fixed: string; stillThere: string; removed: string };
+  /** Only for concepts whose fix Halo can check. */
+  challenge?: { title: string; goal: string; fixed: string; stillThere: string; removed: string };
 }
 
 export type FixResult = "fixed" | "still-there" | "removed" | "syntax";

@@ -1,4 +1,4 @@
-import type { Activity, ConceptStatus, Language } from "../shared/view";
+import type { Activity, AgentStatus, ConceptStatus, Language } from "../shared/view";
 
 interface Strings {
   listening: string;
@@ -7,6 +7,10 @@ interface Strings {
   askMore: string;
   empty: string;
   emptyHint: string;
+  agent: Partial<Record<AgentStatus, string>>;
+  connectedHint: string;
+  connect: string;
+  written: string;
   example: string;
   addKey: string;
   addKeyHint: string;
@@ -37,6 +41,10 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Aur kuch poocho",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
     emptyHint: "Main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
+    agent: { working: "Claude kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon Claude ne kya banaya…" },
+    connectedHint: "Claude Code se juda hoon.",
+    connect: "Connect Claude Code",
+    written: "Claude ke kaam se AI ne banaya. Galti ho sakti hai.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
@@ -65,6 +73,10 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Ask a follow-up",
     empty: "Keep building. I'll tell you when there's something worth learning.",
     emptyHint: "I read JavaScript and TypeScript files when they are saved.",
+    agent: { working: "Claude is working. I'll ask when it finishes.", reading: "Looking at what Claude built…" },
+    connectedHint: "Connected to Claude Code.",
+    connect: "Connect Claude Code",
+    written: "Written by AI from Claude's work. It can be wrong.",
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",

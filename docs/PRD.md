@@ -68,6 +68,8 @@ agent saves a file
 | F10 | Open a safe copy, re-check on every save | 101 becomes 2; deleting the lookup does not count as a fix |
 | F11 | Remember progress across projects | Status survives a reload; no code is stored |
 | F12 | Work with no API key | F1–F4, F6 (numbers), F9–F11 work offline |
+| F14 | Teach from a finished Claude Code turn, once the learner connects it | A real session leads to a lesson on a line Claude wrote |
+| F15 | Never show a written lesson that fails its check | Wrong lessons are dropped in tests |
 | F13 | Keep the API key in VS Code SecretStorage | Key never appears in settings, logs or the webview |
 
 ### Later phases
@@ -87,7 +89,7 @@ Halo deliberately does not fix the learner's code: the agent already does that.
 
 ## 9. Privacy
 
-- Analysis is local. Nothing is sent until the learner has added a key and answers, asks or listens.
+- Analysis is local. Nothing is sent until the learner has added a key and answers, asks, listens, or connects Claude Code. Once connected, Claude's closing message and the code it changed are sent when it finishes.
 - Then Halo sends the one function being discussed, with likely secrets removed, plus the learner's words or recording.
 - Recordings are held in memory and never written to disk.
 

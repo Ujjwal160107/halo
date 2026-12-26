@@ -31,15 +31,19 @@ export class SarvamClient {
   constructor(private readonly options: SarvamOptions) {}
 
   /** The conversations variant never pauses to reason, which keeps a spoken reply quick. */
-  async chat(messages: ChatMessage[]): Promise<string> {
-    const body = await this.json("/v2/chat/completions", {
-      model: "sarvam-105b-conversations",
-      messages,
-      temperature: 0.4,
-      max_tokens: 400,
-    });
+  chat(messages: ChatMessage[]): Promise<string> {
+    return this.complete({ model: "sarvam-105b-conversations", messages, temperature: 0.4, max_tokens: 400 });
+  }
+
+  /** A Token Factory model that thinks first. Slower, but right far more often about what code does. */
+  write(messages: ChatMessage[]): Promise<string> {
+    return this.complete({ model: "glm5.3", messages, reasoning_effort: "low", max_tokens: 5000 });
+  }
+
+  private async complete(request: { model: string; [option: string]: unknown }): Promise<string> {
+    const body = await this.json("/v2/chat/completions", request);
     const content = body?.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) throw new SarvamError("rejected", "Sarvam 105B sent an empty reply");
+    if (typeof content !== "string" || !content.trim()) throw new SarvamError("rejected", `${request.model} sent an empty reply`);
     return content.trim();
   }
 

@@ -1,5 +1,6 @@
 /** Runs inside a real VS Code window. See scripts/test-vscode.mjs. */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as vscode from "vscode";
@@ -82,5 +83,32 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("halo.openExample");
   assert.match(lesson()!.file, /chai-store/);
   await until("the other example lessons", () => halo.state()!.waiting === 3);
+
+  await followsClaude(halo, root);
   console.log("HALO_SUITE_PASSED");
+}
+
+/** Runs the real hook command the way Claude Code does, with the event on stdin. */
+async function followsClaude(halo: HaloApi, root: string): Promise<void> {
+  await halo.connectClaude();
+  assert.equal(halo.state()!.agent, "ready");
+  const settings = JSON.parse(await readFile(join(root, ".claude/settings.local.json"), "utf8"));
+  const hook = (name: string, event: object) =>
+    execFileSync("sh", ["-c", settings.hooks[name][0].hooks[0].command], { input: JSON.stringify({ hook_event_name: name, session_id: "s1", cwd: root, ...event }) });
+
+  while (halo.state()!.lesson) await halo.send({ type: "next" });
+  const path = join(root, "src/pay.ts");
+  const code = "export async function pay(card) {\n  try {\n    await charge(card);\n  } catch {}\n}\n";
+  hook("PostToolUse", { tool_name: "Write", tool_input: { file_path: path, content: code } });
+  await writeFile(path, code);
+  await until("Halo to notice Claude working", () => halo.state()!.agent === "working");
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(halo.state()!.lesson, undefined, "no lesson while Claude is still working");
+  hook("Stop", { last_assistant_message: "Added payments." });
+  const lesson = await until("a lesson once Claude stops", () => halo.state()!.lesson);
+  assert.equal(lesson.title, "Swallowed error");
+
+  await vscode.commands.executeCommand("halo.disconnectClaude");
+  assert.equal(await readFile(join(root, ".claude/settings.local.json"), "utf8"), "{}\n");
+  assert.equal(halo.state()!.agent, "off");
 }

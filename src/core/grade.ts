@@ -10,6 +10,12 @@ export function numbersIn(text: string): number[] {
   return [...latin.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")));
 }
 
+/** Small numbers are everyday words ("one", "2 steps"); anything bigger needs a source. */
+export function onlyKnownNumbers(text: string, sources: readonly string[]): boolean {
+  const known = new Set(numbersIn(sources.join(" ")));
+  return numbersIn(text).every((n) => n <= 10 || known.has(n));
+}
+
 /**
  * Settles what code can settle. Undefined means the answer needs a reader.
  * The last number wins: people think aloud, as in "1, phir 100, toh 101".

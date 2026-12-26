@@ -26,7 +26,7 @@ describe("chai-store example", () => {
     const lesson = conceptById("n-plus-one").lesson(finding, "hinglish");
     expect(lesson.question.text).toBe("100 orders load karne par kitni queries chalengi?");
     expect(lesson.numeric).toEqual({ answer: 101, close: [100] });
-    expect(lesson.challenge.title).toBe("Ab tum try karo: 101 ko 2 bana do.");
+    expect(lesson.challenge!.title).toBe("Ab tum try karo: 101 ko 2 bana do.");
   });
 });
 

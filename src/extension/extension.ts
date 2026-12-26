@@ -1,11 +1,15 @@
 import * as vscode from "vscode";
+import { Companion } from "../app/companion";
+import { LessonWriter } from "../app/lesson-writer";
 import { Mentor } from "../app/mentor";
 import { Session, type Host, type Settings, type Store } from "../app/session";
+import { regionsOf, type AgentTurn } from "../core/agent-turn";
 import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { detect } from "../core/registry";
 import { SarvamClient } from "../sarvam/client";
 import type { FromView, ViewState } from "../shared/view";
+import { ClaudeLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel } from "./panel";
 import { startRecording } from "./recorder";
@@ -13,6 +17,8 @@ import { Sandbox } from "./sandbox";
 
 const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
+/** Lessons about an agent's work are not tied to our parser, so they cover more languages. */
+const CODE = /\.([mc]?[jt]sx?|vue|svelte|py|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|hpp|swift|dart|scala|ex|sql|prisma|graphql)$/;
 const IGNORED = /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.[^/]+)\/|\.d\.[mc]?ts$|\.min\.js$|\.(test|spec)\.\w+$/;
 const MAX_BYTES = 300_000;
 const SECRET = "halo.sarvamKey";
@@ -21,6 +27,8 @@ const SECRET = "halo.sarvamKey";
 export interface HaloApi {
   state(): ViewState | undefined;
   send(message: FromView): Promise<void>;
+  /** Connects without the dialog, which a test cannot click. */
+  connectClaude(): Promise<void>;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<HaloApi> {
@@ -68,8 +76,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   };
 
   // An environment variable, not a setting: a cloned project must not be able to redirect the key.
-  const mentor = new Mentor(() => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined));
-  const session = new Session(host, mentor, store, settings());
+  const sarvam = () => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined);
+  const session = new Session(host, new Mentor(sarvam), store, settings());
+  const companion = new Companion(session, new LessonWriter(sarvam));
+  const project = vscode.workspace.workspaceFolders?.[0]?.uri;
+  const claude =
+    project?.scheme === "file"
+      ? new ClaudeLink(vscode.Uri.joinPath(context.globalStorageUri, "claude-events").fsPath, project.fsPath, {
+          working: () => companion.working(),
+          idle: () => companion.idle(),
+          finished: async (message, written) => companion.finished({ message, changes: await changesIn(project, written) }),
+        })
+      : undefined;
 
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
@@ -85,6 +103,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     } catch {
       return false; // Deleted between the event and the read.
     }
+  }
+
+  /** Reads each file as it is now: the agent may have changed its own work since. */
+  async function changesIn(root: vscode.Uri, written: Map<string, string[]>): Promise<AgentTurn["changes"]> {
+    const changes = await Promise.all(
+      [...written].map(async ([path, texts]) => {
+        const uri = vscode.Uri.file(path);
+        if (!inside(root.fsPath, path) || !CODE.test(path) || IGNORED.test(vscode.workspace.asRelativePath(uri))) return undefined;
+        const bytes = await vscode.workspace.fs.readFile(uri).then((b) => b, () => undefined);
+        if (!bytes || bytes.byteLength > MAX_BYTES) return undefined;
+        const source = new TextDecoder().decode(bytes);
+        return { file: nameOf(uri), source, regions: regionsOf(source, texts) };
+      }),
+    );
+    return changes.filter((change) => change !== undefined && change.regions.length > 0) as AgentTurn["changes"];
   }
 
   async function showCode(): Promise<void> {
@@ -108,6 +141,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
       case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");
+      case "connect": return void vscode.commands.executeCommand("halo.connectClaude");
       case "example": return void vscode.commands.executeCommand("halo.openExample");
     }
   }
@@ -140,7 +174,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlights,
     status,
     watcher,
-    { dispose: () => (pending.forEach(clearTimeout), session.dispose()) },
+    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
     folders,
@@ -190,6 +224,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       }
       await vscode.commands.executeCommand(`${Panel.id}.focus`);
     }),
+    command("halo.connectClaude", async () => {
+      if (!claude) return void vscode.window.showInformationMessage("Halo: open a project folder first.");
+      const answer = await vscode.window.showInformationMessage(
+        "Connect Halo to Claude Code in this project?",
+        {
+          modal: true,
+          detail:
+            "Halo adds two hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done.\n\n" +
+            "With a Sarvam key, Claude's closing message and the code it changed are sent to Sarvam to write a lesson. Likely secrets are removed first. You can disconnect at any time.",
+        },
+        "Connect",
+      );
+      if (answer === "Connect") await connectClaude();
+    }),
+    command("halo.disconnectClaude", async () => {
+      await claude?.disconnect().then(() => companion.connected(false), settingsProblem);
+    }),
     command("halo.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
         title: "Sarvam API key",
@@ -203,10 +254,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );
 
+  /** The learner has already agreed. */
+  async function connectClaude(): Promise<void> {
+    await claude?.connect().then(() => companion.connected(true), settingsProblem);
+  }
+
   session.render();
+  if (await claude?.connected().catch(() => false)) {
+    await claude!.listen();
+    companion.connected(true);
+  }
   if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
-  return { state: () => latest, send: handle };
+  return { state: () => latest, send: handle, connectClaude };
 }
+
+const settingsProblem = (error: Error) =>
+  void vscode.window.showErrorMessage(`Halo left .claude/settings.local.json unchanged because it could not be read or written: ${error.message}`);
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();
