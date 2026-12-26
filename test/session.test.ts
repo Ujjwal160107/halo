@@ -107,6 +107,18 @@ describe("without a key", () => {
     expect(t.state.lesson!.status).toBe("met");
   });
 
+  it("says the explanation again when the language changes", async () => {
+    const t = setup({ key: false });
+    t.change("orders.ts", orders);
+    await t.session.submit("1");
+    await t.session.submit("why?");
+    t.session.configure({ language: "english" });
+    expect(t.state.lesson!.turns.map((turn) => turn.text)).toEqual(["1", expect.stringMatching(/^Good guess, but look closer\. Inside the loop/), "why?"]);
+    expect(t.state.notice).toBeUndefined();
+    t.session.configure({ language: "hinglish" });
+    expect(t.state.lesson!.turns[1]!.text).toMatch(/^Achha guess, par dekho\. Loop mein/);
+  });
+
   it("does not pretend to grade a free-form answer", async () => {
     const t = setup({ key: false });
     t.change("payments.ts", read("payments.ts"));
