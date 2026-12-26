@@ -86,7 +86,7 @@ rest are marked as AI-written, because they can still be wrong.
 
 ## Try it
 
-You need Node 24 and VS Code 1.90 or later.
+You need Node 24 and VS Code 1.101 or later.
 
 ```sh
 git clone https://github.com/Ujjwal160107/halo
@@ -134,7 +134,7 @@ Every
 Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
 Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
 It checks 10 and 100 orders, repeated buyers and two database calls per run. The last-item exercise checks concurrent purchases against a simulated inventory. Other exercises use static checks.
-The simulator needs a VS Code extension host with Node’s TypeScript stripping support.
+The simulator needs Node's TypeScript stripping, which VS Code has from version 1.101.
 
 ## Team
 
