@@ -19,7 +19,14 @@ export type Picture =
   /** Calls that run once, and calls that run again for every item. `originalRows` is set once the learner has fixed it. */
   | { kind: "calls"; rows: CallRow[]; originalRows?: CallRow[]; unit: string; items: string; sampleSize: number }
   /** What a string turns into when someone types something hostile. */
-  | { kind: "query"; caption: string; before: string; injected: string; after: string };
+  | { kind: "query"; caption: string; before: string; injected: string; after: string }
+  /** Where an error goes. `next` is the code that runs as if nothing failed, when there is some. */
+  | { kind: "path"; fails: CodeLine; lost: CodeLine; next?: CodeLine };
+
+export interface CodeLine {
+  line: number;
+  code: string;
+}
 
 export interface CallRow {
   line: number;
@@ -66,6 +73,8 @@ export interface ViewState {
   activity: Activity;
   waiting: number;
   notice?: string;
+  /** A key would solve what the notice says, so offer to add or replace it. */
+  noticeAboutKey?: boolean;
   lesson?: LessonView;
   progress: { title: string; status: ConceptStatus }[];
 }
@@ -81,6 +90,8 @@ export type FromView =
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
+  /** Show the lesson's line in the editor. */
+  | { type: "code" }
   | { type: "sandbox" }
   | { type: "next" }
   | { type: "reveal" }

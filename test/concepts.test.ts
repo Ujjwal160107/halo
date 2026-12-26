@@ -147,6 +147,22 @@ describe("sequential-requests", () => {
 });
 
 describe("swallowed-error", () => {
+  const picture = (source: string) => conceptById("swallowed-error").lesson(first(source), "english").picture;
+
+  it("shows what fails, where the error is lost and what runs anyway", () => {
+    expect(picture(example("payments.ts"))).toEqual({
+      kind: "path",
+      fails: { line: 5, code: "await gateway.charge({ orderId, amount });" },
+      lost: { line: 6, code: "catch (error) {}" },
+      next: { line: 8, code: 'return { orderId, status: "paid" };' },
+    });
+  });
+  it("only claims what the code shows", () => {
+    expect(picture("function f(){ try { a() } catch {} }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try { a() } catch {} finally { return 1 } b() }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try { a() } catch {} function b(){} }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try {} catch {} }")).toBeUndefined();
+  });
   it("ignores a catch that explains itself", () => {
     expect(ids("function f(){ try { a() } catch { /* cache is optional */ } }")).toEqual([]);
   });

@@ -60,6 +60,11 @@ summarised in words, so a tick always equals exactly one trip.
 only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
 one row above it.
 
+**Error path.** For a swallowed error: what fails, where the error is lost, and the line that runs anyway, in that order and
+in the learner's own code. Only the line that loses the error is butter.
+
+**Notice.** One line above the dock. When a key would solve it, the button to add or replace the key sits beside it.
+
 **Before and after.** When a fix changes the total, the old total stays beside it in words ("pehle 101"). It is never yellow.
 
 **Steps.** Dekha, samjha, khud kiya. Each step reached gets a tick mark. No points, streaks or celebration.

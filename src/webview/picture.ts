@@ -13,6 +13,7 @@ let drawn: string | undefined;
 
 export function renderPicture(picture: Picture, language: Language, lesson: string): HTMLElement {
   if (picture.kind === "query") return renderQuery(picture, language);
+  if (picture.kind === "path") return renderPath(picture, language);
   const box = h("section", { class: "picture" });
   const draw = () => box.replaceChildren(...renderCalls(picture, language, lesson, draw));
   draw();
@@ -89,4 +90,14 @@ function renderQuery(picture: Extract<Picture, { kind: "query" }>, language: Lan
     h("p", { class: "label" }, strings.becomes),
     h("code", {}, picture.after.slice(0, at), h("mark", {}, picture.injected), picture.after.slice(at + picture.injected.length)),
   );
+}
+
+/** What happens to an error, in the order it happens. Butter marks the line where it is lost. */
+function renderPath(picture: Extract<Picture, { kind: "path" }>, language: Language): HTMLElement {
+  const strings = STRINGS[language].path;
+  const step = (name: keyof typeof strings) => {
+    const at = picture[name];
+    return at && h("li", { class: name }, h("p", { class: "label" }, `Line ${at.line}. ${strings[name]}`), h("code", {}, at.code));
+  };
+  return h("ol", { class: "picture path" }, step("fails"), step("lost"), step("next"));
 }

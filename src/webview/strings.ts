@@ -39,6 +39,9 @@ export interface Strings {
   each: (items: string) => string;
   typed: string;
   becomes: string;
+  path: Record<"fails" | "lost" | "next", string>;
+  showCode: string;
+  replaceKey: string;
   status: Record<ConceptStatus, string>;
   learned: string;
   sound: string;
@@ -58,7 +61,6 @@ interface TopicStrings {
   unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
   errors: Record<SarvamFailure, string>;
   retry: string;
-  replaceKey: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -100,6 +102,9 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `Agar itne ${items} hon`,
     typed: "User ne likha",
     becomes: "Database ko mila",
+    path: { fails: "Agar yeh fail ho jaaye", lost: "Error yahin gayab ho jaata hai", next: "Yeh phir bhi chalta hai, jaise sab theek ho" },
+    showCode: "Editor mein dikhao",
+    replaceKey: "Replace key",
     status: { met: "dekha", understood: "samjha", practised: "khud kiya" },
     learned: "Ab tak",
     sound: "Halo's voice",
@@ -126,7 +131,6 @@ export const STRINGS: Record<Language, Strings> = {
         rejected: "Is jawab ko verify nahi kar paaya, isliye nahi dikhaya. Phir try karo.",
       },
       retry: "Try again",
-      replaceKey: "Replace key",
     },
   },
   english: {
@@ -167,6 +171,9 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `If there are this many ${items}`,
     typed: "The user types",
     becomes: "The database receives",
+    path: { fails: "If this fails", lost: "The error disappears here", next: "This still runs, as if all went well" },
+    showCode: "Show in the editor",
+    replaceKey: "Replace key",
     status: { met: "seen", understood: "understood", practised: "practised" },
     learned: "So far",
     sound: "Halo's voice",
@@ -193,7 +200,6 @@ export const STRINGS: Record<Language, Strings> = {
         rejected: "I could not verify this explanation, so I did not show it. Try again.",
       },
       retry: "Try again",
-      replaceKey: "Replace key",
     },
   },
 };

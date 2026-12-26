@@ -225,4 +225,31 @@ export const FLOWS = {
     await page.open({ scenario: "no folder" });
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
   },
+
+  async "goes back to the code"(page, check) {
+    await page.open({ scenario: "lesson" });
+    await focus(page, "[data-focus=code]");
+    await page.press("Enter");
+    check("asks for the lesson's code", (await lastSent(page)).type === "code");
+    check("focus stays", (await focused(page)) === "code");
+  },
+
+  async "offers a key where it is needed"(page, check) {
+    const offer = () => page.run(() => [...document.querySelectorAll(".notice button")].filter((b) => b.offsetParent).map((b) => b.textContent).join());
+    await page.open({ scenario: "lesson, no key" });
+    check("adds a missing key", (await offer()) === "Add Sarvam key");
+    await page.open({ scenario: "lesson, key rejected" });
+    check("replaces a rejected key", (await offer()) === "Replace key");
+    await focus(page, ".notice button");
+    await page.press("Enter");
+    check("asks for a key", (await lastSent(page)).type === "addKey");
+    check("goes once it is solved", (await offer()) === "");
+    check("focus moves to the text field", await page.run(() => document.activeElement.matches(".dock input")));
+  },
+
+  async "shows where an error is lost"(page, check) {
+    await page.open({ scenario: "lesson swallowed error" });
+    const lines = await page.run(() => [...document.querySelectorAll(".path code")].map((code) => code.textContent));
+    check("in the order it happens", lines.length === 3 && lines[0].includes("charge") && lines[1].includes("catch") && lines[2].includes("paid"));
+  },
 };

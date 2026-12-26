@@ -361,3 +361,23 @@ describe("the queue", () => {
     expect(t.state.lesson!.title).toBe("Swallowed error");
   });
 });
+
+it("says when a notice is about the key, so the panel can offer to fix it", async () => {
+  const t = setup();
+  t.change("a.ts", orders);
+  server.fail("/v2/chat/completions", 401);
+  await t.session.submit("no idea");
+  expect(t.state).toMatchObject({ notice: expect.any(String), noticeAboutKey: true });
+  t.session.configure({ hasKey: true });
+  expect(t.state.noticeAboutKey).toBeFalsy();
+
+  const offline = setup({ key: false });
+  offline.change("a.ts", orders);
+  await offline.session.toggleMic();
+  expect(offline.state.noticeAboutKey).toBe(true);
+  offline.host.openSandbox = () => Promise.reject(new Error("gone"));
+  await offline.session.submit("101");
+  await offline.session.openSandbox();
+  expect(offline.state.notice).toMatch(/Sandbox/);
+  expect(offline.state.noticeAboutKey).toBeFalsy();
+});

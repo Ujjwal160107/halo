@@ -53,6 +53,12 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("halo.open");
   await until("the file to open", () => vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith("/src/orders.ts")));
 
+  // The learner opened something else and wants to get back to the lesson's code.
+  await vscode.window.showTextDocument(vscode.Uri.file(join(root, "canary.txt")), { preview: false });
+  await halo.send({ type: "code" });
+  assert.ok(vscode.window.activeTextEditor!.document.uri.path.endsWith("/src/orders.ts"));
+  assert.equal(vscode.window.activeTextEditor!.selection.active.line, lesson()!.line - 1);
+
   await halo.send({ type: "answer", text: "pehle ek, phir har order ke liye ek, toh 101" });
   assert.match(lesson()!.turns[1]!.text, /^Bilkul sahi/);
   assert.ok(lesson()!.picture);

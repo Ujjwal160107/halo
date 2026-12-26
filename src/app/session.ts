@@ -4,7 +4,7 @@ import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
 import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, ViewState } from "../shared/view";
 import { failureOf, type Context, type Mentor } from "./mentor";
-import { NOTICES, failureNotice } from "./phrases";
+import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
 
 export interface Recording {
   stop(): Promise<{ wav: Uint8Array; seconds: number }>;
@@ -62,7 +62,7 @@ export class Session {
   private active?: Active;
   private agent: AgentStatus = "off";
   private activity: Activity = "idle";
-  private notice?: string;
+  private notice?: Notice;
   private recording?: Recording;
   /** Changes whenever the learner moves on, so late replies can be recognised and dropped. */
   private epoch = 0;
@@ -197,7 +197,7 @@ export class Session {
     this.silence();
     this.notice = undefined;
     if (!this.settings.hasKey) {
-      this.notice = NOTICES[this.settings.language].voiceNeedsKey;
+      this.notice = noticeOf(this.settings.language, "voiceNeedsKey");
       return this.render();
     }
     const epoch = ++this.epoch;
@@ -212,8 +212,7 @@ export class Session {
       this.recording = recording;
     } catch (error) {
       if (epoch !== this.epoch) return;
-      const notices = NOTICES[this.settings.language];
-      this.notice = error instanceof NoRecorder ? notices[error.help] : `${notices.micFailed} (${(error as Error).message})`;
+      this.notice = error instanceof NoRecorder ? noticeOf(this.settings.language, error.help) : this.micFailed(error as Error);
       this.setActivity("idle");
     }
   }
@@ -224,7 +223,7 @@ export class Session {
     const opened = await this.host.openSandbox(active.finding).then(() => true, () => false);
     // They moved on while it was opening, so the notice now belongs to another lesson.
     if (this.active !== active) return;
-    this.notice = opened ? undefined : NOTICES[this.settings.language].sandboxFailed;
+    this.notice = opened ? undefined : noticeOf(this.settings.language, "sandboxFailed");
     if (opened && active.challenge !== "fixed") active.challenge = "open";
     this.render();
   }
@@ -313,16 +312,16 @@ export class Session {
       if (epoch !== this.epoch) return;
       this.activity = "idle";
       if (text) return await this.submit(text, seconds);
-      this.notice = NOTICES[this.settings.language].heardNothing;
+      this.notice = noticeOf(this.settings.language, "heardNothing");
     } catch (error) {
       if (epoch !== this.epoch) return;
-      const { language } = this.settings;
-      this.notice =
-        error instanceof MicrophoneError
-          ? `${NOTICES[language].micFailed} (${error.message.trim()})`
-          : failureNotice(language, failureOf(error), "notTranscribed");
+      this.notice = error instanceof MicrophoneError ? this.micFailed(error) : failureNotice(this.settings.language, failureOf(error), "notTranscribed");
     }
     this.setActivity("idle");
+  }
+
+  private micFailed(error: Error): Notice {
+    return { text: `${NOTICES[this.settings.language].micFailed} (${error.message.trim()})` };
   }
 
   private async say(line: Line, asked = false): Promise<void> {
@@ -364,7 +363,8 @@ export class Session {
       speakReplies,
       activity: this.activity,
       waiting: Math.max(0, this.queue.size - (this.active && this.queue.has(this.active.finding.id) ? 1 : 0)),
-      notice: this.notice,
+      notice: this.notice?.text,
+      noticeAboutKey: this.notice?.aboutKey,
       progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
     };
     const { active } = this;

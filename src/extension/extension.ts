@@ -134,6 +134,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "reveal": return session.reveal();
       case "hear": return session.hear();
       case "mic": return session.toggleMic();
+      case "code": return showCode();
       case "sandbox": return session.openSandbox();
       case "next":
         session.next();

@@ -202,7 +202,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     return h(
       "div",
       { class: "choices" },
-      keyTrouble && button("secondary", "key", { type: "addKey" }, strings.topics.replaceKey),
+      keyTrouble && button("secondary", "key", { type: "addKey" }, strings.replaceKey),
       h(
         "button",
         { type: "button", class: keyTrouble ? "link" : "secondary", "data-focus": "chat-retry", onclick: () => explain(id, topic) },

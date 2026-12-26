@@ -15,7 +15,9 @@ let state: ViewState;
 
 const top = h("header");
 const main = h("main");
-const notice = h("p", { class: "notice", role: "status" });
+const noticeText = h("p", { role: "status" });
+const noticeKey = h("button", { class: "link", onclick: send({ type: "addKey" }) });
+const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar((message) => vscode.postMessage(message), keepReplyInView);
 app.append(top, main, notice, ...voice.elements);
 
@@ -46,7 +48,7 @@ function render(before: ViewState | undefined): void {
   top.replaceChildren(...renderTop());
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
-  notice.textContent = state.notice ?? "";
+  renderNotice();
   voice.update(state);
 
   const lesson = state.lesson;
@@ -57,6 +59,17 @@ function render(before: ViewState | undefined): void {
   } else if (lesson?.challenge && lesson.challenge.status !== before!.lesson!.challenge?.status) {
     main.querySelector(".challenge")?.scrollIntoView({ block: "nearest" });
   }
+}
+
+function renderNotice(): void {
+  const strings = STRINGS[state.language];
+  const leaving = document.activeElement === noticeKey && !state.noticeAboutKey;
+  notice.hidden = !state.notice;
+  // Setting the same words again would make a screen reader repeat them.
+  if (noticeText.textContent !== (state.notice ?? "")) noticeText.textContent = state.notice ?? "";
+  noticeKey.hidden = !state.noticeAboutKey;
+  noticeKey.textContent = state.hasKey ? strings.replaceKey : strings.addKey;
+  if (leaving) voice.focus();
 }
 
 function renderTop(): HTMLElement[] {
@@ -116,7 +129,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
       h(
         "p",
         { class: "where label" },
-        `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
+        h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
         state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
