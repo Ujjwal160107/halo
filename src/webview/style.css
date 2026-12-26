@@ -162,20 +162,44 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .dock { display: flex; align-items: center; gap: 12px; padding: 14px var(--gutter); border-top: 1px solid var(--line); }
 .dock[hidden] { display: none; }
 .mic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 2px solid var(--butter); color: var(--butter); }
-.mic:hover:enabled { background: var(--raise); }
+.mic:hover { background: var(--raise); }
+.mic[aria-disabled="true"] { opacity: .5; background: none; cursor: default; }
 [data-activity="listening"] .mic { background: var(--butter-fill); border-color: var(--butter-fill); color: var(--ink); }
 .dock input { flex: 1; min-width: 0; height: 44px; padding: 2px 12px 0; background: var(--raise); border: 1px solid var(--line); }
 .dock input::placeholder { color: var(--muted); }
 .send { display: grid; place-items: center; width: 40px; height: 44px; flex: none; color: var(--soft); }
-.meter { display: none; align-items: center; gap: 3px; height: 28px; flex: 0 1 100px; }
+/* Narrow panels use two rows: what Halo is doing and the time, then the waveform and the credit. */
+.voice { display: none; flex: 1; min-width: 0; grid-template: "doing time" auto "meter credit" auto / 1fr auto; align-items: center; gap: 2px 12px; line-height: 1.3; }
+.time { grid-area: time; font-variant-numeric: tabular-nums; }
+.credit { grid-area: credit; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.voice > :is(.time, .meter, .credit) { display: none; }
+[data-activity="listening"] .time { display: block; }
+.dock:is([data-activity="listening"], [data-activity="transcribing"]) .credit { display: block; }
+.dock:not([data-activity="listening"]) .doing { grid-column: 1 / -1; }
+.meter { grid-area: meter; align-items: center; gap: 3px; height: 20px; max-width: 120px; overflow: hidden; }
 .meter i { flex: 1; min-width: 2px; height: 12%; border-radius: 2px; background: var(--butter-fill); }
-.doing { display: none; }
+.doing { grid-area: doing; }
 /* While Halo is listening or thinking, say so in place of the text field. */
 .dock:not([data-activity="idle"]) :is(input, .send) { display: none; }
-.dock:not([data-activity="idle"]) .doing { display: block; }
-[data-activity="listening"] .meter { display: flex; }
+.dock:not([data-activity="idle"]) .voice { display: grid; }
+[data-activity="listening"] .voice > .meter { display: flex; }
+
+.speaking { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px calc(var(--gutter) - 6px) 4px var(--gutter); border-top: 1px solid var(--line); color: var(--soft); font-size: 15px; }
+.speaking[hidden] { display: none; }
+.speaking > .icon { color: var(--muted); }
+.speaking .credit { margin-left: auto; }
+.speaking .quiet { flex: none; }
+@container (max-width: 299px) {
+  .speaking .credit { display: none; }
+  .speaking .quiet { margin-left: auto; }
+  .voice { grid-template: "doing doing" auto "meter time" auto / 1fr auto; font-size: 15px; }
+  .dock[data-activity="listening"] .credit { display: none; }
+  .meter { gap: 1px; }
+}
 
 @container (min-width: 420px) {
+  .voice { grid-template: "meter doing credit" auto "meter time credit" auto / auto 1fr auto; }
+  .meter { width: 110px; height: 28px; }
   .ask { flex-direction: row; align-items: center; gap: 20px; }
   .sizes .label { flex-basis: auto; margin-right: 6px; }
   .mascot { width: 120px; height: 120px; }

@@ -12,6 +12,13 @@ const app = document.getElementById("app")!;
 const mascotUrl = app.dataset.mascot!;
 let state: ViewState;
 let playing: HTMLAudioElement | undefined;
+/** The learner sent an answer from the keyboard, so typing should carry on where it was. */
+let typing = false;
+let clock: number | undefined;
+
+/** Matches the recorder, which stops by itself here. See LIMIT_SECONDS in extension/recorder.ts. */
+const LIMIT_SECONDS = 28;
+const clockTime = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
 
 // The input lives outside the redrawn area so typing is never interrupted.
 const top = h("header");
@@ -19,17 +26,34 @@ const main = h("main");
 const notice = h("p", { class: "notice", role: "status" });
 const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000 }) as HTMLInputElement;
 const submit = h("button", { type: "submit", class: "send" }, icon("send"));
-const mic = h("button", { type: "button", class: "mic", onclick: send({ type: "mic" }) });
+const mic = h("button", {
+  type: "button",
+  class: "mic",
+  onclick: () => mic.getAttribute("aria-disabled") !== "true" && vscode.postMessage({ type: "mic" }),
+});
 const meter = h("div", { class: "meter", "aria-hidden": true }, ...Array.from({ length: 18 }, () => h("i")));
 const doing = h("span", { class: "doing", role: "status" });
-const dock = h("form", { class: "dock" }, mic, meter, doing, input, submit);
+const time = h("span", { class: "time label", "aria-hidden": true });
+const credit = () => h("span", { class: "credit" }, "Voice by Sarvam");
+const voice = h("div", { class: "voice" }, meter, doing, time, credit());
+const dock = h("form", { class: "dock" }, mic, voice, input, submit);
+
+// Shown while Halo talks. The text field stays, because the learner may already be replying.
+const speakingText = h("span");
+const hush = h("button", { type: "button", class: "quiet", onclick: () => {
+  playing?.pause();
+  mic.focus();
+} }, icon("stop"));
+const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
+
 dock.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!input.value.trim() || state.activity !== "idle") return;
   vscode.postMessage({ type: "answer", text: input.value });
   input.value = "";
+  typing = true;
 });
-app.append(top, main, notice, dock);
+app.append(top, main, notice, speaking, dock);
 
 window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
   if (data.type === "state") {
@@ -43,9 +67,37 @@ window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
 
 function play(audio: string): void {
   playing?.pause();
-  playing = new Audio(`data:audio/wav;base64,${audio}`);
+  const next = new Audio(`data:audio/wav;base64,${audio}`);
+  playing = next;
+  const show = (on: boolean) => () => {
+    if (playing !== next) return;
+    // The row takes space from the lesson, so a reply that was in view has to stay in view.
+    const reply = main.querySelector(".turn:last-child");
+    const inView = !!reply && reply.getBoundingClientRect().bottom <= main.getBoundingClientRect().bottom + 1;
+    speaking.hidden = !on;
+    if (on && inView) reply.scrollIntoView({ block: "nearest" });
+  };
+  next.addEventListener("playing", show(true));
+  for (const end of ["pause", "ended", "error"]) next.addEventListener(end, show(false));
   // Refused when the learner has not touched the panel yet; the text is on screen anyway.
-  void playing.play().catch(() => undefined);
+  void next.play().catch(show(false));
+}
+
+/** Runs from the moment Halo starts listening until it stops. */
+function runClock(listening: boolean): void {
+  if (!listening) {
+    clearInterval(clock);
+    clock = undefined;
+    return;
+  }
+  if (clock !== undefined) return;
+  const start = Date.now();
+  const tick = () => {
+    const seconds = Math.min(LIMIT_SECONDS, Math.floor((Date.now() - start) / 1000));
+    time.replaceChildren(clockTime(seconds), h("span", { class: "limit" }, ` / ${clockTime(LIMIT_SECONDS)}`));
+  };
+  tick();
+  clock = window.setInterval(tick, 250);
 }
 
 function showLevel(level: number): void {
@@ -72,11 +124,22 @@ function render(before: ViewState | undefined): void {
   mic.replaceChildren(icon(listening ? "stop" : "mic"));
   mic.setAttribute("aria-label", listening ? strings.stop : strings.speak);
   mic.title = listening ? strings.stop : strings.speak;
-  mic.toggleAttribute("disabled", busy);
+  // Not `disabled`, which would drop keyboard focus as soon as the learner stops recording.
+  mic.setAttribute("aria-disabled", String(busy));
+  runClock(listening);
+  speakingText.textContent = strings.speaking;
+  hush.setAttribute("aria-label", strings.hush);
+  hush.title = strings.hush;
   doing.textContent = listening ? strings.listening : (strings.busy[state.activity] ?? "");
   input.placeholder = state.lesson?.answered ? strings.askMore : strings.placeholder;
   input.setAttribute("aria-label", input.placeholder);
   submit.setAttribute("aria-label", strings.send);
+
+  if (typing && state.activity === "idle" && before?.activity !== "idle") {
+    typing = false;
+    // Only if the learner has not moved somewhere else in the meantime.
+    if (document.activeElement === document.body) input.focus({ preventScroll: true });
+  }
 
   const lesson = state.lesson;
   if (lesson?.id !== before?.lesson?.id) {

@@ -26,6 +26,8 @@ interface Strings {
   hear: string;
   speak: string;
   stop: string;
+  speaking: string;
+  hush: string;
   send: string;
   you: string;
   more: (n: string) => string;
@@ -82,6 +84,8 @@ export const STRINGS: Record<Language, Strings> = {
     hear: "Sawaal suno",
     speak: "Bolkar jawab do",
     stop: "Ho gaya",
+    speaking: "Bol raha hoon…",
+    hush: "Awaaz roko",
     send: "Send",
     you: "You",
     more: (n) => `aur ${n}, dikhane ke liye bahut zyada`,
@@ -144,6 +148,8 @@ export const STRINGS: Record<Language, Strings> = {
     hear: "Hear the question",
     speak: "Answer by voice",
     stop: "Done",
+    speaking: "Speaking…",
+    hush: "Stop the voice",
     send: "Send",
     you: "You",
     more: (n) => `and ${n} more, too many to draw`,
