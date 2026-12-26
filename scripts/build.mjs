@@ -5,6 +5,7 @@ const common = { bundle: true, minify: production, sourcemap: !production, logLe
 const node = { ...common, platform: "node", format: "cjs", target: "node20", external: ["vscode"] };
 
 await Promise.all([
+  build({ ...node, entryPoints: ["src/extension/simulator-child.ts"], outfile: "dist/simulator-child.js" }),
   build({ ...node, entryPoints: ["src/extension/extension.ts"], outfile: "dist/extension.js" }),
   build({
     ...common,

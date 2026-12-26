@@ -25,9 +25,23 @@ Hackathon.
 | Swallowed error | An empty `catch` |
 | Waiting one by one | `await fetch` inside a loop |
 
+## Learn from a chat
+
+Open the Halo sidebar in a trusted local project. It automatically shows topics from local Codex chats and connected Claude Code chats. Halo tries to match the active editor tab by title. If there is no unique match it shows the most recent eligible chat from that provider or project. Use the switcher to correct it. Reopen the panel or choose Refresh to rescan. Choosing a topic starts the Sarvam request.
+
+For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
+
+### Codex
+
+To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. Only catalog keywords leave your machine. Chats stored exclusively on the ChatGPT website are outside this flow.
+
 ## Connect Claude Code
 
-Run **Halo: Connect Claude Code** in a project. Halo then waits while Claude works, reads its
+Run **Halo: Connect Claude Code** in a trusted project. Open Halo or run **Halo: Learn from Claude Chat** to pick a topic before Claude writes any code. Halo checks recent local chats for technical keywords. If it cannot match a Claude editor tab by title, choose a saved chat by its keywords and time. A Sarvam key is needed for the explanation. Only the suggested keywords and your selection go to Sarvam for this feature.
+
+In this repository, type `/halo` inside Claude Code to ask Claude itself for topics from the current conversation. This project skill uses your Claude allowance. It works independently of the VS Code connection.
+
+For code changes, Halo waits while Claude works, reads its
 closing message and the code it changed, and teaches the one idea most worth knowing: a cache
 that goes stale, a race condition, a missing check. These lessons work in most languages.
 
@@ -78,9 +92,13 @@ Halo drops an explanation that contains a number it cannot account for.
 
 ## Status
 
-Phase 1 of the [roadmap](docs/ROADMAP.md) is built, along with the Claude Code connection. Every
+[Checkpoint 2 demo and integration notes](docs/checkpoints/checkpoint-2.md) · [Roadmap](docs/ROADMAP.md)
+
+Every
 Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
-Windows are still untested. Fixes are checked by reading the code. Running it comes next.
+Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
+It checks 10 and 100 orders, repeated buyers and two database calls per run. Other exercises use static checks.
+The simulator needs a VS Code extension host with Node’s TypeScript stripping support.
 
 ## Development
 

@@ -2,6 +2,7 @@ import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, 
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
 import { STRINGS } from "./strings";
+import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
 
@@ -17,7 +18,8 @@ const top = h("header");
 const main = h("main");
 const notice = h("p", { class: "notice", role: "status" });
 const voice = createVoiceBar((message) => vscode.postMessage(message), keepReplyInView);
-app.append(top, main, notice, ...voice.elements);
+const topics = createTopicList(mascotUrl, message => vscode.postMessage(message));
+app.append(top, topics.element, main, notice, ...voice.elements);
 
 window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
   if (data.type === "state") {
@@ -48,6 +50,7 @@ function render(before: ViewState | undefined): void {
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   notice.textContent = state.notice ?? "";
   voice.update(state);
+  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderProgress() });
 
   const lesson = state.lesson;
   if (lesson?.id !== before?.lesson?.id) {

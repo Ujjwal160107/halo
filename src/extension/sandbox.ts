@@ -16,7 +16,7 @@ export class Sandbox {
     const uri = vscode.Uri.joinPath(this.root, hash(finding.id), name);
     // Keep unfinished practice; start over when the last attempt already solved it.
     const attempt = await read(uri);
-    if (attempt === undefined || checkFix(attempt, finding) === "fixed") {
+    if (attempt === undefined || (!this.open.has(uri.toString()) && checkFix(attempt, finding) === "fixed")) {
       const source = await read(original);
       if (source === undefined) throw new Error("The original file is no longer there.");
       await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(HEADER + source));

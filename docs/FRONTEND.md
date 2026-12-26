@@ -8,7 +8,7 @@ The target flow starts when Halo opens in a trusted local project. The host rank
 
 | Area | Owner and files |
 | --- | --- |
-| Sidebar layout and interactions | Frontend · [main.ts](../src/webview/main.ts), `topics.ts` when available, [style.css](../src/webview/style.css) |
+| Sidebar layout and interactions | Frontend · [main.ts](../src/webview/main.ts), [topic-list.ts](../src/webview/topic-list.ts), [style.css](../src/webview/style.css) |
 | Copy and accessible controls | Frontend · [strings.ts](../src/webview/strings.ts), [dom.ts](../src/webview/dom.ts) |
 | Message contract | Shared · [view.ts](../src/shared/view.ts). Coordinate changes with the host implementation. |
 | Local chat reading, ranking, Sarvam, secrets and lesson progress | Backend · `src/extension/` and `src/app/` |

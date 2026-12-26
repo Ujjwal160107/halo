@@ -6,7 +6,7 @@ You own the learner-facing sidebar of a VS Code extension. Work in this folder. 
 
 1. Check `git status --short` and preserve existing changes. Read [the brief](../../docs/FRONTEND.md), [design system](../../DESIGN.md) and [chat contract](../../docs/CHAT-TOPICS.md).
 2. Trace the existing render flow in `main.ts`, the DOM helper in `dom.ts` and the message types in [view.ts](../shared/view.ts). Use the existing TypeScript, DOM helpers, CSS and bundled assets.
-3. Check for `ViewState.chat`, the three topic actions and `topics.ts`. If present, refine the existing renderer. If missing, build a component against the documented fixture in a separate file such as `topic-list.ts`. Keep its state and callbacks local to the component. Use a temporary preview harness and leave production wiring to the integration step. Avoid creating a second host or changing shared types.
+3. Use the existing `topic-list.ts` renderer and shared `ViewState.chat` contract. Exercise them through the preview with synthetic data. Coordinate changes to shared types with the backend teammate.
 
 ## Build in this order
 

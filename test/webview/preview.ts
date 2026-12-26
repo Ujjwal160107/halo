@@ -1,14 +1,7 @@
-/**
- * A stand-in for the extension host. It loads the real panel, adds the topic list beside it and replies
- * to its messages with synthetic data. Run `node scripts/preview.mjs`. Nothing here ships in the extension.
- */
-import type { FromView, ToView } from "../../src/shared/view";
-import { STRINGS } from "../../src/webview/strings";
-import { createTopicList } from "../../src/webview/topic-list";
-import type { TopicAction } from "../../src/webview/topic-state";
+/** Synthetic extension host for the production sidebar. */
+import type { FromView as Message, ToView } from "../../src/shared/view";
 import { ANSWERS, SCENARIOS, answered, fixed, ready, type PreviewState } from "./fixtures";
 
-type Message = FromView | TopicAction;
 
 const query = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, fallback: T) => (query.get(name) ?? fallback) as T;
@@ -19,17 +12,10 @@ const app = document.getElementById("app")!;
 document.body.className = pick("theme", "vscode-dark");
 app.style.width = `${pick("width", "320")}px`;
 
-const topics = createTopicList(app.dataset.mascot!, receive);
 
 function show(change: Partial<PreviewState> = {}): void {
   state = { ...state, ...change };
-  // Same order as the integrated panel: main.ts redraws, then the topic list.
   window.dispatchEvent(new MessageEvent("message", { data: { type: "state", state } }));
-  topics.update({ ...state, lessonOpen: !!state.lesson, extra: renderProgress() });
-}
-
-function renderProgress(): HTMLElement[] {
-  return state.progress.map((p) => Object.assign(document.createElement("p"), { textContent: `${p.title}: ${STRINGS[state.language].status[p.status]}` }));
 }
 
 /** Two seconds of a quiet tone, standing in for Bulbul. */
@@ -140,4 +126,4 @@ control("width", ["240", "320", "460"], "320");
 control("language", ["english", "hinglish"], "english");
 
 // main.ts starts as soon as it loads, so it comes last.
-void import("../../src/webview/main").then(() => app.querySelector("header")!.after(topics.element));
+void import("../../src/webview/main");

@@ -109,3 +109,9 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | Unit (`npm test`) | Concepts, fixes, grading, session flow, Sarvam request shapes against a fake server |
 | Real VS Code (`npm run test:vscode`) | Activation, detection from an external write, highlights, sandbox |
 | Live (`npm run smoke`) | Every Sarvam product with a real key |
+
+## Chai Store behaviour check
+
+Only a saved practice copy of the bundled orders lesson enters the simulator after the static check passes. A child process strips TypeScript and imports, then evaluates the exercise in a QuickJS WebAssembly context with a fake database. The guest has no Node bindings. The child receives no Sarvam key. QuickJS has a 16 MiB heap budget, a 650 ms interrupt deadline and a bounded job queue. The parent stops the child after 3.5 seconds.
+
+The test uses repeated customers and compares order IDs, customer IDs and names for 10 and 100 orders. It expects two database calls per size. A later save supersedes an earlier check. Unsupported APIs and timeouts leave the exercise open. This is a teaching fixture for the bundled database methods. It does not measure real database latency or verify arbitrary applications.

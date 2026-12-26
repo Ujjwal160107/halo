@@ -1,6 +1,6 @@
 # Sidebar QA and handoff
 
-## Before the host integration lands
+## Browser tests with synthetic data
 
 Run `node scripts/preview.mjs` and open the address it prints. It shows the real panel with [synthetic states](../test/webview/fixtures.ts), and menus for state, theme, width and language. Actions get a simulated reply; `preview.log` in the browser console lists what was sent.
 
@@ -10,8 +10,6 @@ walk through the main flows by keyboard. It needs Chrome; set `CHROME` if it is 
 Pass the [ready snapshot](CHAT-TOPICS.md) directly to your component. Use a local callback to capture actions. Click Redis and check that the action targets `codex/demo`. Render the same snapshot with `topic: "Redis"` to simulate loading. Then add `answer: "Redis can keep a copy of a recent result."` or `error: "offline"` to test each outcome separately. Switch to `claude/other`, clear the topic and answer, and confirm OAuth appears. Keep preview data out of the production bundle.
 
 ## Integrated test without credentials
-
-Use this section once your checkout includes `ViewState.chat` and the Codex reader.
 
 Use the example snapshot in [the chat contract](CHAT-TOPICS.md) in a local render harness, or run the real extension with a temporary Codex directory on Linux or macOS. From the repository root after building, run the following in Bash.
 

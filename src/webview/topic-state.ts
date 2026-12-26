@@ -1,40 +1,7 @@
-/*
- * What the chat topic picker knows, with no DOM: the data it is given and what that means on screen.
- * The types are local until `ViewState.chat` and the three topic actions land in shared/view.ts.
- */
+import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure } from "../shared/view";
 
-import type { SarvamFailure } from "../shared/view";
-
-export type ChatSource = "codex" | "claude";
-
-export interface ChatSummary {
-  id: string;
-  source: ChatSource;
-  /** Unix milliseconds. */
-  modified: number;
-  labels: string[];
-}
-
-export type ChatState =
-  | { status: "restricted" | "loading" | "empty" | "failed" }
-  | {
-      status: "ready";
-      selected: string;
-      match: "title" | "recent" | "chosen";
-      chats: ChatSummary[];
-      /** Without `answer` or `error`, the explanation is still on its way. */
-      topic?: string;
-      answer?: string;
-      error?: SarvamFailure;
-    };
-
-export type TopicAction =
-  | { type: "refreshChats" }
-  | { type: "selectChat"; id: string }
-  | { type: "explainTopic"; id: string; topic: string }
-  | { type: "addKey" }
-  | { type: "connect" }
-  | { type: "example" };
+export type { ChatSummary, ChatState };
+export type TopicAction = Extract<FromView, { type: "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "connect" | "example" }>;
 
 type Ready = Extract<ChatState, { status: "ready" }>;
 

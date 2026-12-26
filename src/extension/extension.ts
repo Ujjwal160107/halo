@@ -8,11 +8,13 @@ import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { detect } from "../core/registry";
 import { SarvamClient } from "../sarvam/client";
-import type { FromView, ViewState } from "../shared/view";
+import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { ClaudeLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
 import { startRecording } from "./recorder";
+import { TopicPicker, type ChatFocus } from "./topic-picker";
+import { verifyOrders } from "./simulator";
 import { Sandbox } from "./sandbox";
 
 const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
@@ -46,14 +48,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const highlights = new Highlights();
   const sandbox = new Sandbox(vscode.Uri.joinPath(context.globalStorageUri, "sandbox"));
-  const panel = new Panel(context.extensionUri, (message) => void handle(message));
+  let chat: ChatView | undefined;
+  let requestedSource: ChatSource | undefined;
+  const panel = new Panel(context.extensionUri, (message) => void handle(message), () => void refreshChats(requestedSource));
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.command = "halo.open";
 
   const host: Host = {
     render(state) {
-      latest = state;
-      panel.render(state);
+      latest = { ...state, chat };
+      panel.render(latest);
       const { count, label } = unread(state);
       status.text = count === 0 ? "Halo" : `Halo: ${label}`;
       status.tooltip = "Open Halo";
@@ -64,6 +68,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     silence: () => panel.send({ type: "stop" }),
     highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
     openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
+    verifyPractice: (finding, source) => {
+      const example = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services/orders.ts");
+      if (finding.file === nameOf(example) && finding.scopeName === "getRecentOrders" && finding.conceptId === "n-plus-one") {
+        return verifyOrders(source);
+      }
+      return undefined;
+    },
     record: startRecording,
   };
 
@@ -80,6 +91,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const session = new Session(host, new Mentor(sarvam), store, settings());
   const companion = new Companion(session, new LessonWriter(sarvam));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
+  const picker = project?.scheme === "file"
+    ? new TopicPicker(project.fsPath, () => !!latest && latest.agent !== "off", sarvam, () => session.language, state => {
+        chat = state;
+        if (latest) {
+          latest = { ...latest, chat };
+          panel.render(latest);
+        }
+      })
+    : undefined;
   const claude =
     project?.scheme === "file"
       ? new ClaudeLink(vscode.Uri.joinPath(context.globalStorageUri, "claude-events").fsPath, project.fsPath, {
@@ -88,6 +108,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           finished: async (message, written) => companion.finished({ message, changes: await changesIn(project, written) }),
         })
       : undefined;
+
+  function refreshChats(only?: ChatSource) {
+    const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+    let focus: ChatFocus | undefined;
+    if (tab?.input instanceof vscode.TabInputWebview) {
+      const type = tab.input.viewType;
+      if (/claude/i.test(type)) focus = { source: "claude", title: tab.label };
+      else if (/openai|codex|chatgpt/i.test(type)) focus = { source: "codex", title: tab.label };
+    }
+    return picker?.refresh(vscode.workspace.isTrusted, focus, only);
+  }
+
+  async function openChats(source: ChatSource) {
+    if (!picker) return void vscode.window.showInformationMessage("Halo: open a local project first.");
+    if (source === "claude" && latest?.agent === "off") {
+      return void vscode.window.showInformationMessage("Halo: connect Claude Code first.");
+    }
+    requestedSource = source;
+    try {
+      const visible = panel.visible;
+      await vscode.commands.executeCommand(`${Panel.id}.focus`);
+      if (visible) await refreshChats(source);
+    } finally { requestedSource = undefined; }
+  }
 
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
@@ -130,6 +174,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   async function handle(message: FromView): Promise<void> {
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
+      case "refreshChats": return refreshChats();
+      case "selectChat": return picker?.select(message.id);
+      case "explainTopic":
+        if (vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
+        return;
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
       case "hear": return session.hear();
@@ -180,6 +229,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => { if (panel.visible) void refreshChats(); }),
     vscode.window.onDidChangeVisibleTextEditors(() => highlights.refresh()),
     vscode.workspace.onDidSaveTextDocument((document) => {
       const finding = sandbox.findingFor(document.uri);
@@ -198,7 +248,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
     command("halo.open", async () => {
       await vscode.commands.executeCommand(`${Panel.id}.focus`);
-      await showCode();
+      if (latest?.lesson) await showCode();
     }),
     command("halo.scanFile", async () => {
       const uri = vscode.window.activeTextEditor?.document.uri;
@@ -224,6 +274,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       }
       await vscode.commands.executeCommand(`${Panel.id}.focus`);
     }),
+    command("halo.learnFromCodex", () => openChats("codex")),
+    command("halo.learnFromChat", () => openChats("claude")),
     command("halo.connectClaude", async () => {
       if (!claude) return void vscode.window.showInformationMessage("Halo: open a project folder first.");
       const answer = await vscode.window.showInformationMessage(
@@ -232,6 +284,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           modal: true,
           detail:
             "Halo adds two hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done.\n\n" +
+            "Halo looks for topics locally in recent project chats. Choosing a topic sends only the suggested keywords to Sarvam.\n\n" +
             "With a Sarvam key, Claude's closing message and the code it changed are sent to Sarvam to write a lesson. Likely secrets are removed first. You can disconnect at any time.",
         },
         "Connect",
@@ -239,7 +292,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       if (answer === "Connect") await connectClaude();
     }),
     command("halo.disconnectClaude", async () => {
-      await claude?.disconnect().then(() => companion.connected(false), settingsProblem);
+      await claude?.disconnect().then(() => {
+        companion.connected(false);
+        if (panel.visible || chat) void refreshChats();
+      }, settingsProblem);
     }),
     command("halo.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
@@ -256,13 +312,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   /** The learner has already agreed. */
   async function connectClaude(): Promise<void> {
-    await claude?.connect().then(() => companion.connected(true), settingsProblem);
+    await claude?.connect().then(() => {
+      companion.connected(true);
+      if (panel.visible) void refreshChats();
+    }, settingsProblem);
   }
 
   session.render();
   if (await claude?.connected().catch(() => false)) {
     await claude!.listen();
     companion.connected(true);
+    // VS Code can restore the panel before the hook settings finish loading.
+    if (panel.visible) void refreshChats();
   }
   if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
   return { state: () => latest, send: handle, connectClaude };

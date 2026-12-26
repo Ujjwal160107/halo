@@ -8,6 +8,7 @@ const dir = await mkdtemp(join(tmpdir(), "halo-"));
 await mkdir(join(dir, "project"));
 delete process.env.ELECTRON_RUN_AS_NODE;
 await runTests({
+  extensionTestsEnv: { CODEX_HOME: join(dir, "codex"), CLAUDE_CONFIG_DIR: join(dir, "claude") },
   vscodeExecutablePath: process.env.HALO_VSCODE,
   extensionDevelopmentPath: resolve("."),
   extensionTestsPath: resolve("dist/test/suite.js"),

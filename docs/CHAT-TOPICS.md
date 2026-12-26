@@ -1,6 +1,6 @@
 # Sidebar chat contract
 
-[Start with the frontend brief](FRONTEND.md). This is the target interface. Check [view.ts](../src/shared/view.ts) for the types available on your branch. If the chat fields are pending, use the example below in an isolated renderer with a local callback that records actions. Once integrated, use the shared types and the existing webview bridge.
+[Start with the frontend brief](FRONTEND.md). Both the production panel and the browser preview use [the shared message types](../src/shared/view.ts) and [the same topic list](../src/webview/topic-list.ts).
 
 ## Host to panel
 

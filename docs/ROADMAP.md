@@ -21,15 +21,20 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 - [x] Claude Code hooks, so lessons wait until Claude finishes
 - [x] Lessons on any concept, written from Claude's message and code
 - [x] Every written lesson checked against the code by Prism
-- [ ] Codex and Cursor connections
+- [x] Sidebar discovery for local Codex and connected Claude chats, including prompts before a response
+- [x] Selected topic explanations with Sarvam 105B and Prism
+- [x] Simulate the Chai Store orders fix at 10 and 100 orders and check the returned data
+- [x] [Checkpoint 2 answers and recording](checkpoints/checkpoint-2.md)
+- [ ] Submit through the Checkpoint 2 form linked in Discord by 11:59 PM on December 26
 
 ## Phase 3: production simulator (27 Dec)
 
-Goal: stop predicting what would happen and show it happening.
+Goal: extend the first orders simulator to show latency and concurrency.
 
-- [ ] Run the learner's function in an isolated process against a fake database that counts and delays calls
+- [ ] Add simulated database delays and compare the original code to the attempted fix
+- [ ] Evaluate Cursor chat support and Codex turn-completion hooks
 - [ ] Two incidents: slow orders page (N+1), last item sold twice (race condition)
-- [ ] Check fixes by behaviour, not only by reading the code
+- [ ] Extend behaviour checks beyond the orders example
 - [ ] Concepts: race condition, missing index, missing idempotency
 
 ## Phase 4: a mentor who knows you (28 Dec)

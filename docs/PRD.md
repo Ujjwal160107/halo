@@ -1,6 +1,6 @@
 # Halo: product requirements
 
-Status: approved direction, Phase 1 in build · Owner: Doublepacketmaggi · Hackathon ends 30 Dec 2026, 12 AM IST
+Status: Phase 2 · Checkpoint 2 · Owner: Doublepacketmaggi · Hackathon ends 30 Dec 2026, 12 AM IST
 
 ## 1. The problem
 
@@ -72,13 +72,24 @@ agent saves a file
 | F15 | Never show a written lesson that fails its check | Wrong lessons are dropped in tests |
 | F13 | Keep the API key in VS Code SecretStorage | Key never appears in settings, logs or the webview |
 
+### Phase 2 · December 26
+
+| ID | Requirement | Acceptance check |
+|---|---|---|
+| F16 | Offer topics before the agent produces code | Opening a trusted project’s sidebar surfaces a saved Codex prompt or connected Claude conversation. A recency fallback is labelled and switchable. |
+| F17 | Explain a selected topic without uploading the transcript | Send only catalog labels as chat context. Show the explanation after Prism accepts it. Mark examples as hypothetical in the prompt. |
+| F18 | Validate one real practice fix | For the bundled orders exercise, the saved copy must return correctly ordered rows and customer names with two calls on both 10 and 100 orders. Reject empty results. |
+| F19 | Demonstrate a working Sarvam product | Capture a 15-second Bulbul demonstration and document the product, learner experience and API connection. |
+
+Chat exploration is separate from graded code lessons. The learner picks a concept and receives a short explanation and prediction question. Opening the panel alone spends no credits.
+
 ### Later phases
 
 | Phase | Adds |
 |---|---|
-| 2 | Production simulator that runs the code, agent hooks, more concepts |
-| 3 | More Indian languages, prerequisite map, streaming voice |
-| 4 | Release, demo video, submission |
+| 3 | Extend simulation to timing and concurrent purchases, explore Cursor integration |
+| 4 | More Indian languages, prerequisite map, streaming voice |
+| 5 | Release, demo video, submission |
 
 See [ROADMAP.md](ROADMAP.md).
 
