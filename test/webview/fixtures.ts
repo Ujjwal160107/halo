@@ -1,4 +1,4 @@
-import type { LessonView, SarvamFailure, ViewState } from "../../src/shared/view";
+import type { Language, LessonView, SarvamFailure, ViewState } from "../../src/shared/view";
 import type { ChatState } from "../../src/webview/topic-state";
 
 /** Synthetic data only. Never paste a real chat here. */
@@ -18,11 +18,13 @@ export const ready: Ready = {
   ],
 };
 
-export const ANSWERS = {
+export const ANSWERS: Record<Language, string> = {
   english:
     "Redis can keep a copy of a recent result in memory, so your app does not ask the database for the same thing again.\n\nThe copy can go stale, which is why you give it an expiry time.\n\nWhich result in your app is read often but changes rarely?",
   hinglish:
     "Redis recent result ki ek copy memory mein rakhta hai, taaki app ko database se wahi cheez baar-baar na maangni pade.\n\nCopy purani ho sakti hai, isliye uska expiry time set karte hain.\n\nTumhare app mein kaunsa data baar-baar padha jaata hai par kam badalta hai?",
+  hindi:
+    "Redis recent result की एक copy memory में रखता है, ताकि app को database से वही चीज़ बार-बार न माँगनी पड़े।\n\nCopy पुरानी हो सकती है, इसलिए उसका expiry time set करते हैं।\n\nतुम्हारे app में कौनसा data बार-बार पढ़ा जाता है पर कम बदलता है?",
 };
 
 const base: PreviewState = {
@@ -97,6 +99,23 @@ const swallowed: LessonView = {
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
 
+/** The longest built-in question, to see Devanagari wrap at heading size. */
+const inHindi: LessonView = {
+  ...answered,
+  id: "demo-hindi",
+  question: "order table में 1000 rows हैं और customerId पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?",
+  turns: [
+    { who: "you", text: "शायद सारी, यानी १०००?" },
+    { who: "halo", text: "बिल्कुल सही। Schema में @@index([customerId]) जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है।" },
+  ],
+  challenge: {
+    title: "अब तुम try करो: 101 को 2 बना दो।",
+    body: "Sandbox इस file की safe copy है। असली code नहीं बदलेगा।",
+    goal: "Goal: सिर्फ़ 2 queries",
+    status: "ready",
+  },
+};
+
 const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 
 export const SCENARIOS: Record<string, PreviewState> = {
@@ -146,5 +165,6 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "lesson swallowed error": { ...base, chat: undefined, lesson: swallowed },
   "lesson, key rejected": { ...base, chat: undefined, lesson: answered, notice: "Sarvam did not accept the key. Add a new one.", noticeAboutKey: true },
   "lesson, no key": { ...base, chat: undefined, lesson, hasKey: false, notice: "Answering by voice needs a Sarvam key. You can type for now.", noticeAboutKey: true },
+  "lesson in Hindi": { ...base, chat: undefined, lesson: inHindi, waiting: 2, notice: "बोलकर जवाब देने के लिए Sarvam key चाहिए। तब तक type कर सकते हो।", noticeAboutKey: true },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

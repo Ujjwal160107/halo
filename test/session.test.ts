@@ -85,6 +85,28 @@ describe("without a key", () => {
     expect(server.calls).toEqual([]);
   });
 
+  it.each([
+    ["१०१", "बिल्कुल सही।"],
+    ["तो १००", "आधा सही है।"],
+    ["शायद 2", "अच्छा guess, पर देखो।"],
+    ["पता नहीं", "कोई बात नहीं, साथ में देखते हैं।"],
+  ])("grades %s in Hindi", async (answer, opener) => {
+    const t = setup({ key: false });
+    t.session.configure({ language: "hindi" });
+    t.change("orders.ts", orders);
+    await t.session.submit(answer);
+    expect(t.state.lesson!.turns[1]!.text).toBe(`${opener} Loop में findUnique हर order के लिए एक अलग query चलाता है। 100 orders मतलब total 101 queries। इसे N+1 problem कहते हैं।`);
+  });
+
+  it.each([["hinglish", "Pata nahi"], ["hindi", "पता नहीं"], ["english", "I don't know"]] as const)("says it does not know in %s", async (language, words) => {
+    const t = setup({ key: false });
+    t.session.configure({ language });
+    t.change("orders.ts", orders);
+    await t.session.reveal();
+    expect(t.state.lesson!.turns[0]!.text).toBe(words);
+    expect(t.state.lesson!.status).toBe("met");
+  });
+
   it("does not pretend to grade a free-form answer", async () => {
     const t = setup({ key: false });
     t.change("payments.ts", read("payments.ts"));
@@ -130,6 +152,24 @@ describe("with Sarvam", () => {
     expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("1 + 1 x 100 = 101 queries");
     // Hindi is spoken from Devanagari, with markdown removed.
     expect(bodyOf("/text-to-speech")).toMatchObject({ model: "bulbul:v4-flash", language_code: "hi-IN", text: expect.stringMatching(/^बिल्कुल सही। Loop में findUnique/) });
+  });
+
+  it("teaches in Hindi without the Roman script step", async () => {
+    const t = setup();
+    t.session.configure({ language: "hindi" });
+    t.change("orders.ts", orders);
+    expect(t.state.lesson!.question).toBe("100 orders load करने पर कितनी queries चलेंगी?");
+    await t.session.toggleMic();
+    await t.session.toggleMic();
+
+    expect(server.calls.map((c) => c.path)).toEqual(["/speech-to-text", "/v2/chat/completions", "/text-to-speech"]);
+    expect(server.calls[0]!.body).toMatch(/name="mode"\r\n\r\ncodemix/);
+    expect(server.calls[0]!.body).toMatch(/name="language_code"\r\n\r\nhi-IN/);
+    expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("Write it in Devanagari");
+    const said = "बिल्कुल सही। Loop में findUnique हर order के लिए चलता है, इसलिए 101 queries।";
+    expect(t.state.lesson!.turns[1]!.text).toBe(said);
+    expect(bodyOf("/text-to-speech")).toMatchObject({ language_code: "hi-IN", text: said });
+    expect(t.state.lesson!.status).toBe("understood");
   });
 
   it("asks Prism when the answer is not a number", async () => {

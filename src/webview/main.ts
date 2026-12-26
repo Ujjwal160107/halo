@@ -1,7 +1,7 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
-import { keyPrivacy, STRINGS } from "./strings";
+import { keyPrivacy, LANGUAGES, STRINGS } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -45,7 +45,7 @@ function keepReplyInView(change: () => void): void {
 
 function render(before: ViewState | undefined): void {
   const focused = (document.activeElement as HTMLElement | null)?.dataset.focus;
-  document.documentElement.lang = state.language === "english" ? "en" : "hi-Latn";
+  document.documentElement.lang = LANGUAGES[state.language].tag;
 
   top.replaceChildren(...renderTop());
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
@@ -89,8 +89,8 @@ function renderTop(): HTMLElement[] {
     "data-focus": "language",
     onchange: (event) => vscode.postMessage({ type: "language", language: (event.target as HTMLSelectElement).value as ViewState["language"] }),
   }) as HTMLSelectElement;
-  for (const [value, name] of [["hinglish", "Hinglish"], ["english", "English"]]) {
-    language.append(h("option", { value, selected: value === state.language }, name!));
+  for (const [value, { name }] of Object.entries(LANGUAGES)) {
+    language.append(h("option", { value, selected: value === state.language }, name));
   }
   const sound = iconButton(state.speakReplies ? "sound" : "muted", strings.sound, send({ type: "speakReplies", on: !state.speakReplies }), {
     "aria-pressed": String(state.speakReplies),

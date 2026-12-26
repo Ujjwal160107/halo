@@ -37,6 +37,7 @@ export interface Strings {
   you: string;
   more: (n: string) => string;
   each: (items: string) => string;
+  simulatedWait: (ms: number) => string;
   typed: string;
   becomes: string;
   race: {
@@ -69,6 +70,13 @@ interface TopicStrings {
   errors: Record<SarvamFailure, string>;
   retry: string;
 }
+
+/** The language menu, in order. `tag` tells screen readers and fonts what the words are in. */
+export const LANGUAGES: Record<Language, { name: string; tag: string }> = {
+  hinglish: { name: "Hinglish", tag: "hi-Latn" },
+  hindi: { name: "हिंदी", tag: "hi" },
+  english: { name: "English", tag: "en" },
+};
 
 export const STRINGS: Record<Language, Strings> = {
   hinglish: {
@@ -107,6 +115,7 @@ export const STRINGS: Record<Language, Strings> = {
     you: "You",
     more: (n) => `aur ${n}, dikhane ke liye bahut zyada`,
     each: (items) => `Agar itne ${items} hon`,
+    simulatedWait: (ms) => `Simulated DB wait, ek baar mein ek query, har query ${ms} ms.`,
     typed: "User ne likha",
     becomes: "Database ko mila",
     race: {
@@ -145,6 +154,81 @@ export const STRINGS: Record<Language, Strings> = {
       retry: "Try again",
     },
   },
+  hindi: {
+    listening: "सुन रहा हूँ…",
+    busy: { transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
+    placeholder: "अपना जवाब लिखो",
+    askMore: "और कुछ पूछो",
+    empty: "Code लिखते रहो। कुछ सीखने लायक दिखा तो बताऊँगा।",
+    emptyHint: "मैं JavaScript और TypeScript files देखता हूँ जब वे save होती हैं।",
+    agent: { working: "Agent काम कर रहा है। खत्म होते ही पूछूँगा।", reading: "देख रहा हूँ agent ने क्या बनाया…" },
+    connectedHint: "Coding agent से जुड़ा हूँ।",
+    connect: "Claude Code से जोड़ो",
+    written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
+    example: "Example try करो",
+    addKey: "Sarvam key डालो",
+    addKeyHint: "बोलकर बात करने के लिए",
+    keyShares: "Key के बिना सब local है। Key के साथ function, जवाब और topic names Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Dynamic Topics चालू करो तो चुनी हुई chat के 1,200 characters तक भी जाते हैं। Filter कुछ secrets miss कर सकता है।",
+    keySharesAgent: "जुड़े हुए agent (Claude Code या Codex) का आखिरी message और बदला हुआ code भी जा सकता है।",
+    reveal: "पता नहीं, समझाओ",
+    next: "अगला lesson",
+    finish: "Lesson खत्म करो",
+    waiting: (n) => (n === 1 ? "1 lesson और है" : `${n} lessons और हैं`),
+    before: (n) => `पहले ${n}`,
+    steps: "तुम कहाँ तक पहुँचे",
+    skip: "अभी छोड़ो",
+    skipFix: "Fix छोड़ो",
+    sandbox: "Sandbox में fix try करो",
+    openAgain: "Sandbox फिर से खोलो",
+    saveToCheck: "Sandbox में code बदलो और file save करो। Save होते ही मैं check करूँगा।",
+    hear: "सवाल सुनो",
+    speak: "बोलकर जवाब दो",
+    stop: "हो गया",
+    speaking: "बोल रहा हूँ…",
+    hush: "आवाज़ रोको",
+    send: "भेजो",
+    you: "तुम",
+    more: (n) => `और ${n}, दिखाने के लिए बहुत ज़्यादा`,
+    each: (items) => `अगर इतने ${items} हों`,
+    simulatedWait: (ms) => `Simulated DB wait, एक बार में एक query, हर query ${ms} ms।`,
+    typed: "User ने लिखा",
+    becomes: "Database को मिला",
+    race: {
+      title: "एक packet, दो buyers", unsafe: "अलग steps", atomic: "एक atomic update",
+      read: n => `ने stock ${n} पढ़ा`, write: n => `ने stock ${n} लिखा`, confirm: "का order पक्का हुआ",
+      summary: (stock, count) => `${count} order confirm ${count === 1 ? "हुआ" : "हुए"}। Stock बचा ${stock}।`,
+    },
+    path: { fails: "अगर यह fail हो जाए", lost: "Error यहीं गायब हो जाता है", next: "यह फिर भी चलता है, जैसे सब ठीक हो" },
+    showCode: "Editor में दिखाओ",
+    replaceKey: "Key बदलो",
+    status: { met: "देखा", understood: "समझा", practised: "खुद किया" },
+    learned: "अब तक",
+    sound: "Halo की आवाज़",
+    topics: {
+      title: "Chat के topics",
+      question: "ये topics दिखे। क्या समझना चाहोगे?",
+      match: { terminal: "चालू terminal", title: "खुले tab से match हुई", recent: "सबसे recent chat", chosen: "तुमने चुनी" },
+      switcher: "Chat बदलो",
+      refresh: "Chats refresh करो",
+      needsKey: "समझाने के लिए Sarvam key चाहिए। Topic चुनो, फिर key डालो।",
+      explaining: (topic) => `${topic} समझाने की तैयारी…`,
+      generated: "AI ने बनाया। गलती हो सकती है।",
+      unavailable: {
+        restricted: { title: "पहले इस folder को trust करो।", hint: "उसके बाद ही मैं यहाँ की chats देख सकता हूँ। तब तक example try करो।" },
+        loading: { title: "Recent chats देख रहा हूँ…", hint: "यह तुम्हारे computer पर ही होता है।" },
+        empty: { title: "अभी कोई topic नहीं दिखा।", hint: "अपने coding assistant से कुछ पूछो, फिर refresh करो।" },
+        failed: { title: "Chats पढ़ नहीं पाया।", hint: "Refresh करके फिर try करो।" },
+      },
+      errors: {
+        key: "Sarvam ने key accept नहीं की। नई key डालो, फिर try करो।",
+        credits: "Sarvam credits खत्म हो गए। Credits add करो या दूसरी key डालो।",
+        busy: "Sarvam अभी busy है। थोड़ी देर में फिर try करो।",
+        offline: "Internet नहीं मिल रहा। Connection देखो, फिर try करो।",
+        rejected: "इस जवाब को verify नहीं कर पाया, इसलिए नहीं दिखाया। फिर try करो।",
+      },
+      retry: "फिर try करो",
+    },
+  },
   english: {
     listening: "Listening…",
     busy: { transcribing: "Working out what you said…", thinking: "Thinking…" },
@@ -181,6 +265,7 @@ export const STRINGS: Record<Language, Strings> = {
     you: "You",
     more: (n) => `and ${n} more, too many to draw`,
     each: (items) => `If there are this many ${items}`,
+    simulatedWait: (ms) => `Simulated DB wait at ${ms} ms per query, one at a time.`,
     typed: "The user types",
     becomes: "The database receives",
     race: {

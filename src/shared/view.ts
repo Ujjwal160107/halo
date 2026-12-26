@@ -1,6 +1,6 @@
 /** The whole contract between the extension host and the panel. */
 
-export type Language = "hinglish" | "english";
+export type Language = "hinglish" | "hindi" | "english";
 export type Verdict = "correct" | "partial" | "incorrect" | "unsure" | "ungraded";
 /** In the order a learner reaches them. */
 export const CONCEPT_STEPS = ["met", "understood", "practised"] as const;
