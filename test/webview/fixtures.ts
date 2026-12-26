@@ -72,7 +72,7 @@ export const answered: LessonView = {
 export const fixed: LessonView = {
   ...answered,
   status: "practised",
-  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], before: unfixed },
+  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], originalRows: unfixed },
   challenge: { ...answered.challenge!, status: "fixed", message: "That works. 2 queries, however many orders there are." },
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };

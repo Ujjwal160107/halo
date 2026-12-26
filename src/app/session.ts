@@ -59,6 +59,8 @@ export class Session {
   private recording?: Recording;
   /** Changes whenever the learner moves on, so late replies can be recognised and dropped. */
   private epoch = 0;
+  /** Changes whenever a clip is asked for or silenced, so one that is still loading can be dropped. */
+  private clip = 0;
 
   constructor(
     private readonly host: Host,
@@ -103,7 +105,7 @@ export class Session {
 
   configure(settings: Partial<Settings>): void {
     this.settings = { ...this.settings, ...settings };
-    if (settings.speakReplies === false) this.host.silence();
+    if (settings.speakReplies === false) this.silence();
     if (settings.hasKey) this.notice = undefined;
     this.render();
   }
@@ -143,7 +145,7 @@ export class Session {
     const active = this.active;
     const learner = text.trim();
     if (!active || !learner || this.activity === "thinking") return;
-    this.host.silence();
+    this.silence();
     this.notice = undefined;
     active.turns.push({ who: "you", text: learner, seconds });
     const epoch = ++this.epoch;
@@ -161,7 +163,7 @@ export class Session {
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });
     this.notice = reply.notice;
     this.setActivity("idle");
-    if (reply.line) await this.say(reply.line, epoch);
+    if (reply.line && this.settings.speakReplies) await this.say(reply.line);
   }
 
   /** The learner would rather see the answer than guess. */
@@ -171,7 +173,7 @@ export class Session {
   }
 
   async hear(): Promise<void> {
-    if (this.active) await this.say(this.context(this.active).lesson.question, this.epoch, true);
+    if (this.active) await this.say(this.context(this.active).lesson.question);
   }
 
   async toggleMic(): Promise<void> {
@@ -182,7 +184,7 @@ export class Session {
       return this.setActivity("idle");
     }
     if (!this.active || this.activity !== "idle") return;
-    this.host.silence();
+    this.silence();
     this.notice = undefined;
     if (!this.settings.hasKey) {
       this.notice = NOTICES[this.settings.language].voiceNeedsKey;
@@ -208,16 +210,11 @@ export class Session {
   async openSandbox(): Promise<void> {
     const active = this.active;
     if (!active?.answered || active.finding.written) return;
-    const { language } = this.settings;
-    try {
-      await this.host.openSandbox(active.finding);
-    } catch {
-      if (this.active !== active) return;
-      this.notice = NOTICES[language].sandboxFailed;
-      return this.render();
-    }
-    this.notice = undefined;
-    if (active.challenge !== "fixed") active.challenge = "open";
+    const opened = await this.host.openSandbox(active.finding).then(() => true, () => false);
+    // They moved on while it was opening, so the notice now belongs to another lesson.
+    if (this.active !== active) return;
+    this.notice = opened ? undefined : NOTICES[this.settings.language].sandboxFailed;
+    if (opened && active.challenge !== "fixed") active.challenge = "open";
     this.render();
   }
 
@@ -247,6 +244,7 @@ export class Session {
 
   dispose(): void {
     this.epoch++;
+    this.clip++;
     discard(this.recording);
   }
 
@@ -259,7 +257,7 @@ export class Session {
 
   private start(finding: Finding | undefined): void {
     this.epoch++;
-    this.host.silence();
+    this.silence();
     discard(this.recording);
     this.recording = undefined;
     this.activity = "idle";
@@ -316,12 +314,16 @@ export class Session {
     this.setActivity("idle");
   }
 
-  private async say(line: Line, epoch: number, asked = false): Promise<void> {
-    const wanted = () => asked || this.settings.speakReplies;
-    if (!wanted()) return;
+  private async say(line: Line): Promise<void> {
+    const clip = ++this.clip;
     const audio = await this.mentor.speak(line, this.settings.language);
-    // They may have turned sound off while the clip was on its way.
-    if (audio && wanted() && epoch === this.epoch && this.activity === "idle") this.host.play(audio);
+    if (audio && clip === this.clip && this.activity === "idle") this.host.play(audio);
+  }
+
+  /** Stops the clip that is playing, and any that is still loading. */
+  private silence(): void {
+    this.clip++;
+    this.host.silence();
   }
 
   private context(active: Active): Context {
@@ -377,7 +379,7 @@ export class Session {
 }
 
 function withFix(picture: Lesson["picture"], fixed: CallRow[] | undefined): Lesson["picture"] {
-  return picture?.kind === "calls" && fixed ? { ...picture, rows: fixed, before: picture.rows } : picture;
+  return picture?.kind === "calls" && fixed ? { ...picture, rows: fixed, originalRows: picture.rows } : picture;
 }
 
 /** Closes a microphone nobody is waiting for. What it heard, and any failure, no longer matter. */

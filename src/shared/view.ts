@@ -13,8 +13,8 @@ export type SarvamFailure = "key" | "credits" | "busy" | "offline" | "rejected";
 export const RECORDING_LIMIT_SECONDS = 28;
 
 export type Picture =
-  /** Calls that run once, and calls that run again for every item. `before` holds the original ones once the learner has fixed it. */
-  | { kind: "calls"; rows: CallRow[]; before?: CallRow[]; unit: string; items: string; sampleSize: number }
+  /** Calls that run once, and calls that run again for every item. `originalRows` is set once the learner has fixed it. */
+  | { kind: "calls"; rows: CallRow[]; originalRows?: CallRow[]; unit: string; items: string; sampleSize: number }
   /** What a string turns into when someone types something hostile. */
   | { kind: "query"; caption: string; before: string; injected: string; after: string };
 

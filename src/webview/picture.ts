@@ -27,7 +27,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
   const fresh = drawn !== key;
   drawn = key;
   const total = totalCalls(picture.rows, size);
-  const before = totalCalls(picture.before ?? picture.rows, size);
+  const before = totalCalls(picture.originalRows ?? picture.rows, size);
 
   const rows = picture.rows.map((row) => {
     const count = row.repeats ? size : 1;

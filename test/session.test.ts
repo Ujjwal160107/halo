@@ -56,7 +56,7 @@ describe("without a key", () => {
     await t.session.submit("101");
     expect(t.state.lesson!.turns[1]!.text).toMatch(/^Bilkul sahi\. Loop mein findUnique/);
     expect(t.state.lesson!.picture).toBeDefined();
-    expect(t.state.lesson!.picture).not.toHaveProperty("before");
+    expect(t.state.lesson!.picture).not.toHaveProperty("originalRows");
     expect(t.state.lesson!.status).toBe("understood");
     expect(t.log.notes.map((n) => n.text)).toEqual(["runs once", "runs for every order"]);
     expect(t.progress["n-plus-one"]!.status).toBe("understood");
@@ -73,7 +73,7 @@ describe("without a key", () => {
         { line: 6, label: "order", repeats: false },
         { line: 13, label: "customer", repeats: false },
       ],
-      before: [{ repeats: false }, { repeats: true }],
+      originalRows: [{ repeats: false }, { repeats: true }],
     });
     expect(t.state.lesson!.status).toBe("practised");
     expect(t.progress["n-plus-one"]!.status).toBe("practised");
@@ -214,22 +214,53 @@ it("cancels when the mic is stopped before it has opened", async () => {
   expect(t.state).toMatchObject({ activity: "idle", lesson: { turns: [] } });
 });
 
-describe("turning sound off while a clip is being fetched", () => {
-  async function played(ask: (t: ReturnType<typeof setup>) => Promise<void>) {
+describe("a clip that is still being fetched", () => {
+  function fetching() {
     const t = setup({ key: false });
-    let deliver!: (audio: string) => void;
-    t.mentor.speak = () => new Promise((resolve) => (deliver = resolve));
+    const deliver: ((audio: string) => void)[] = [];
+    t.mentor.speak = () => new Promise((resolve) => deliver.push(resolve));
     t.change("orders.ts", orders);
-    const asked = ask(t);
-    await vi.waitUntil(() => deliver);
-    t.session.configure({ speakReplies: false });
-    deliver("clip");
-    await asked;
-    return t.log.played;
+    return { ...t, deliver, change: t.change };
   }
 
-  it("keeps a reply quiet", async () => expect(await played((t) => t.session.submit("101"))).toEqual([]));
-  it("still plays a question the learner asked to hear", async () => expect(await played((t) => t.session.hear())).toEqual(["clip"]));
+  it("stays quiet when sound is turned off, whoever asked for it", async () => {
+    const asks = [(t: ReturnType<typeof fetching>) => t.session.submit("101"), (t: ReturnType<typeof fetching>) => t.session.hear()];
+    for (const ask of asks) {
+      const t = fetching();
+      const asked = ask(t);
+      await vi.waitUntil(() => t.deliver.length === 1);
+      t.session.configure({ speakReplies: false });
+      t.deliver[0]!("clip");
+      await asked;
+      expect(t.log.played).toEqual([]);
+    }
+  });
+
+  it("gives way to a newer one, even if it arrives last", async () => {
+    const t = fetching();
+    const asked = [t.session.hear(), t.session.hear()];
+    t.deliver[1]!("second");
+    t.deliver[0]!("first");
+    await Promise.all(asked);
+    expect(t.log.played).toEqual(["second"]);
+  });
+
+  it("does not play over a recording", async () => {
+    const t = fetching();
+    t.session.configure({ hasKey: true });
+    await t.session.toggleMic();
+    const asked = t.session.hear();
+    t.deliver[0]!("clip");
+    await asked;
+    expect(t.log.played).toEqual([]);
+  });
+});
+
+it("plays the question on request even when replies are silent", async () => {
+  const t = setup({ speak: false });
+  t.change("orders.ts", orders);
+  await t.session.hear();
+  expect(t.log.played).toEqual(["UklGRg=="]);
 });
 
 it("says so when the sandbox cannot open, and lets the learner try again", async () => {
@@ -244,6 +275,23 @@ it("says so when the sandbox cannot open, and lets the learner try again", async
   await t.session.openSandbox();
   expect(t.state.notice).toBeUndefined();
   expect(t.state.lesson!.challenge!.status).toBe("open");
+});
+
+it("leaves the next lesson's notice alone when a sandbox opens late", async () => {
+  const t = setup({ key: false });
+  let open!: () => void;
+  t.host.openSandbox = () => new Promise((resolve) => (open = resolve));
+  t.change("orders.ts", orders);
+  t.change("payments.ts", read("payments.ts"));
+  await t.session.submit("101");
+  const opening = t.session.openSandbox();
+  t.session.next();
+  t.session.couldNotRead("busy");
+  const { notice } = t.state;
+  open();
+  await opening;
+  expect(notice).toBeDefined();
+  expect(t.state.notice).toBe(notice);
 });
 
 describe("the queue", () => {
