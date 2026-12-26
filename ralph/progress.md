@@ -21,3 +21,9 @@ Registered a bilingual Prisma-style race lesson. Review caught unreachable fixes
 ## HALO-304 · Make the last-item race interactive
 
 Added the VS Code exercise and bilingual unsafe and atomic comparison after answering. Review approved. 16 focused tests, 166 full tests, 650 browser checks, VS Code and VSIX passed. Reopening an active lesson preserves its current answer.
+
+## HALO-305 · Verify last-item fixes by behaviour
+
+The stock practice copy now runs against competing buyers, empty stock and enough stock. `core/exercises.ts` lists runnable exercises and `core/scenarios/` holds their fake databases. Where a copy can run, behaviour decides, so correct shapes the syntax check does not know also pass. Review caught an old practice result shown over a later fix to the original file. Fixed with two regression tests and reapproved. 191 tests, 650 browser checks and the VS Code suite passed (the VS Code suite ran before the review fixes).
+
+Known limits: one fixed schedule and no database errors. After a restart, a copy fixed in a shape the syntax check does not know reopens solved instead of starting over. Set CHROME=/usr/bin/google-chrome-stable for the browser checks on this machine.

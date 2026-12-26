@@ -24,6 +24,13 @@ Hackathon.
 | SQL injection | User input joined into a query string |
 | Swallowed error | An empty `catch` |
 | Waiting one by one | `await fetch` inside a loop |
+| Race condition | Reading a product and writing its stale stock minus one to the same record |
+
+## Try the last-item race
+
+Run **Halo: Try the Last Item Race** from the VS Code command palette. Predict how many writes can succeed when two shoppers read the same stock of one. Switch between the two schedules after answering. Both can end with zero stock, so compare the number of confirmations.
+
+In the practice copy, use one conditional `updateMany` with `where: { id, stock: { gt: 0 } }` and `data: { stock: { decrement: 1 } }`. Confirm the purchase only when the returned count is one. The exercise uses simulated inventory. On project files Halo looks for a narrow Prisma-style `findUnique` and `update` pattern in one block. It cannot infer all transaction or locking guarantees.
 
 ## Learn from a chat
 
@@ -89,7 +96,7 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 | Transliterate | Shows spoken Hindi in Roman script |
 | Bulbul v4 Flash | Speaks |
 
-For the four built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
+For the built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
 Halo drops an explanation that contains a number it cannot account for.
 
 ## Privacy
@@ -108,7 +115,7 @@ Halo drops an explanation that contains a number it cannot account for.
 Every
 Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
 Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
-It checks 10 and 100 orders, repeated buyers and two database calls per run. Other exercises use static checks.
+It checks 10 and 100 orders, repeated buyers and two database calls per run. The last-item exercise checks concurrent purchases against a simulated inventory. Other exercises use static checks.
 The simulator needs a VS Code extension host with Node’s TypeScript stripping support.
 
 ## Team

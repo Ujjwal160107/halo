@@ -6,6 +6,7 @@ import { Session, type Host, type Settings, type Store } from "../app/session";
 import { regionsOf, type AgentTurn } from "../core/agent-turn";
 import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
+import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
 import { SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
@@ -17,7 +18,7 @@ import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
 import { startRecording } from "./recorder";
 import { TopicPicker, type ChatFocus } from "./topic-picker";
-import { verifyOrders } from "./simulator";
+import { verifyExercise } from "./simulator";
 import { Sandbox } from "./sandbox";
 
 const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
@@ -78,11 +79,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
     openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
     verifyPractice: (finding, source) => {
-      const example = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services/orders.ts");
-      if (finding.file === nameOf(example) && finding.scopeName === "getRecentOrders" && finding.conceptId === "n-plus-one") {
-        return verifyOrders(source);
-      }
-      return undefined;
+      const exercise = exerciseFor(finding, (file) => nameOf(vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services", file)));
+      return exercise && { exercise, result: verifyExercise(exercise, source) };
     },
     record: startRecording,
   };

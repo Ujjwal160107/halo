@@ -44,7 +44,7 @@
       "Run the practice copy of the bundled checkout against isolated fake inventory with competing buyers, empty stock and sufficient stock.",
       "Only pass correct purchase outcomes. Reject stale writes, false success, deletion and unsupported code. Keep orders verification working. Test simulator and VS Code integration."
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "HALO-306",

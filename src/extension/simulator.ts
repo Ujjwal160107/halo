@@ -1,8 +1,8 @@
 import { fork } from "node:child_process";
 import { join } from "node:path";
-import type { Simulation } from "../core/simulate-orders";
+import type { ExerciseId, Simulation } from "../core/exercises";
 
-export function verifyOrders(source: string): Promise<Simulation> {
+export function verifyExercise(exercise: ExerciseId, source: string): Promise<Simulation> {
   return new Promise<Simulation>((resolve) => {
     if (source.length > 40000) return resolve("unsupported");
     const child = fork(join(__dirname, "simulator-child.js"), [], {
@@ -17,6 +17,6 @@ export function verifyOrders(source: string): Promise<Simulation> {
     child.once("message", result => finish(result === "passed" || result === "incorrect" ? result : "unsupported"));
     child.once("error", () => finish("unsupported"));
     child.once("exit", () => finish("unsupported"));
-    child.send(source);
+    child.send({ exercise, source });
   }).catch(() => "unsupported" as const);
 }

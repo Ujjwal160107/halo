@@ -34,8 +34,8 @@ Goal: extend the first orders simulator to show latency and concurrency.
 
 - [x] Compare estimated serial database wait before and after a fix at 10, 100 and 1,000 items (10 ms per query)
 - [ ] Evaluate Cursor chat support
-- [ ] Two incidents: slow orders page (N+1), last item sold twice (race condition)
-- [ ] Extend behaviour checks beyond the orders example
+- [x] Two incidents: slow orders page (N+1), last item sold twice (race condition)
+- [x] Extend behaviour checks beyond the orders example
 - [ ] Concepts: race condition, missing index, missing idempotency
 
 ## Phase 4: a mentor who knows you (28 Dec)
