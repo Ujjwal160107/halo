@@ -1,4 +1,4 @@
-import type { FromView, LessonView, ToView, Turn, ViewState } from "../shared/view";
+import type { ConceptStatus, FromView, LessonView, ToView, Turn, ViewState } from "../shared/view";
 import { h, icon } from "./dom";
 import { renderPicture } from "./picture";
 import { STRINGS } from "./strings";
@@ -182,7 +182,8 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
     return parts;
   }
   if (lesson.picture) parts.push(renderPicture(lesson.picture, state.language, lesson.id));
-  parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton("primary")));
+  parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton("primary"), waitingNote()));
+  parts.push(...renderSteps(lesson));
   return parts;
 }
 
@@ -193,7 +194,33 @@ function renderTurn(turn: Turn): HTMLElement {
 }
 
 const nextButton = (style: string) =>
-  h("button", { class: style, "data-focus": "next", onclick: send({ type: "next" }) }, STRINGS[state.language].next);
+  h("button", { class: style, "data-focus": "next", onclick: send({ type: "next" }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
+
+const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
+
+const STEPS: ConceptStatus[] = ["met", "understood", "practised"];
+
+/** Where the learner has got to with this concept. The tick marks say it without colour. */
+function renderSteps(lesson: LessonView): HTMLElement[] {
+  const status = state.progress.find((p) => p.title === lesson.title)?.status;
+  if (!status) return [];
+  const strings = STRINGS[state.language];
+  const reached = STEPS.indexOf(status);
+  return [
+    h(
+      "section",
+      { class: "steps" },
+      h("p", { class: "label" }, lesson.title),
+      h(
+        "ol",
+        { "aria-label": strings.steps },
+        ...STEPS.map((step, i) =>
+          h("li", { class: i <= reached && "reached", "aria-current": i === reached && "step" }, i <= reached && icon("check"), strings.status[step]),
+        ),
+      ),
+    ),
+  ];
+}
 
 function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLElement {
   const strings = STRINGS[state.language];
@@ -211,7 +238,7 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
         ? nextButton("primary")
         : h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), started ? strings.openAgain : strings.sandbox),
       !fixed && h("span", { class: "goal" }, challenge.goal),
-      !fixed && nextButton("link"),
+      fixed ? waitingNote() : nextButton("link"),
     ),
   );
 }

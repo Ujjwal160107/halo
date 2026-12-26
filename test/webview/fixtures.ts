@@ -1,4 +1,4 @@
-import type { ViewState } from "../../src/shared/view";
+import type { LessonView, ViewState } from "../../src/shared/view";
 import type { ChatState } from "../../src/webview/topic-list";
 
 /** Synthetic data only. Never paste a real chat here. */
@@ -36,7 +36,7 @@ const base: PreviewState = {
   chat: ready,
 };
 
-const lesson: ViewState["lesson"] = {
+const lesson: LessonView = {
   id: "demo-lesson",
   title: "N+1 queries",
   file: "src/services/orders.ts",
@@ -49,6 +49,30 @@ const lesson: ViewState["lesson"] = {
   ],
   answered: false,
 };
+
+/** The lesson once it has been answered, and once the learner's fix has been checked. */
+const orders = { line: 6, label: "orders", repeats: false };
+export const answered: LessonView = {
+  ...lesson,
+  answered: true,
+  turns: [
+    { who: "you", text: "One for the orders, then one each. So 101?" },
+    { who: "halo", text: "Exactly right. findUnique runs again for every order. This is called the N+1 problem." },
+  ],
+  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 14, label: "customers", repeats: true }] },
+  challenge: {
+    title: "Your turn: make 101 into 2.",
+    body: "The sandbox is a safe copy of this file. Your code will not change.",
+    goal: "Goal: 2 queries",
+    status: "ready",
+  },
+};
+export const fixed: LessonView = {
+  ...answered,
+  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }] },
+  challenge: { ...answered.challenge!, status: "fixed", message: "That works. 2 queries, however many orders there are." },
+};
+const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", written: true, picture: undefined, challenge: undefined };
 
 const failed = (error: string): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 
@@ -79,4 +103,7 @@ export const SCENARIOS: Record<string, PreviewState> = {
   failed: { ...base, chat: { status: "failed" } },
   "no folder": { ...base, chat: undefined },
   lesson: { ...base, lesson },
+  "lesson answered": { ...base, chat: undefined, lesson: answered, waiting: 2, progress: [{ title: "N+1 queries", status: "understood" }] },
+  "lesson fixed": { ...base, chat: undefined, lesson: fixed, waiting: 2, progress: [{ title: "N+1 queries", status: "practised" }] },
+  "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

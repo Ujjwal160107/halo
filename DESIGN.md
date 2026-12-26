@@ -60,6 +60,10 @@ summarised in words, so a tick always equals exactly one trip.
 only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
 one row above it.
 
+**Before and after.** When a fix changes the total, the old total stays beside it in words ("pehle 101"). It is never yellow.
+
+**Steps.** Dekha, samjha, khud kiya. Each step reached gets a tick mark. No points, streaks or celebration.
+
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 

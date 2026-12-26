@@ -16,6 +16,10 @@ interface Strings {
   addKeyHint: string;
   reveal: string;
   next: string;
+  finish: string;
+  waiting: (n: number) => string;
+  before: (n: string) => string;
+  steps: string;
   skip: string;
   sandbox: string;
   openAgain: string;
@@ -68,6 +72,10 @@ export const STRINGS: Record<Language, Strings> = {
     addKeyHint: "Bolkar baat karne ke liye",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
+    finish: "Finish lesson",
+    waiting: (n) => (n === 1 ? "1 lesson aur hai" : `${n} lessons aur hain`),
+    before: (n) => `pehle ${n}`,
+    steps: "Tum kahan tak pahunche",
     skip: "Skip",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
@@ -126,6 +134,10 @@ export const STRINGS: Record<Language, Strings> = {
     addKeyHint: "To talk out loud",
     reveal: "I don't know, explain it",
     next: "Next lesson",
+    finish: "Finish lesson",
+    waiting: (n) => `${n} more ${n === 1 ? "lesson" : "lessons"} waiting`,
+    before: (n) => `was ${n}`,
+    steps: "How far you have got",
     skip: "Skip",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",

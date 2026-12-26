@@ -4,7 +4,7 @@
  */
 import { STRINGS } from "../../src/webview/strings";
 import { createTopicList, type ChatState } from "../../src/webview/topic-list";
-import { ANSWERS, SCENARIOS, ready, type PreviewState } from "./fixtures";
+import { ANSWERS, SCENARIOS, fixed, ready, type PreviewState } from "./fixtures";
 
 type Message = { type: string; id?: string; topic?: string; language?: PreviewState["language"]; on?: boolean };
 
@@ -50,7 +50,12 @@ function receive(message: Message): void {
     setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } as ChatState }), 900);
   } else if (message.type === "addKey") show({ hasKey: true });
   else if (message.type === "connect") show({ agent: "ready" });
-  else if (message.type === "example") show({ lesson: SCENARIOS.lesson!.lesson });
+  else if (message.type === "sandbox") {
+    const { lesson } = state;
+    show({ lesson: { ...lesson!, challenge: { ...lesson!.challenge!, status: "open" } } });
+    // As if the learner fixed the copy and saved it.
+    setTimeout(() => show({ lesson: fixed, progress: [{ title: fixed.title, status: "practised" }] }), 900);
+  } else if (message.type === "example") show({ lesson: SCENARIOS.lesson!.lesson });
 }
 
 Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, scenarios: SCENARIOS } });
