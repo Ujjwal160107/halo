@@ -1,6 +1,6 @@
-import type { AgentStatus, Language } from "../shared/view";
+import { isKeyProblem, type AgentStatus, type Language } from "../shared/view";
 import { h, icon, iconButton, speech } from "./dom";
-import { STRINGS } from "./strings";
+import { STRINGS, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 
 /*
@@ -30,6 +30,7 @@ export interface TopicList {
 
 export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void): TopicList {
   let view: TopicView;
+  let strings: Strings;
   let open = false;
   let shownResult = "";
 
@@ -55,33 +56,34 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
 
   function update(next: TopicView): void {
     const lessonJustOpened = next.lessonOpen && !view?.lessonOpen;
+    const languageChanged = next.language !== view?.language;
     view = next;
+    strings = STRINGS[view.language];
     const { chat, lessonOpen } = view;
-    const strings = STRINGS[view.language].topics;
     const focused = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
     const scroller = lessonOpen ? body : element;
     const scrollTop = scroller.scrollTop;
 
     element.hidden = !chat;
     element.classList.toggle("compact", lessonOpen);
-    element.setAttribute("aria-label", strings.title);
-    if (!chat) return;
+    element.setAttribute("aria-label", strings.topics.title);
     if (lessonJustOpened) open = false;
+    if (!chat) return;
 
     const screen = screenFor(chat);
     const topics = screen.kind === "topics" ? screen : undefined;
     const request = topics?.request;
-    toggle.replaceChildren(icon("chevron"), h("span", {}, strings.title), h("span", { class: "label" }, request?.topic ?? topics?.chat.labels.join(", ")));
+    toggle.replaceChildren(icon("chevron"), h("span", {}, strings.topics.title), h("span", { class: "label" }, request?.topic ?? topics?.chat.labels.join(", ")));
     head.replaceChildren(...(screen.kind === "topics" ? renderTopics(screen) : renderUnavailable(screen.kind)));
     foot.replaceChildren(...(topics && request?.status === "failed" ? [renderRetry(topics.chat.id, request)] : []), ...(lessonOpen ? [] : renderFoot(screen.kind)));
-    const message = screen.kind === "topics" ? "" : strings.unavailable[screen.kind].title;
+    const message = screen.kind === "topics" ? "" : strings.topics.unavailable[screen.kind].title;
     if (status.textContent !== message) status.textContent = message;
     showOpen();
 
-    const resultKey = JSON.stringify([view.language, topics?.chat.id, request]);
+    const resultKey = JSON.stringify([topics?.chat.id, request]);
     const resultChanged = resultKey !== shownResult;
-    if (resultChanged) {
-      shownResult = resultKey;
+    shownResult = resultKey;
+    if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
     }
 
@@ -110,18 +112,17 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   }
 
   function renderUnavailable(kind: Exclude<Screen["kind"], "topics">): HTMLElement[] {
-    const strings = STRINGS[view.language].topics;
-    const { title, hint } = strings.unavailable[kind];
+    const { title, hint } = strings.topics.unavailable[kind];
     // Refresh stays put while it works, so keyboard focus does too.
-    const parts = kind === "loading" ? [renderSource(strings.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
+    const parts = kind === "loading" ? [renderSource(strings.topics.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
     if (kind === "empty" || kind === "failed") {
-      parts.push(h("div", { class: "choices" }, button(view.lessonOpen ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.refresh)));
+      parts.push(h("div", { class: "choices" }, button(view.lessonOpen ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
     }
     return parts;
   }
 
   function renderSource(label: Node | string, refreshing: boolean): HTMLElement {
-    const { refresh } = STRINGS[view.language].topics;
+    const { refresh } = strings.topics;
     return h(
       "div",
       { class: "chat-source" },
@@ -134,16 +135,15 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   }
 
   function renderTopics({ chat, chats, match, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
-    const strings = STRINGS[view.language].topics;
     const waiting = request?.status === "waiting";
-    const why = match === "recent" ? `${strings.match.recent}, ${chatTime(chat.modified)}` : strings.match[match];
+    const why = match === "recent" ? `${strings.topics.match.recent}, ${chatTime(chat.modified)}` : strings.topics.match[match];
     return [
       renderSource(h("span", {}, h("b", {}, SOURCES[chat.source]), ` · ${why}`), false),
       chats.length > 1 && renderSwitcher(chat, chats),
-      renderHeading(strings.question, view.hasKey ? undefined : strings.needsKey),
+      renderHeading(strings.topics.question, view.hasKey ? undefined : strings.topics.needsKey),
       h(
         "ul",
-        { class: "topic-choices", "aria-label": strings.title },
+        { class: "topic-choices", "aria-label": strings.topics.title },
         ...chat.labels.map((label, index) => {
           const picked = label === request?.topic;
           return h(
@@ -170,11 +170,10 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   }
 
   function renderSwitcher(current: ChatSummary, chats: ChatSummary[]): HTMLElement {
-    const strings = STRINGS[view.language].topics;
     const select = h(
       "select",
       {
-        "aria-label": strings.switcher,
+        "aria-label": strings.topics.switcher,
         "data-focus": "chat-switcher",
         onchange: (event) => send({ type: "selectChat", id: (event.target as HTMLSelectElement).value }),
       },
@@ -188,34 +187,31 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   }
 
   function renderResult(request: Request): HTMLElement[] {
-    const strings = STRINGS[view.language].topics;
     switch (request.status) {
       case "waiting":
-        return [h("p", { class: "label" }, strings.explaining(request.topic))];
+        return [h("p", { class: "label" }, strings.topics.explaining(request.topic))];
       case "answered":
-        return [h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer), h("p", { class: "label" }, strings.generated)];
+        return [h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer), h("p", { class: "label" }, strings.topics.generated)];
       case "failed":
-        return [h("p", {}, strings.errors[request.error])];
+        return [h("p", {}, strings.topics.errors[request.error])];
     }
   }
 
   function renderRetry(id: string, { topic, error }: Extract<Request, { status: "failed" }>): HTMLElement {
-    const strings = STRINGS[view.language].topics;
-    const keyTrouble = error === "key" || error === "credits";
+    const keyTrouble = isKeyProblem(error);
     return h(
       "div",
       { class: "choices" },
-      keyTrouble && button("secondary", "key", { type: "addKey" }, strings.replaceKey),
+      keyTrouble && button("secondary", "key", { type: "addKey" }, strings.topics.replaceKey),
       h(
         "button",
         { type: "button", class: keyTrouble ? "link" : "secondary", "data-focus": "chat-retry", onclick: () => explain(id, topic) },
-        strings.retry,
+        strings.topics.retry,
       ),
     );
   }
 
   function renderFoot(kind: Screen["kind"]): HTMLElement[] {
-    const strings = STRINGS[view.language];
     const working = strings.agent[view.agent];
     // With no trusted workspace the example is the only thing to do, so it gets the light.
     const example = button(kind === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example);

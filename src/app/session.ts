@@ -19,7 +19,7 @@ export interface Host {
   /** `notes` arrive only after the learner has answered. */
   highlight(finding: Finding | undefined, notes: Lesson["notes"]): void;
   openSandbox(finding: Finding): Promise<void>;
-  /** Rejects with a message the learner can act on. */
+  /** Rejects with `NoRecorder` when the learner has to install something first. */
   record(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording>;
 }
 
@@ -45,6 +45,13 @@ interface Active {
   fixedCalls?: CallRow[];
   /** The line it points at was edited away, so there is nothing to highlight. */
   lost?: boolean;
+}
+
+/** Nothing on this computer can record. */
+export class NoRecorder extends Error {
+  constructor(readonly help: "noRecorderLinux" | "noRecorderMac" | "noRecorderWindows") {
+    super(help);
+  }
 }
 
 class MicrophoneError extends Error {}
@@ -173,7 +180,10 @@ export class Session {
   }
 
   async hear(): Promise<void> {
-    if (this.active) await this.say(this.context(this.active).lesson.question);
+    if (!this.active) return;
+    this.notice = undefined;
+    this.render();
+    await this.say(this.context(this.active).lesson.question, true);
   }
 
   async toggleMic(): Promise<void> {
@@ -202,7 +212,8 @@ export class Session {
       this.recording = recording;
     } catch (error) {
       if (epoch !== this.epoch) return;
-      this.notice = (error as Error).message;
+      const notices = NOTICES[this.settings.language];
+      this.notice = error instanceof NoRecorder ? notices[error.help] : `${notices.micFailed} (${(error as Error).message})`;
       this.setActivity("idle");
     }
   }
@@ -314,10 +325,17 @@ export class Session {
     this.setActivity("idle");
   }
 
-  private async say(line: Line): Promise<void> {
+  private async say(line: Line, asked = false): Promise<void> {
     const clip = ++this.clip;
-    const audio = await this.mentor.speak(line, this.settings.language);
-    if (audio && clip === this.clip && this.activity === "idle") this.host.play(audio);
+    try {
+      const audio = await this.mentor.speak(line, this.settings.language);
+      if (audio && clip === this.clip && this.activity === "idle") this.host.play(audio);
+    } catch (error) {
+      // A reply is already on screen, so only a clip they asked for is missed.
+      if (!asked || clip !== this.clip) return;
+      this.notice = failureNotice(this.settings.language, failureOf(error), "notSpoken");
+      this.render();
+    }
   }
 
   /** Stops the clip that is playing, and any that is still loading. */

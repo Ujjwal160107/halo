@@ -1,6 +1,6 @@
 import type { Activity, AgentStatus, ConceptStatus, Language, SarvamFailure } from "../shared/view";
 
-interface Strings {
+export interface Strings {
   listening: string;
   busy: Partial<Record<Activity, string>>;
   placeholder: string;

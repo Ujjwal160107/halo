@@ -9,6 +9,9 @@ export type ConceptStatus = (typeof CONCEPT_STEPS)[number];
 /** Why a request to Sarvam failed. */
 export type SarvamFailure = "key" | "credits" | "busy" | "offline" | "rejected";
 
+/** A new key or more credits fixes these. Trying again does not. */
+export const isKeyProblem = (failure: SarvamFailure) => failure === "key" || failure === "credits";
+
 /** Saaras accepts 30 seconds; stop a little early. */
 export const RECORDING_LIMIT_SECONDS = 28;
 

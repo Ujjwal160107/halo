@@ -75,9 +75,8 @@ export class Mentor {
     return this.sarvam()!.transcribe(wav, locale(context.language), context.finding.terms);
   }
 
-  /** Speech is a bonus: if it fails the text is already on screen, so nothing is reported. */
   async speak(line: Line, language: Language): Promise<string | undefined> {
-    return this.sarvam()?.speak(line.speech, locale(language)).catch(() => undefined);
+    return this.sarvam()?.speak(line.speech, locale(language));
   }
 
   private async compose(sarvam: Sarvam, context: Context, history: ChatMessage[]): Promise<Line> {

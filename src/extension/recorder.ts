@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import type { Recording } from "../app/session";
+import { NoRecorder, type Recording } from "../app/session";
 import { RECORDING_LIMIT_SECONDS } from "../shared/view";
 
 const RATE = 16_000;
@@ -19,17 +19,12 @@ const RECORDERS: Partial<Record<NodeJS.Platform, { command: string; args: string
   ],
 };
 
-const HELP: Partial<Record<NodeJS.Platform, string>> = {
-  linux: "Halo needs arecord (alsa-utils) or ffmpeg to use your microphone. You can type instead.",
-  darwin: "Halo needs sox or ffmpeg to use your microphone (brew install sox). You can type instead.",
-};
-
 export async function startRecording(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording> {
   for (const { command, args } of RECORDERS[process.platform] ?? []) {
     const child = await tryStart(command, args);
     if (child) return capture(child, onLevel, onEnd);
   }
-  throw new Error(HELP[process.platform] ?? "Voice is not available on Windows yet. You can type instead.");
+  throw new NoRecorder(process.platform === "linux" ? "noRecorderLinux" : process.platform === "darwin" ? "noRecorderMac" : "noRecorderWindows");
 }
 
 function tryStart(command: string, args: string[]): Promise<ChildProcessWithoutNullStreams | undefined> {

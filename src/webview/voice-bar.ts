@@ -32,10 +32,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
   const speakingText = h("span");
-  const hush = iconButton("stop", "", () => {
-    stop();
-    mic.focus();
-  });
+  const hush = iconButton("stop", "", stop);
   const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
 
   const isBusy = () => activity === "transcribing" || activity === "thinking";
@@ -104,7 +101,10 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     const next = new Audio(`data:audio/wav;base64,${audio}`);
     playing = next;
     const show = (on: boolean) => () => {
-      if (playing === next) resize(() => (speaking.hidden = !on));
+      if (playing !== next) return;
+      // The stop button is about to go, whether it was pressed or the audio ran out.
+      if (!on && speaking.contains(document.activeElement)) mic.focus();
+      resize(() => (speaking.hidden = !on));
     };
     next.addEventListener("playing", show(true));
     for (const end of ["pause", "ended", "error"]) next.addEventListener(end, show(false));

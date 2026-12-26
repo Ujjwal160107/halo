@@ -5,6 +5,7 @@ import { Session, type Host, type Store } from "../src/app/session";
 import type { Finding, Lesson } from "../src/core/concept";
 import type { Progress } from "../src/core/progress";
 import { detect } from "../src/core/registry";
+import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
@@ -14,7 +15,10 @@ const orders = read("orders.ts");
 
 let server: Awaited<ReturnType<typeof fakeSarvam>>;
 beforeEach(async () => void (server = await fakeSarvam()));
-afterEach(() => server.close());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  return server.close();
+});
 
 function setup({ key = true, speak = true } = {}) {
   let state!: ViewState;
@@ -292,6 +296,43 @@ it("leaves the next lesson's notice alone when a sandbox opens late", async () =
   await opening;
   expect(notice).toBeDefined();
   expect(t.state.notice).toBe(notice);
+});
+
+describe("when Bulbul cannot speak", () => {
+  it("says so if the learner asked to hear the question, until it works", async () => {
+    const t = setup();
+    t.change("orders.ts", orders);
+    server.fail("/text-to-speech", 402, 1);
+    await t.session.hear();
+    expect(t.state.notice).toMatch(/credits/);
+    server.fail("/text-to-speech", 400, 1);
+    await t.session.hear();
+    expect(t.state.notice).toMatch(/Awaaz/);
+    await t.session.hear();
+    expect(t.state.notice).toBeUndefined();
+    expect(t.log.played).toHaveLength(1);
+  });
+
+  it("says nothing about a reply, which is already on screen", async () => {
+    const t = setup();
+    t.change("orders.ts", orders);
+    server.fail("/text-to-speech", 402);
+    await t.session.submit("101");
+    expect(t.state.lesson!.turns).toHaveLength(2);
+    expect(t.state.notice).toBeUndefined();
+  });
+});
+
+it("explains a missing recorder in the learner's language", async () => {
+  const t = setup();
+  t.host.record = startRecording;
+  t.change("orders.ts", orders);
+  vi.stubEnv("PATH", "/nowhere");
+  await t.session.toggleMic();
+  expect(t.state).toMatchObject({ activity: "idle", notice: expect.stringMatching(/Tab tak type kar sakte ho/) });
+  t.session.configure({ language: "english" });
+  await t.session.toggleMic();
+  expect(t.state.notice).toMatch(/You can type/);
 });
 
 describe("the queue", () => {
