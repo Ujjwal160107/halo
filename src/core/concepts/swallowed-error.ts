@@ -1,6 +1,5 @@
 import { enclosingScope, walk, type ParsedFile } from "../ast";
-import { buildFinding, type Concept, type Finding } from "../concept";
-import { same } from "./n-plus-one";
+import { buildFinding, same, type Concept, type Finding } from "../concept";
 
 export const swallowedError: Concept = {
   id: "swallowed-error",

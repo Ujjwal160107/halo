@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mentor } from "../src/app/mentor";
 import { Session, type Host, type Store } from "../src/app/session";
 import type { Finding, Lesson } from "../src/core/concept";
@@ -37,9 +37,10 @@ function setup({ key = true, speak = true } = {}) {
     saveFinished: (ids) => void (finished = ids),
   };
   const client = new SarvamClient({ apiKey: "test-key", baseUrl: server.url, retryDelayMs: 1 });
-  const session = new Session(host, new Mentor(() => (key ? client : undefined)), store, { language: "hinglish", speakReplies: speak, hasKey: key });
+  const mentor = new Mentor(() => (key ? client : undefined));
+  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key });
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
-  return { session, host, log, change, get state() { return state; }, get progress() { return progress; } };
+  return { session, host, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
 }
 
 const bodyOf = (path: string) => JSON.parse(server.calls.find((c) => c.path === path)!.body);
@@ -55,6 +56,8 @@ describe("without a key", () => {
     await t.session.submit("101");
     expect(t.state.lesson!.turns[1]!.text).toMatch(/^Bilkul sahi\. Loop mein findUnique/);
     expect(t.state.lesson!.picture).toBeDefined();
+    expect(t.state.lesson!.picture).not.toHaveProperty("before");
+    expect(t.state.lesson!.status).toBe("understood");
     expect(t.log.notes.map((n) => n.text)).toEqual(["runs once", "runs for every order"]);
     expect(t.progress["n-plus-one"]!.status).toBe("understood");
 
@@ -65,10 +68,14 @@ describe("without a key", () => {
     expect(t.state.lesson!.challenge!.status).toBe("still-there");
     t.session.sandboxSaved(id, orders.replace(/ {2}for \([\s\S]*? {2}}\n/, "  await db.customer.findMany({ where: {} });\n"));
     expect(t.state.lesson!.challenge!.status).toBe("fixed");
-    expect((t.state.lesson!.picture as { rows: unknown[] }).rows).toEqual([
-      { line: 6, label: "order", repeats: false },
-      { line: 13, label: "customer", repeats: false },
-    ]);
+    expect(t.state.lesson!.picture).toMatchObject({
+      rows: [
+        { line: 6, label: "order", repeats: false },
+        { line: 13, label: "customer", repeats: false },
+      ],
+      before: [{ repeats: false }, { repeats: true }],
+    });
+    expect(t.state.lesson!.status).toBe("practised");
     expect(t.progress["n-plus-one"]!.status).toBe("practised");
     expect(server.calls).toEqual([]);
   });
@@ -190,6 +197,53 @@ it("says why the microphone failed and lets the learner carry on", async () => {
   await t.session.toggleMic();
   await t.session.toggleMic();
   expect(t.state).toMatchObject({ activity: "idle", notice: expect.stringContaining("device busy") });
+});
+
+it("cancels when the mic is stopped before it has opened", async () => {
+  const t = setup();
+  let stopped = 0;
+  let open!: () => void;
+  t.host.record = () => new Promise((resolve) => (open = () => resolve({ stop: async () => (stopped++, { wav: new Uint8Array(), seconds: 0 }) })));
+  t.change("orders.ts", orders);
+  const opening = t.session.toggleMic();
+  await t.session.toggleMic();
+  expect(t.state.activity).toBe("idle");
+  open();
+  await opening;
+  expect(stopped).toBe(1);
+  expect(t.state).toMatchObject({ activity: "idle", lesson: { turns: [] } });
+});
+
+describe("turning sound off while a clip is being fetched", () => {
+  async function played(ask: (t: ReturnType<typeof setup>) => Promise<void>) {
+    const t = setup({ key: false });
+    let deliver!: (audio: string) => void;
+    t.mentor.speak = () => new Promise((resolve) => (deliver = resolve));
+    t.change("orders.ts", orders);
+    const asked = ask(t);
+    await vi.waitUntil(() => deliver);
+    t.session.configure({ speakReplies: false });
+    deliver("clip");
+    await asked;
+    return t.log.played;
+  }
+
+  it("keeps a reply quiet", async () => expect(await played((t) => t.session.submit("101"))).toEqual([]));
+  it("still plays a question the learner asked to hear", async () => expect(await played((t) => t.session.hear())).toEqual(["clip"]));
+});
+
+it("says so when the sandbox cannot open, and lets the learner try again", async () => {
+  const t = setup({ key: false });
+  const { openSandbox } = t.host;
+  t.change("orders.ts", orders);
+  await t.session.submit("101");
+  t.host.openSandbox = async () => { throw new Error("gone"); };
+  await t.session.openSandbox();
+  expect(t.state).toMatchObject({ notice: expect.stringContaining("Sandbox"), lesson: { challenge: { status: "ready" } } });
+  t.host.openSandbox = openSandbox;
+  await t.session.openSandbox();
+  expect(t.state.notice).toBeUndefined();
+  expect(t.state.lesson!.challenge!.status).toBe("open");
 });
 
 describe("the queue", () => {

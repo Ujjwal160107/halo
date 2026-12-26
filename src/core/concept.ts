@@ -37,6 +37,9 @@ export interface Line {
   speech: string;
 }
 
+/** A line that is said just as it is written. */
+export const same = (text: string): Line => ({ text, speech: text });
+
 export interface Lesson {
   question: Line;
   /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */

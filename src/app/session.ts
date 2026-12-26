@@ -2,10 +2,9 @@ import type { Finding, Lesson, Line } from "../core/concept";
 import { advance, type Progress } from "../core/progress";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
-import type { SarvamFailure } from "../sarvam/client";
-import type { Activity, AgentStatus, CallRow, ChallengeStatus, Language, Turn, ViewState } from "../shared/view";
+import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, ViewState } from "../shared/view";
 import { failureOf, type Context, type Mentor } from "./mentor";
-import { FAILURES, NOTICES } from "./phrases";
+import { NOTICES, failureNotice } from "./phrases";
 
 export interface Recording {
   stop(): Promise<{ wav: Uint8Array; seconds: number }>;
@@ -98,8 +97,7 @@ export class Session {
   }
 
   couldNotRead(failure: SarvamFailure): void {
-    const { language } = this.settings;
-    this.notice = failure === "key" || failure === "credits" ? FAILURES[language][failure] : NOTICES[language].notRead;
+    this.notice = failureNotice(this.settings.language, failure, "notRead");
     this.render();
   }
 
@@ -177,7 +175,12 @@ export class Session {
   }
 
   async toggleMic(): Promise<void> {
-    if (this.activity === "listening") return this.finishRecording();
+    if (this.activity === "listening") {
+      if (this.recording) return this.finishRecording();
+      // Still opening. Moving the epoch on makes it close as soon as it is ready.
+      this.epoch++;
+      return this.setActivity("idle");
+    }
     if (!this.active || this.activity !== "idle") return;
     this.host.silence();
     this.notice = undefined;
@@ -193,7 +196,7 @@ export class Session {
         () => void this.finishRecording(),
       );
       // They moved on while the microphone was opening: do not leave it on.
-      if (epoch !== this.epoch) return void recording.stop().catch(() => undefined);
+      if (epoch !== this.epoch) return discard(recording);
       this.recording = recording;
     } catch (error) {
       if (epoch !== this.epoch) return;
@@ -205,7 +208,15 @@ export class Session {
   async openSandbox(): Promise<void> {
     const active = this.active;
     if (!active?.answered || active.finding.written) return;
-    await this.host.openSandbox(active.finding);
+    const { language } = this.settings;
+    try {
+      await this.host.openSandbox(active.finding);
+    } catch {
+      if (this.active !== active) return;
+      this.notice = NOTICES[language].sandboxFailed;
+      return this.render();
+    }
+    this.notice = undefined;
     if (active.challenge !== "fixed") active.challenge = "open";
     this.render();
   }
@@ -236,7 +247,7 @@ export class Session {
 
   dispose(): void {
     this.epoch++;
-    void this.recording?.stop().catch(() => undefined);
+    discard(this.recording);
   }
 
   private startIfFree(): void {
@@ -249,7 +260,7 @@ export class Session {
   private start(finding: Finding | undefined): void {
     this.epoch++;
     this.host.silence();
-    void this.recording?.stop().catch(() => undefined);
+    discard(this.recording);
     this.recording = undefined;
     this.activity = "idle";
     this.notice = undefined;
@@ -274,7 +285,7 @@ export class Session {
     }
   }
 
-  private reach(active: Active, status: "met" | "understood" | "practised"): void {
+  private reach(active: Active, status: ConceptStatus): void {
     const before = this.store.progress();
     const after = advance(before, active.finding.conceptId, titleOf(active.finding), status, new Date());
     if (after !== before) this.store.saveProgress(after);
@@ -282,7 +293,6 @@ export class Session {
 
   private async finishRecording(): Promise<void> {
     const { recording, active, epoch } = this;
-    // Stopped before the microphone finished opening.
     if (!recording || !active) return;
     this.recording = undefined;
     this.setActivity("transcribing");
@@ -297,20 +307,21 @@ export class Session {
       this.notice = NOTICES[this.settings.language].heardNothing;
     } catch (error) {
       if (epoch !== this.epoch) return;
-      const failure = failureOf(error);
       const { language } = this.settings;
       this.notice =
-        error instanceof MicrophoneError ? `${NOTICES[language].micFailed} (${error.message.trim()})`
-        : failure === "key" || failure === "credits" ? FAILURES[language][failure]
-        : NOTICES[language].notTranscribed;
+        error instanceof MicrophoneError
+          ? `${NOTICES[language].micFailed} (${error.message.trim()})`
+          : failureNotice(language, failureOf(error), "notTranscribed");
     }
     this.setActivity("idle");
   }
 
   private async say(line: Line, epoch: number, asked = false): Promise<void> {
-    if (!asked && !this.settings.speakReplies) return;
+    const wanted = () => asked || this.settings.speakReplies;
+    if (!wanted()) return;
     const audio = await this.mentor.speak(line, this.settings.language);
-    if (audio && epoch === this.epoch && this.activity === "idle") this.host.play(audio);
+    // They may have turned sound off while the clip was on its way.
+    if (audio && wanted() && epoch === this.epoch && this.activity === "idle") this.host.play(audio);
   }
 
   private context(active: Active): Context {
@@ -349,6 +360,7 @@ export class Session {
     state.lesson = {
       id: active.finding.id,
       title: titleOf(active.finding),
+      status: progress[active.finding.conceptId]?.status,
       file: active.finding.file,
       line: active.finding.focus.line,
       written: !!active.finding.written,
@@ -365,5 +377,10 @@ export class Session {
 }
 
 function withFix(picture: Lesson["picture"], fixed: CallRow[] | undefined): Lesson["picture"] {
-  return picture?.kind === "calls" && fixed ? { ...picture, rows: fixed } : picture;
+  return picture?.kind === "calls" && fixed ? { ...picture, rows: fixed, before: picture.rows } : picture;
+}
+
+/** Closes a microphone nobody is waiting for. What it heard, and any failure, no longer matter. */
+function discard(recording: Recording | undefined): void {
+  void recording?.stop().catch(() => undefined);
 }

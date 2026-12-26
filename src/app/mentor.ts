@@ -3,7 +3,7 @@ import { gradeLocally, onlyKnownNumbers } from "../core/grade";
 import { redact } from "../core/redact";
 import { SarvamError, type ChatMessage, type SarvamClient } from "../sarvam/client";
 import type { Language, Turn, Verdict } from "../shared/view";
-import { FAILURES, NOTICES, OPENERS } from "./phrases";
+import { FAILURES, NOTICES, OPENERS, failureNotice } from "./phrases";
 
 export type Sarvam = Pick<SarvamClient, "chat" | "write" | "choose" | "transcribe" | "toRoman" | "speak">;
 
@@ -67,9 +67,7 @@ export class Mentor {
     try {
       return { line: await this.compose(sarvam, context, history) };
     } catch (error) {
-      const failure = failureOf(error);
-      const known = failure === "key" || failure === "credits";
-      return { notice: known ? FAILURES[context.language][failure] : NOTICES[context.language].followUpFailed };
+      return { notice: failureNotice(context.language, failureOf(error), "followUpFailed") };
     }
   }
 

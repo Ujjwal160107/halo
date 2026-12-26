@@ -1,5 +1,5 @@
 import { enclosingLoop, enclosingScope, walk, type Node, type ParsedFile, type Scope } from "../ast";
-import { buildFinding, type Concept, type Finding } from "../concept";
+import { buildFinding, same, type Concept, type Finding } from "../concept";
 import { databaseRead, type DatabaseRead } from "../database";
 import { isBatch, pluralName, singular } from "../names";
 import { totalCalls, type CallRow } from "../../shared/view";
@@ -139,7 +139,3 @@ export const nPlusOne: Concept = {
       .map((r) => ({ line: r.node.loc!.start.line, label: label(r), repeats: !!r.loop && !isBatch(r.loop.items) }));
   },
 };
-
-export function same(text: string) {
-  return { text, speech: text };
-}

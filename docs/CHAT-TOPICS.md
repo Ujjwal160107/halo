@@ -31,7 +31,7 @@ Example of the chat portion of a snapshot
 
 Treat IDs as opaque. Times are Unix milliseconds. The host sets `match` to `title` for a unique active editor tab title match, `recent` for the latest eligible chat from the active provider or project, and `chosen` after manual selection. Never label a recent fallback as the active conversation.
 
-For a ready snapshot, an absent `topic` means the learner can pick. A `topic` without `answer` or `error` means the request is in progress. Show the answer as text. A failed request has an `error` such as `key`, `credits`, `busy`, `offline` or `rejected`. Offer key replacement for a key error and retry for a transient failure. Explain that Halo could not verify an answer when appropriate.
+For a ready snapshot, an absent `topic` means the learner can pick. A `topic` without `answer` or `error` means the request is in progress. Show the answer as text. A failed request has an `error`: `key`, `credits`, `busy`, `offline` or `rejected` (`SarvamFailure` in `shared/view.ts`). Offer key replacement for a key error and retry for a transient failure. Explain that Halo could not verify an answer when appropriate.
 
 ## Panel to host
 

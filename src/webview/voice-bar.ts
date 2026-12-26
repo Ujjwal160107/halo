@@ -1,9 +1,6 @@
-import type { Activity, FromView, ViewState } from "../shared/view";
+import { RECORDING_LIMIT_SECONDS, type Activity, type FromView, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton } from "./dom";
 import { STRINGS } from "./strings";
-
-/** Matches the recorder, which stops by itself here. See LIMIT_SECONDS in extension/recorder.ts. */
-const LIMIT_SECONDS = 28;
 
 export interface VoiceBar {
   /** The "Speaking…" row, then the dock. They stay in the page, so typing is never interrupted. */
@@ -90,8 +87,8 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     for (const bar of bars) bar.style.height = "12%";
     const start = Date.now();
     const tick = () => {
-      const seconds = Math.min(LIMIT_SECONDS, Math.floor((Date.now() - start) / 1000));
-      time.replaceChildren(clockTime(seconds), h("span", { class: "limit" }, ` / ${clockTime(LIMIT_SECONDS)}`));
+      const seconds = Math.min(RECORDING_LIMIT_SECONDS, Math.floor((Date.now() - start) / 1000));
+      time.replaceChildren(clockTime(seconds), h("span", { class: "limit" }, ` / ${clockTime(RECORDING_LIMIT_SECONDS)}`));
     };
     tick();
     clock = window.setInterval(tick, 250);

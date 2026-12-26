@@ -110,6 +110,9 @@ export const FLOWS = {
     check("both totals scale", await page.run(() => document.querySelector(".was").textContent === "was 1,001" && document.querySelector(".total b").textContent === "2"));
     await page.run(() => preview.show({ waiting: 0 }));
     check("the last lesson says Finish", await shows(page, "[data-focus=next]", "Finish lesson"));
+    await page.open({ scenario: "lesson fixed" });
+    check("a reloaded panel still has the old total", await shows(page, ".was", "was 101"));
+    check("a reloaded panel still has the progress", await shows(page, ".steps [aria-current]", "practised"));
   },
 
   async "answers by voice"(page, check) {

@@ -195,7 +195,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
       case "answered":
         return [h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer), h("p", { class: "label" }, strings.generated)];
       case "failed":
-        return [h("p", {}, Object.hasOwn(strings.errors, request.error) ? strings.errors[request.error]! : strings.failed)];
+        return [h("p", {}, strings.errors[request.error])];
     }
   }
 

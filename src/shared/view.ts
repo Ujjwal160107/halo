@@ -2,11 +2,19 @@
 
 export type Language = "hinglish" | "english";
 export type Verdict = "correct" | "partial" | "incorrect" | "unsure" | "ungraded";
-export type ConceptStatus = "met" | "understood" | "practised";
+/** In the order a learner reaches them. */
+export const CONCEPT_STEPS = ["met", "understood", "practised"] as const;
+export type ConceptStatus = (typeof CONCEPT_STEPS)[number];
+
+/** Why a request to Sarvam failed. */
+export type SarvamFailure = "key" | "credits" | "busy" | "offline" | "rejected";
+
+/** Saaras accepts 30 seconds; stop a little early. */
+export const RECORDING_LIMIT_SECONDS = 28;
 
 export type Picture =
-  /** Calls that run once, and calls that run again for every item. */
-  | { kind: "calls"; rows: CallRow[]; unit: string; items: string; sampleSize: number }
+  /** Calls that run once, and calls that run again for every item. `before` holds the original ones once the learner has fixed it. */
+  | { kind: "calls"; rows: CallRow[]; before?: CallRow[]; unit: string; items: string; sampleSize: number }
   /** What a string turns into when someone types something hostile. */
   | { kind: "query"; caption: string; before: string; injected: string; after: string };
 
@@ -28,6 +36,8 @@ export type ChallengeStatus = "ready" | "open" | "fixed" | "still-there" | "remo
 export interface LessonView {
   id: string;
   title: string;
+  /** How far the learner has got with this concept. Missing until they have met it. */
+  status?: ConceptStatus;
   file: string;
   line: number;
   /** A model wrote this lesson, so it can be wrong. */

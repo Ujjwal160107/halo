@@ -1,9 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { Recording } from "../app/session";
+import { RECORDING_LIMIT_SECONDS } from "../shared/view";
 
 const RATE = 16_000;
-/** Saaras accepts 30 seconds; stop a little early. */
-const LIMIT_SECONDS = 28;
 
 const RAW = ["-f", "s16le", "-ac", "1", "-ar", String(RATE), "-"];
 const SOX = ["-q", "-d", "-t", "raw", "-r", String(RATE), "-c", "1", "-b", "16", "-e", "signed-integer", "-"];
@@ -58,7 +57,7 @@ function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number)
       if (!stopping) onEnd();
     }),
   );
-  const limit = setTimeout(onEnd, LIMIT_SECONDS * 1000);
+  const limit = setTimeout(onEnd, RECORDING_LIMIT_SECONDS * 1000);
   return {
     async stop() {
       stopping = true;
