@@ -205,7 +205,8 @@ describe("Claude Code hooks", () => {
     const [name] = readdirSync(inbox);
     expect(statSync(join(inbox, name!)).mode & 0o077).toBe(0);
     expect(parseEvent(readFileSync(join(inbox, name!), "utf8"))).toEqual({ kind: "stop", session: "s", cwd: "/p", message: "Done." });
-    expect(execFileSync("sh", ["-c", hookCommand("/nowhere/at/all")], { input }).toString()).toBe("");
+    // No input here: the command exits without reading it, and writing to a closed pipe fails with EPIPE.
+    expect(execFileSync("sh", ["-c", hookCommand("/nowhere/at/all")]).toString()).toBe("");
   });
   it("reads writes and edits, and ignores everything else", () => {
     const event = (tool_input: object) => parseEvent(JSON.stringify({ hook_event_name: "PostToolUse", session_id: "s", cwd: "/p", tool_input }));
