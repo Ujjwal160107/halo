@@ -26,7 +26,7 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 - [x] Selected topic explanations with Sarvam 105B and Prism
 - [x] Simulate the Chai Store orders fix at 10 and 100 orders and check the returned data
 - [x] [Checkpoint 2 answers and recording](checkpoints/checkpoint-2.md)
-- [ ] Submit through the Checkpoint 2 form linked in Discord by 11:59 PM on December 26
+- [x] Submit through the Checkpoint 2 form linked in Discord by 11:59 PM on December 26
 
 ## Phase 3: production simulator (27 Dec)
 
