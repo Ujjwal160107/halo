@@ -30,6 +30,17 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
   const total = totalCalls(picture.rows, size);
   const before = totalCalls(picture.originalRows ?? picture.rows, size);
 
+  // One connection serving queries in sequence. No wall-clock timing or real DB calls.
+  const delay = picture.simulatedQueryMs;
+  const wait = (calls: number) => format(calls * (delay ?? 0)) + " ms";
+  const estimate = delay === undefined ? undefined : h(
+    "p", { class: "label db-wait", "aria-live": "polite" },
+    language === "english"
+      ? `Simulated DB wait at ${delay} ms per query, one at a time. `
+      : `Simulated DB wait, ek baar mein ek query, har query ${delay} ms. `,
+    h("strong", {}, picture.originalRows ? `${wait(before)} → ${wait(total)}` : wait(total)),
+  );
+
   const rows = picture.rows.map((row) => {
     const count = row.repeats ? size : 1;
     const ticks = h("div", { class: "ticks", "aria-hidden": true });
@@ -75,6 +86,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
       h("div", {}, ...rows),
       h("p", { class: "total", "aria-live": "polite" }, h("span", {}, picture.unit), h("b", {}, format(total)), before !== total && h("span", { class: "was" }, strings.before(format(before)))),
     ),
+    ...(estimate ? [estimate] : []),
     sizes,
   ];
 }

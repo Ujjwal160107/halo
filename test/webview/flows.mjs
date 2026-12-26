@@ -114,6 +114,7 @@ export const FLOWS = {
   async "shows what a fix changed"(page, check) {
     await page.open({ scenario: "lesson answered" });
     check("no comparison before the fix", await page.run(() => !document.querySelector(".was") && document.querySelector(".total b").textContent === "101"));
+    check("serial delay before batching", await shows(page, ".db-wait", "1,010 ms"));
     check("the concept is understood", await shows(page, ".steps [aria-current]", "understood"));
     await page.run(() => preview.show({ waiting: 0 }));
     check("leaving before the fix is called skipping", await shows(page, "[data-focus=next]", "Skip the fix"));
@@ -121,10 +122,14 @@ export const FLOWS = {
     await focus(page, "[data-focus=sandbox]");
     await page.press("Enter");
     check("the old total stays beside the new one", await shows(page, ".was", "was 101"));
+    check("batching reduces estimated wait", await shows(page, ".db-wait", "1,010 ms → 20 ms"));
+    await click(page, "[data-focus=size-10]");
+    check("ten orders use eleven original queries", await shows(page, ".db-wait", "110 ms → 20 ms"));
     check("the new total is 2", await page.run(() => document.querySelector(".total b").textContent === "2"));
     check("the concept is practised", await shows(page, ".steps [aria-current]", "practised"));
     check("it says how many lessons wait", await shows(page, ".challenge", "2 more lessons waiting"));
     await click(page, "[data-focus=size-1000]");
+    check("the batched estimate stays flat", await shows(page, ".db-wait", "10,010 ms → 20 ms"));
     check("both totals scale", await page.run(() => document.querySelector(".was").textContent === "was 1,001" && document.querySelector(".total b").textContent === "2"));
     await page.run(() => preview.show({ waiting: 0 }));
     check("the last lesson says Finish", await shows(page, "[data-focus=next]", "Finish lesson"));

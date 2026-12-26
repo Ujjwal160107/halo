@@ -32,7 +32,7 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 
 Goal: extend the first orders simulator to show latency and concurrency.
 
-- [ ] Add simulated database delays and compare the original code to the attempted fix
+- [x] Compare estimated serial database wait before and after a fix at 10, 100 and 1,000 items (10 ms per query)
 - [ ] Evaluate Cursor chat support
 - [ ] Two incidents: slow orders page (N+1), last item sold twice (race condition)
 - [ ] Extend behaviour checks beyond the orders example

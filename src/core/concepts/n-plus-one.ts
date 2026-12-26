@@ -98,7 +98,7 @@ export const nPlusOne: Concept = {
             speech: `Loop में ${method} हर ${item} के लिए एक अलग query चलाता है। ${SAMPLE} ${items} मतलब total ${total} queries। इसे N plus one problem कहते हैं।`,
           }
         : same(`Inside the loop, ${method} runs a separate query for every ${item}. With ${SAMPLE} ${items} that is ${total} queries. This is called the N+1 problem.`),
-      picture: { kind: "calls", rows: finding.calls, unit: "queries", items, sampleSize: SAMPLE },
+      picture: { kind: "calls", rows: finding.calls, unit: "queries", simulatedQueryMs: 10, items, sampleSize: SAMPLE },
       notes: finding.calls.map((c) => ({
         line: c.line,
         text: c.repeats ? `runs for every ${item}` : "runs once",

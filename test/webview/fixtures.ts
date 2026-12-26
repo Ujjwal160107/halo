@@ -61,7 +61,7 @@ export const answered: LessonView = {
     { who: "you", text: "One for the orders, then one each. So 101?" },
     { who: "halo", text: "Exactly right. findUnique runs again for every order. This is called the N+1 problem." },
   ],
-  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: unfixed },
+  picture: { kind: "calls", unit: "queries", simulatedQueryMs: 10, items: "orders", sampleSize: 100, rows: unfixed },
   challenge: {
     title: "Your turn: make 101 into 2.",
     body: "The sandbox is a safe copy of this file. Your code will not change.",
@@ -73,7 +73,7 @@ const practising: LessonView = { ...answered, challenge: { ...answered.challenge
 export const fixed: LessonView = {
   ...answered,
   status: "practised",
-  picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], originalRows: unfixed },
+  picture: { kind: "calls", unit: "queries", simulatedQueryMs: 10, items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], originalRows: unfixed },
   challenge: { ...answered.challenge!, status: "fixed", message: "That works. 2 queries, however many orders there are." },
 };
 const swallowed: LessonView = {
