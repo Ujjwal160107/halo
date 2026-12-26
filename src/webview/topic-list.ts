@@ -1,5 +1,5 @@
 import type { AgentStatus, Language } from "../shared/view";
-import { h, icon } from "./dom";
+import { h, icon, speech } from "./dom";
 import { STRINGS } from "./strings";
 
 /*
@@ -61,6 +61,28 @@ export interface TopicList {
 
 type Ready = Extract<ChatState, { status: "ready" }>;
 
+/** What the picker has to draw. Worked out once per update, so nothing below has to guess. */
+export type Screen =
+  | { kind: "restricted" | "loading" | "empty" | "failed" }
+  | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; request?: Request };
+
+/** An explanation the learner asked for. */
+type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: string });
+
+export function screenFor(state: ChatState): Screen {
+  if (state.status !== "ready") return { kind: state.status };
+  const { chats, match } = state;
+  const chat = chats.find((c) => c.id === state.selected);
+  // The host promised this chat. Say something went wrong instead of claiming there are no topics.
+  return chat ? { kind: "topics", chat, chats, match, request: requestIn(state) } : { kind: "failed" };
+}
+
+function requestIn({ topic, answer, error }: Ready): Request | undefined {
+  if (!topic) return undefined;
+  if (answer) return { topic, status: "answered", answer };
+  return error ? { topic, status: "failed", error } : { topic, status: "waiting" };
+}
+
 const SOURCES: Record<ChatSource, string> = { codex: "Codex", claude: "Claude Code" };
 
 /** A clock time today, a date and time before that. Never relative, because the panel can sit open for hours. */
@@ -119,20 +141,21 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     if (!chat) return;
     if (lessonJustOpened) open = false;
 
-    const ready = chat.status === "ready" ? chat : undefined;
-    const current = ready?.chats.find((c) => c.id === ready.selected);
-    toggle.replaceChildren(icon("chevron"), h("span", {}, strings.title), h("span", { class: "label" }, ready?.topic ?? current?.labels.join(", ")));
-    head.replaceChildren(...(ready && current ? renderReady(ready, current) : renderUnavailable(chat)));
-    foot.replaceChildren(...(ready && current ? renderRetry(ready, current) : []), ...(lessonOpen ? [] : renderFoot(chat, !!current)));
-    const message = current ? "" : strings.unavailable[unavailable(chat)].title;
+    const screen = screenFor(chat);
+    const topics = screen.kind === "topics" ? screen : undefined;
+    const request = topics?.request;
+    toggle.replaceChildren(icon("chevron"), h("span", {}, strings.title), h("span", { class: "label" }, request?.topic ?? topics?.chat.labels.join(", ")));
+    head.replaceChildren(...(screen.kind === "topics" ? renderTopics(screen) : renderUnavailable(screen.kind)));
+    foot.replaceChildren(...(topics && request?.status === "failed" ? [renderRetry(topics.chat.id, request)] : []), ...(lessonOpen ? [] : renderFoot(screen.kind)));
+    const message = screen.kind === "topics" ? "" : strings.unavailable[screen.kind].title;
     if (status.textContent !== message) status.textContent = message;
     showOpen();
 
-    const resultKey = JSON.stringify([view.language, current && ready ? [ready.selected, ready.topic, ready.answer, ready.error] : []]);
+    const resultKey = JSON.stringify([view.language, topics?.chat.id, request]);
     const resultChanged = resultKey !== shownResult;
     if (resultChanged) {
       shownResult = resultKey;
-      result.replaceChildren(...(ready && current ? renderResult(ready) : []));
+      result.replaceChildren(...(request ? renderResult(request) : []));
     }
 
     scroller.scrollTop = scrollTop;
@@ -150,23 +173,17 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     target?.focus({ preventScroll: true });
   }
 
-  const unavailable = (chat: ChatState) => (chat.status === "ready" ? "empty" : chat.status);
   const button = (style: string, name: string, action: TopicAction, label: string) =>
     h("button", { type: "button", class: style, "data-focus": `chat-${name}`, onclick: () => send(action) }, label);
 
   function renderHeading(text: string, hint?: string): HTMLElement {
-    if (view.lessonOpen) return h("div", {}, h("h2", {}, text), hint && h("p", { class: "label" }, hint));
-    return h(
-      "div",
-      { class: "ask" },
-      h("img", { class: "mascot", src: mascotUrl, alt: "" }),
-      h("div", {}, h("h1", {}, text), hint && h("p", { class: "label" }, hint)),
-    );
+    const words = [h(view.lessonOpen ? "h2" : "h1", {}, text), hint && h("p", { class: "label" }, hint)];
+    // The lesson below already has the mascot, and there is only ever one.
+    return view.lessonOpen ? h("div", {}, ...words) : speech(mascotUrl, ...words);
   }
 
-  function renderUnavailable(chat: ChatState): HTMLElement[] {
+  function renderUnavailable(kind: Exclude<Screen["kind"], "topics">): HTMLElement[] {
     const strings = STRINGS[view.language].topics;
-    const kind = unavailable(chat);
     const { title, hint } = strings.unavailable[kind];
     // Refresh stays put while it works, so keyboard focus does too.
     const parts = kind === "loading" ? [renderSource(strings.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
@@ -198,19 +215,19 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     );
   }
 
-  function renderReady(chat: Ready, current: ChatSummary): HTMLElement[] {
+  function renderTopics({ chat, chats, match, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
     const strings = STRINGS[view.language].topics;
-    const loading = isLoading(chat);
-    const why = chat.match === "recent" ? `${strings.match.recent}, ${chatTime(current.modified)}` : strings.match[chat.match];
+    const waiting = request?.status === "waiting";
+    const why = match === "recent" ? `${strings.match.recent}, ${chatTime(chat.modified)}` : strings.match[match];
     return [
-      renderSource(h("span", {}, h("b", {}, SOURCES[current.source]), ` · ${why}`), false),
-      chat.chats.length > 1 && renderSwitcher(chat),
+      renderSource(h("span", {}, h("b", {}, SOURCES[chat.source]), ` · ${why}`), false),
+      chats.length > 1 && renderSwitcher(chat, chats),
       renderHeading(strings.question, view.hasKey ? undefined : strings.needsKey),
       h(
         "ul",
         { class: "topic-choices", "aria-label": strings.title },
-        ...current.labels.map((label, index) => {
-          const picked = label === chat.topic;
+        ...chat.labels.map((label, index) => {
+          const picked = label === request?.topic;
           return h(
             "li",
             {},
@@ -221,9 +238,9 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
                 class: "topic",
                 "aria-pressed": String(picked),
                 // Not `disabled`, which would drop keyboard focus while the learner waits.
-                "aria-disabled": loading && "true",
+                "aria-disabled": waiting && "true",
                 "data-focus": `chat-topic-${index}`,
-                onclick: () => !loading && explain(current.id, label),
+                onclick: () => !waiting && explain(chat.id, label),
               },
               picked && icon("check"),
               label,
@@ -234,7 +251,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     ].filter((part): part is HTMLElement => !!part);
   }
 
-  function renderSwitcher(chat: Ready): HTMLElement {
+  function renderSwitcher(current: ChatSummary, chats: ChatSummary[]): HTMLElement {
     const strings = STRINGS[view.language].topics;
     const select = h(
       "select",
@@ -243,7 +260,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
         "data-focus": "chat-switcher",
         onchange: (event) => send({ type: "selectChat", id: (event.target as HTMLSelectElement).value }),
       },
-      ...chat.chats.map((c) => h("option", { value: c.id, selected: c.id === chat.selected }, chatName(c))),
+      ...chats.map((c) => h("option", { value: c.id, selected: c === current }, chatName(c))),
     );
     return h("div", { class: "chat-switcher" }, select);
   }
@@ -252,38 +269,44 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     send(view.hasKey ? { type: "explainTopic", id, topic } : { type: "addKey" });
   }
 
-  function renderResult(chat: Ready): HTMLElement[] {
+  function renderResult(request: Request): HTMLElement[] {
     const strings = STRINGS[view.language].topics;
-    if (!chat.topic) return [];
-    if (chat.answer) return [h("h2", {}, chat.topic), h("p", { class: "topic-answer" }, chat.answer), h("p", { class: "label" }, strings.generated)];
-    if (chat.error) return [h("p", {}, Object.hasOwn(strings.errors, chat.error) ? strings.errors[chat.error]! : strings.failed)];
-    return [h("p", { class: "label" }, strings.explaining(chat.topic))];
+    switch (request.status) {
+      case "waiting":
+        return [h("p", { class: "label" }, strings.explaining(request.topic))];
+      case "answered":
+        return [h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer), h("p", { class: "label" }, strings.generated)];
+      case "failed":
+        return [h("p", {}, Object.hasOwn(strings.errors, request.error) ? strings.errors[request.error]! : strings.failed)];
+    }
   }
 
-  function renderRetry(chat: Ready, current: ChatSummary): HTMLElement[] {
+  function renderRetry(id: string, { topic, error }: Extract<Request, { status: "failed" }>): HTMLElement {
     const strings = STRINGS[view.language].topics;
-    const { topic } = chat;
-    if (!topic || chat.answer || !chat.error) return [];
-    const keyTrouble = chat.error === "key" || chat.error === "credits";
-    const again = h(
-      "button",
-      { type: "button", class: keyTrouble ? "link" : "secondary", "data-focus": "chat-retry", onclick: () => explain(current.id, topic) },
-      strings.retry,
+    const keyTrouble = error === "key" || error === "credits";
+    return h(
+      "div",
+      { class: "choices" },
+      keyTrouble && button("secondary", "key", { type: "addKey" }, strings.replaceKey),
+      h(
+        "button",
+        { type: "button", class: keyTrouble ? "link" : "secondary", "data-focus": "chat-retry", onclick: () => explain(id, topic) },
+        strings.retry,
+      ),
     );
-    return [h("div", { class: "choices" }, ...(keyTrouble ? [button("secondary", "key", { type: "addKey" }, strings.replaceKey)] : []), again)];
   }
 
-  function renderFoot(chat: ChatState, hasTopics: boolean): HTMLElement[] {
+  function renderFoot(kind: Screen["kind"]): HTMLElement[] {
     const strings = STRINGS[view.language];
     const working = strings.agent[view.agent];
     // With no trusted workspace the example is the only thing to do, so it gets the light.
-    const example = button(chat.status === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example);
+    const example = button(kind === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example);
     return [
       h(
         "div",
-        { class: hasTopics ? "topic-more" : "topic-more bare" },
+        { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
-        h("div", { class: "choices" }, example, view.agent === "off" && chat.status !== "restricted" && button("link", "connect", { type: "connect" }, strings.connect)),
+        h("div", { class: "choices" }, example, view.agent === "off" && kind !== "restricted" && button("link", "connect", { type: "connect" }, strings.connect)),
       ),
       ...(view.extra ?? []),
     ];
@@ -291,5 +314,3 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
 
   return { element, update };
 }
-
-const isLoading = (chat: Ready) => !!chat.topic && !chat.answer && !chat.error;
