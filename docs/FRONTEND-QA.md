@@ -4,6 +4,9 @@
 
 Run `node scripts/preview.mjs` and open the address it prints. It shows the real panel with [synthetic states](../test/webview/fixtures.ts), and menus for state, theme, width and language. Actions get a simulated reply; `preview.log` in the browser console lists what was sent.
 
+Run `npm run test:webview` to check every state for clipping, overflow and contrast in each theme, width and language, and to
+walk through the main flows by keyboard. It needs Chrome; set `CHROME` if it is not found.
+
 Pass the [ready snapshot](CHAT-TOPICS.md) directly to your component. Use a local callback to capture actions. Click Redis and check that the action targets `codex/demo`. Render the same snapshot with `topic: "Redis"` to simulate loading. Then add `answer: "Redis can keep a copy of a recent result."` or `error: "offline"` to test each outcome separately. Switch to `claude/other`, clear the topic and answer, and confirm OAuth appears. Keep preview data out of the production bundle.
 
 ## Integrated test without credentials

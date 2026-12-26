@@ -2,11 +2,12 @@
  * A stand-in for the extension host. It loads the real panel, adds the topic list beside it and replies
  * to its messages with synthetic data. Run `node scripts/preview.mjs`. Nothing here ships in the extension.
  */
+import type { FromView, ToView } from "../../src/shared/view";
 import { STRINGS } from "../../src/webview/strings";
-import { createTopicList, type ChatState } from "../../src/webview/topic-list";
+import { createTopicList, type TopicAction } from "../../src/webview/topic-list";
 import { ANSWERS, SCENARIOS, answered, fixed, ready, type PreviewState } from "./fixtures";
 
-type Message = { type: string; text?: string; id?: string; topic?: string; language?: PreviewState["language"]; on?: boolean };
+type Message = FromView | TopicAction;
 
 const query = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, fallback: T) => (query.get(name) ?? fallback) as T;
@@ -52,7 +53,7 @@ function tone(): string {
   return btoa(String.fromCharCode(...new Uint8Array(wav.buffer)));
 }
 
-const post = (data: object) => window.dispatchEvent(new MessageEvent("message", { data }));
+const post = (data: ToView) => void window.dispatchEvent(new MessageEvent("message", { data }));
 
 function reply(text: string, seconds?: number): void {
   show({ activity: "thinking", lesson: { ...state.lesson!, turns: [...state.lesson!.turns, { who: "you", text, seconds }] } });
@@ -65,41 +66,58 @@ function reply(text: string, seconds?: number): void {
 // A made-up level, so the waveform can be seen without a microphone.
 setInterval(() => state.activity === "listening" && post({ type: "level", level: Math.random() }), 100);
 
-const chatNow = () => (state.chat?.status === "ready" ? state.chat : ready);
-const without = ({ topic, answer, error, ...chat }: typeof ready): ChatState => chat;
+/** The current chats with no topic picked. */
+function unasked(): typeof ready {
+  const { status, selected, match, chats } = state.chat?.status === "ready" ? state.chat : ready;
+  return { status, selected, match, chats };
+}
 
 function receive(message: Message): void {
   log.push(message);
-  if (message.type === "ready") show();
-  else if (message.type === "language") show({ language: message.language });
-  else if (message.type === "speakReplies") show({ speakReplies: message.on });
-  else if (query.has("still")) return;
-  else if (message.type === "refreshChats") {
-    show({ chat: { status: "loading" } });
-    setTimeout(() => show({ chat: ready }), 700);
-  } else if (message.type === "selectChat") show({ chat: { ...without(chatNow()), selected: message.id!, match: "chosen" } as ChatState });
-  else if (message.type === "explainTopic") {
-    const asked: ChatState = { ...without(chatNow()), topic: message.topic } as ChatState;
-    show({ chat: asked });
-    // Like the host, drop the answer if the learner has moved on.
-    setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } as ChatState }), 900);
-  } else if (message.type === "addKey") show({ hasKey: true });
-  else if (message.type === "connect") show({ agent: "ready" });
-  else if (message.type === "hear") post({ type: "play", audio: tone() });
-  else if (message.type === "answer") {
-    post({ type: "stop" });
-    reply(message.text!);
-  } else if (message.type === "mic") {
-    post({ type: "stop" });
-    if (state.activity !== "listening") return show({ activity: "listening" });
-    show({ activity: "transcribing" });
-    setTimeout(() => reply("One for the orders, then one each. So 101?", 6), 700);
-  } else if (message.type === "sandbox") {
-    const { lesson } = state;
-    show({ lesson: { ...lesson!, challenge: { ...lesson!.challenge!, status: "open" } } });
-    // As if the learner fixed the copy and saved it.
-    setTimeout(() => show({ lesson: fixed, progress: [{ title: fixed.title, status: "practised" }] }), 900);
-  } else if (message.type === "example") show({ lesson: SCENARIOS.lesson!.lesson });
+  switch (message.type) {
+    case "ready":
+      return show();
+    case "language":
+      return show({ language: message.language });
+    case "speakReplies":
+      return show({ speakReplies: message.on });
+    case "addKey":
+      return show({ hasKey: true });
+    case "connect":
+      return show({ agent: "ready" });
+    case "example":
+      return show({ lesson: SCENARIOS.lesson!.lesson });
+    case "hear":
+      return post({ type: "play", audio: tone() });
+    case "answer":
+      post({ type: "stop" });
+      return reply(message.text);
+    case "mic":
+      post({ type: "stop" });
+      if (state.activity !== "listening") return show({ activity: "listening" });
+      show({ activity: "transcribing" });
+      setTimeout(() => reply("One for the orders, then one each. So 101?", 6), 700);
+      return;
+    case "sandbox": {
+      const lesson = state.lesson!;
+      show({ lesson: { ...lesson, challenge: { ...lesson.challenge!, status: "open" } } });
+      // As if the learner fixed the copy and saved it.
+      setTimeout(() => show({ lesson: fixed, progress: [{ title: fixed.title, status: "practised" }] }), 900);
+      return;
+    }
+    case "refreshChats":
+      show({ chat: { status: "loading" } });
+      setTimeout(() => show({ chat: ready }), 700);
+      return;
+    case "selectChat":
+      return show({ chat: { ...unasked(), selected: message.id, match: "chosen" } });
+    case "explainTopic": {
+      const asked = { ...unasked(), topic: message.topic };
+      show({ chat: asked });
+      // Like the host, drop the answer if the learner has moved on.
+      setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } }), 900);
+    }
+  }
 }
 
 Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, scenarios: SCENARIOS } });

@@ -117,6 +117,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:webview": "node test/webview/check.mjs",
     "test:vscode": "npm run build && node scripts/test-vscode.mjs",
     "smoke": "node scripts/build.mjs && node dist/smoke.js",
     "check": "npm run typecheck && npm test && npm run build",
