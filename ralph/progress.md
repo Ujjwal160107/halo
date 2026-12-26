@@ -1,3 +1,11 @@
 # Halo Ralph progress
 
 Read the most recent entries before starting a story. Record reusable findings, test outcomes and remaining work here through the runner.
+
+## HALO-301 · 2026-12-26T13:10:26.450Z
+
+HALO-301 added a deterministic last-item simulator and ordered event assertions. All 3 targeted Vitest tests passed for overselling, one buyer and empty stock. Schedule all reads before writes to reproduce the race without timers. Compare confirmations with initial stock because both stale writes leave zero stock, masking the oversale.
+
+Review: The staged diff meets every HALO-301 criterion; no changes needed. The simulator in src/core is deterministic. The default run shows both buyers reading stock 1 before either write, then two writes and two confirmations for one item. Tests assert the full event sequence for overselling, a single buyer and initially empty stock. No timers, network, database or UI changes. The 3 tests in test/last-item.test.ts pass and tsc --noEmit is clean; the full test suite and build were not run.
+
+npm run check passed.

@@ -7,7 +7,7 @@
       "Show the interleaving of reads, writes and purchase confirmations. Both buyers must be able to observe the same stale stock in the unsafe scenario.",
       "Add unit tests for overselling, a single buyer, and initially empty stock. Use no timers, network, real database or UI changes."
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "HALO-302",
