@@ -1,0 +1,22 @@
+[
+  {
+    "id": "HALO-301",
+    "title": "Reproduce the last-item race",
+    "criteria": [
+      "Add a deterministic TypeScript simulator in src/core for two buyers attempting to buy one remaining item.",
+      "Show the interleaving of reads, writes and purchase confirmations. Both buyers must be able to observe the same stale stock in the unsafe scenario.",
+      "Add unit tests for overselling, a single buyer, and initially empty stock. Use no timers, network, real database or UI changes."
+    ],
+    "passes": false
+  },
+  {
+    "id": "HALO-302",
+    "title": "Compare atomic and unsafe stock updates",
+    "criteria": [
+      "Extend the HALO-301 simulator with an atomic conditional decrement using the same inputs and event representation.",
+      "Test that exactly one buyer wins the last item regardless of buyer order, stock never goes negative, and zero stock confirms no purchase.",
+      "Keep the original unsafe scenario for comparison. Leave UI integration for a separate task."
+    ],
+    "passes": false
+  }
+]
