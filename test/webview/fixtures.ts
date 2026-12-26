@@ -69,11 +69,31 @@ export const answered: LessonView = {
     status: "ready",
   },
 };
+const practising: LessonView = { ...answered, challenge: { ...answered.challenge!, status: "open" } };
 export const fixed: LessonView = {
   ...answered,
   status: "practised",
   picture: { kind: "calls", unit: "queries", items: "orders", sampleSize: 100, rows: [orders, { line: 9, label: "customers", repeats: false }], originalRows: unfixed },
   challenge: { ...answered.challenge!, status: "fixed", message: "That works. 2 queries, however many orders there are." },
+};
+const swallowed: LessonView = {
+  ...answered,
+  id: "demo-swallowed",
+  title: "Swallowed error",
+  file: "src/services/payments.ts",
+  line: 6,
+  question: "If something inside try fails, how does the caller of chargeCustomer find out?",
+  turns: [
+    { who: "you", text: "It crashes?" },
+    { who: "halo", text: "Good guess, but look closer. They never find out. An empty catch silently throws the error away." },
+  ],
+  picture: {
+    kind: "path",
+    fails: { line: 5, code: "await gateway.charge({ orderId, amount });" },
+    lost: { line: 6, code: "catch (error) {}" },
+    next: { line: 8, code: 'return { orderId, status: "paid" };' },
+  },
+  challenge: { ...answered.challenge!, title: "Your turn: make the failure visible.", goal: "Goal: failure is visible" },
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
 
@@ -104,11 +124,17 @@ export const SCENARIOS: Record<string, PreviewState> = {
   empty: { ...base, agent: "off", chat: { status: "empty" } },
   failed: { ...base, chat: { status: "failed" } },
   "no folder": { ...base, chat: undefined },
+  "welcome, no key": { ...base, agent: "off", chat: undefined, hasKey: false },
+  "connected, no key": { ...base, chat: undefined, hasKey: false },
   lesson: { ...base, lesson },
   listening: { ...base, chat: undefined, lesson, activity: "listening" },
   transcribing: { ...base, chat: undefined, lesson, activity: "transcribing" },
   thinking: { ...base, chat: undefined, lesson, activity: "thinking" },
   "lesson answered": { ...base, chat: undefined, lesson: answered, waiting: 2, progress: [{ title: "N+1 queries", status: "understood" }] },
+  "lesson sandbox open": { ...base, chat: undefined, lesson: practising, progress: [{ title: "N+1 queries", status: "understood" }] },
   "lesson fixed": { ...base, chat: undefined, lesson: fixed, waiting: 2, progress: [{ title: "N+1 queries", status: "practised" }] },
+  "lesson swallowed error": { ...base, chat: undefined, lesson: swallowed },
+  "lesson, key rejected": { ...base, chat: undefined, lesson: answered, notice: "Sarvam did not accept the key. Add a new one.", noticeAboutKey: true },
+  "lesson, no key": { ...base, chat: undefined, lesson, hasKey: false, notice: "Answering by voice needs a Sarvam key. You can type for now.", noticeAboutKey: true },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

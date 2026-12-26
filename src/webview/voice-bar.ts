@@ -9,6 +9,8 @@ export interface VoiceBar {
   showLevel(level: number): void;
   play(audio: string): void;
   stop(): void;
+  /** Puts the learner in the text field. */
+  focus(): void;
 }
 
 /** The mic, the text field and Halo's voice. `resize` wraps a change that takes space from the lesson above. */
@@ -116,5 +118,5 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     playing?.pause();
   }
 
-  return { elements: [speaking, dock], update, showLevel, play, stop };
+  return { elements: [speaking, dock], update, showLevel, play, stop, focus: () => input.focus({ preventScroll: true }) };
 }

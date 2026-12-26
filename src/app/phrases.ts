@@ -22,22 +22,27 @@ export const OPENERS: Both<Record<Verdict, Line>> = {
   },
 };
 
-export const FAILURES: Both<Record<SarvamFailure, string>> = {
+const FAILURES: Both<Record<SarvamFailure, string>> = {
   hinglish: {
-    key: "Sarvam ne key accept nahi ki. Command palette se nayi key daalo.",
+    key: "Sarvam ne key accept nahi ki. Nayi key daalo.",
     credits: "Sarvam credits khatam ho gaye. Tab tak built-in lesson chalega.",
     busy: "Sarvam abhi busy hai. Yeh built-in jawab hai, thodi der mein phir try karo.",
     offline: "Internet nahi mil raha. Yeh built-in jawab hai.",
     rejected: "Sarvam se sahi jawab nahi aaya. Yeh built-in jawab hai.",
   },
   english: {
-    key: "Sarvam did not accept the key. Add a new one from the command palette.",
+    key: "Sarvam did not accept the key. Add a new one.",
     credits: "Your Sarvam credits have run out. Built-in lessons still work.",
     busy: "Sarvam is busy. This is the built-in answer; try again shortly.",
     offline: "No connection. This is the built-in answer.",
     rejected: "Sarvam did not send a usable answer. This is the built-in one.",
   },
 };
+
+export interface Notice {
+  text: string;
+  aboutKey?: boolean;
+}
 
 interface Notices {
   followUpNeedsKey: string;
@@ -91,7 +96,16 @@ export const NOTICES: Both<Notices> = {
   },
 };
 
+export function noticeOf(language: Language, name: keyof Notices): Notice {
+  return { text: NOTICES[language][name], aboutKey: name === "followUpNeedsKey" || name === "voiceNeedsKey" };
+}
+
+/** Names what went wrong with Sarvam. */
+export function sarvamNotice(language: Language, failure: SarvamFailure): Notice {
+  return { text: FAILURES[language][failure], aboutKey: isKeyProblem(failure) };
+}
+
 /** The learner can act on a key or credit problem, so it is named. Anything else gets the notice for what they were doing. */
-export function failureNotice(language: Language, failure: SarvamFailure, otherwise: keyof Notices): string {
-  return isKeyProblem(failure) ? FAILURES[language][failure] : NOTICES[language][otherwise];
+export function failureNotice(language: Language, failure: SarvamFailure, otherwise: keyof Notices): Notice {
+  return isKeyProblem(failure) ? sarvamNotice(language, failure) : noticeOf(language, otherwise);
 }

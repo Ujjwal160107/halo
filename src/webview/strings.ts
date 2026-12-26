@@ -14,6 +14,9 @@ export interface Strings {
   example: string;
   addKey: string;
   addKeyHint: string;
+  /** What leaves the computer once there is a key. Keep in step with "Privacy" in the README. */
+  keyShares: string;
+  keySharesAgent: string;
   reveal: string;
   next: string;
   finish: string;
@@ -24,6 +27,7 @@ export interface Strings {
   skipFix: string;
   sandbox: string;
   openAgain: string;
+  saveToCheck: string;
   hear: string;
   speak: string;
   stop: string;
@@ -35,6 +39,9 @@ export interface Strings {
   each: (items: string) => string;
   typed: string;
   becomes: string;
+  path: Record<"fails" | "lost" | "next", string>;
+  showCode: string;
+  replaceKey: string;
   status: Record<ConceptStatus, string>;
   learned: string;
   sound: string;
@@ -54,7 +61,6 @@ interface TopicStrings {
   unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
   errors: Record<SarvamFailure, string>;
   retry: string;
-  replaceKey: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -72,6 +78,8 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
+    keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 1,200 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
+    keySharesAgent: "Jude hue agent (Claude Code ya Codex) ka aakhri message aur badla hua code bhi ja sakta hai.",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -82,6 +90,7 @@ export const STRINGS: Record<Language, Strings> = {
     skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
+    saveToCheck: "Sandbox mein code badlo aur file save karo. Save hote hi main check karunga.",
     hear: "Sawaal suno",
     speak: "Bolkar jawab do",
     stop: "Ho gaya",
@@ -93,6 +102,9 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `Agar itne ${items} hon`,
     typed: "User ne likha",
     becomes: "Database ko mila",
+    path: { fails: "Agar yeh fail ho jaaye", lost: "Error yahin gayab ho jaata hai", next: "Yeh phir bhi chalta hai, jaise sab theek ho" },
+    showCode: "Editor mein dikhao",
+    replaceKey: "Replace key",
     status: { met: "dekha", understood: "samjha", practised: "khud kiya" },
     learned: "Ab tak",
     sound: "Halo's voice",
@@ -119,7 +131,6 @@ export const STRINGS: Record<Language, Strings> = {
         rejected: "Is jawab ko verify nahi kar paaya, isliye nahi dikhaya. Phir try karo.",
       },
       retry: "Try again",
-      replaceKey: "Replace key",
     },
   },
   english: {
@@ -136,6 +147,8 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
+    keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 1,200 characters from the selected chat. Filtering can miss secrets.",
+    keySharesAgent: "The connected agent (Claude Code or Codex) may also share its closing message and changed code.",
     reveal: "I don't know, explain it",
     next: "Next lesson",
     finish: "Finish lesson",
@@ -146,6 +159,7 @@ export const STRINGS: Record<Language, Strings> = {
     skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
+    saveToCheck: "Change the code in the sandbox. Save the file and I'll check it.",
     hear: "Hear the question",
     speak: "Answer by voice",
     stop: "Done",
@@ -157,6 +171,9 @@ export const STRINGS: Record<Language, Strings> = {
     each: (items) => `If there are this many ${items}`,
     typed: "The user types",
     becomes: "The database receives",
+    path: { fails: "If this fails", lost: "The error disappears here", next: "This still runs, as if all went well" },
+    showCode: "Show in the editor",
+    replaceKey: "Replace key",
     status: { met: "seen", understood: "understood", practised: "practised" },
     learned: "So far",
     sound: "Halo's voice",
@@ -183,7 +200,9 @@ export const STRINGS: Record<Language, Strings> = {
         rejected: "I could not verify this explanation, so I did not show it. Try again.",
       },
       retry: "Try again",
-      replaceKey: "Replace key",
     },
   },
 };
+
+/** Said wherever a learner without a key starts. */
+export const keyPrivacy = (strings: Strings, agent: AgentStatus) => (agent === "off" ? strings.keyShares : `${strings.keyShares} ${strings.keySharesAgent}`);

@@ -206,4 +206,66 @@ export const FLOWS = {
     await activity(page, "idle");
     check("focus is not taken back from elsewhere", (await focused(page)) === "language");
   },
+
+  async "says how to check a fix"(page, check) {
+    const challenge = () => page.run(() => document.querySelector(".challenge").textContent);
+    await page.open({ scenario: "lesson answered" });
+    check("not before the sandbox is open", !(await challenge()).includes("Save the file"));
+    await page.open({ scenario: "lesson sandbox open" });
+    check("saving is mentioned once it is open", (await challenge()).includes("Save the file"));
+  },
+
+  async "says what a key shares"(page, check) {
+    const text = () => page.run(() => document.querySelector("#app > main").textContent);
+    await page.open({ scenario: "welcome, no key" });
+    check("before a key is added", (await text()).includes("sends Sarvam the function"));
+    const privacy = await text();
+    check("covers audio, optional excerpts and filtering limits", privacy.includes("transcription") && privacy.includes("Dynamic Topics") && privacy.includes("1,200") && privacy.includes("can miss secrets"));
+    check("agent details are left out until connected", !(await text()).includes("closing message"));
+    await page.open({ scenario: "connected, no key" });
+    check("covers either connected agent", (await text()).includes("Claude Code or Codex") && (await text()).includes("closing message"));
+    await page.open({ scenario: "no key" });
+    const topics = await page.run(() => document.querySelector(".topics").innerText);
+    check("beside the topics too, which replace the welcome screen", topics.includes("sends Sarvam the function") && topics.includes("topic names"));
+    await page.open({ scenario: "no folder" });
+    check("not once there is a key", !(await text()).includes("sends Sarvam"));
+  },
+
+  async "goes back to the code"(page, check) {
+    await page.open({ scenario: "lesson" });
+    await focus(page, "[data-focus=code]");
+    await page.press("Enter");
+    check("asks for the lesson's code", (await lastSent(page)).type === "code");
+    check("focus stays", (await focused(page)) === "code");
+  },
+
+  async "offers a key where it is needed"(page, check) {
+    const offer = () => page.run(() => [...document.querySelectorAll(".notice button")].filter((b) => b.offsetParent).map((b) => b.textContent).join());
+    await page.open({ scenario: "lesson, no key" });
+    check("adds a missing key", (await offer()) === "Add Sarvam key");
+    await page.open({ scenario: "lesson, key rejected" });
+    check("replaces a rejected key", (await offer()) === "Replace key");
+    await focus(page, ".notice button");
+    await page.press("Enter");
+    check("asks for a key", (await lastSent(page)).type === "addKey");
+    check("goes once it is solved", (await offer()) === "");
+    check("focus moves to the text field", await page.run(() => document.activeElement.matches(".dock input")));
+  },
+
+  async "shows where an error is lost"(page, check) {
+    await page.open({ scenario: "lesson swallowed error" });
+    const lines = await page.run(() => [...document.querySelectorAll(".path code")].map((code) => code.textContent));
+    check("in the order it happens", lines.length === 3 && lines[0].includes("charge") && lines[1].includes("catch") && lines[2].includes("paid"));
+  },
+
+  async "keeps its place after a key is added on the welcome screen"(page, check) {
+    await page.open({ scenario: "welcome, no key" });
+    await focus(page, "[data-focus=key]");
+    await page.press("Enter");
+    check("from the header", (await focused(page)) === "sound");
+    await page.run(() => preview.show({ notice: "Sarvam did not accept the key.", noticeAboutKey: true }));
+    await focus(page, ".notice button");
+    await page.press("Enter");
+    check("from a notice", (await focused(page)) === "sound");
+  },
 };

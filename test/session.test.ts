@@ -242,11 +242,27 @@ describe("a clip that is still being fetched", () => {
 
   it("gives way to a newer one, even if it arrives last", async () => {
     const t = fetching();
-    const asked = [t.session.hear(), t.session.hear()];
-    t.deliver[1]!("second");
-    t.deliver[0]!("first");
-    await Promise.all(asked);
-    expect(t.log.played).toEqual(["second"]);
+    const reply = t.session.submit("101");
+    await vi.waitUntil(() => t.deliver.length === 1);
+    const question = t.session.hear();
+    t.deliver[1]!("question");
+    t.deliver[0]!("reply");
+    await Promise.all([reply, question]);
+    expect(t.log.played).toEqual(["question"]);
+  });
+
+  it("replaces a loading question when the language changes", async () => {
+    const t = fetching();
+    const speak = vi.spyOn(t.mentor, "speak");
+    const first = t.session.hear();
+    t.session.configure({ language: "english" });
+    const second = t.session.hear();
+    expect(speak.mock.calls.map(([, language]) => language)).toEqual(["hinglish", "english"]);
+    t.deliver[1]!("English");
+    await second;
+    t.deliver[0]!("Hinglish");
+    await first;
+    expect(t.log.played).toEqual(["English"]);
   });
 
   it("does not play over a recording", async () => {
@@ -360,4 +376,51 @@ describe("the queue", () => {
     t.session.next();
     expect(t.state.lesson!.title).toBe("Swallowed error");
   });
+});
+
+it("says when a notice is about the key, so the panel can offer to fix it", async () => {
+  const t = setup();
+  t.change("a.ts", orders);
+  server.fail("/v2/chat/completions", 401);
+  await t.session.submit("no idea");
+  expect(t.state).toMatchObject({ notice: expect.any(String), noticeAboutKey: true });
+  t.session.configure({ hasKey: true });
+  expect(t.state.noticeAboutKey).toBeFalsy();
+
+  const offline = setup({ key: false });
+  offline.change("a.ts", orders);
+  await offline.session.toggleMic();
+  expect(offline.state.noticeAboutKey).toBe(true);
+  offline.host.openSandbox = () => Promise.reject(new Error("gone"));
+  await offline.session.submit("101");
+  await offline.session.openSandbox();
+  expect(offline.state.notice).toMatch(/Sandbox/);
+  expect(offline.state.noticeAboutKey).toBeFalsy();
+});
+
+it("takes away a picture of the problem once it is fixed", async () => {
+  const t = setup({ key: false });
+  const payments = read("payments.ts");
+  t.change("payments.ts", payments);
+  await t.session.submit("log");
+  expect(t.state.lesson!.picture).toMatchObject({ kind: "path" });
+  t.session.sandboxSaved(t.state.lesson!.id, payments.replace("catch (error) {}", "catch (error) { throw error }"));
+  expect(t.state.lesson!.challenge!.status).toBe("fixed");
+  expect(t.state.lesson!.picture).toBeUndefined();
+});
+
+it("asks Sarvam once when the speaker icon is pressed several times", async () => {
+  const t = setup({ speak: false });
+  t.change("a.ts", orders);
+  const requests = () => server.calls.filter((c) => c.path === "/text-to-speech").length;
+  await Promise.all([t.session.hear(), t.session.hear(), t.session.hear()]);
+  expect([requests(), t.log.played.length]).toEqual([1, 1]);
+  await t.session.hear();
+  expect([requests(), t.log.played.length]).toEqual([2, 2]);
+
+  // Muting drops the clip that is loading, so asking again has to fetch a new one.
+  const dropped = t.session.hear();
+  t.session.configure({ speakReplies: false });
+  await Promise.all([dropped, t.session.hear()]);
+  expect([requests(), t.log.played.length]).toEqual([4, 3]);
 });

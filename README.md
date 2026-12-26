@@ -95,9 +95,10 @@ Halo drops an explanation that contains a number it cannot account for.
 ## Privacy
 
 - Without a key, nothing leaves your machine.
-- With a key, Halo sends Sarvam the function being discussed, with things that look like secrets removed, plus your answers.
+- With a key, Halo sends Sarvam the function being discussed and your answers. Secret filtering can miss sensitive content.
+- Topic discovery runs locally by default. Picking a topic sends topic names for an explanation. Enabling Dynamic Topics also sends up to 1,200 filtered characters from the selected chat while the sidebar is visible.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
-- The microphone is on only while you are answering. Recordings are not saved.
+- The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.
 
 ## Status
@@ -109,6 +110,13 @@ Sarvam product above has been run against the live API. A real microphone, Curso
 Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
 It checks 10 and 100 orders, repeated buyers and two database calls per run. Other exercises use static checks.
 The simulator needs a VS Code extension host with Node’s TypeScript stripping support.
+
+## Team
+
+| | |
+|---|---|
+| [@Antra1705](https://github.com/Antra1705) | Frontend and interface |
+| [@Ujjwal160107](https://github.com/Ujjwal160107) | Backend and Sarvam integration |
 
 ## Development
 

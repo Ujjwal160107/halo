@@ -69,7 +69,7 @@ function receive(message: Message): void {
     case "speakReplies":
       return show({ speakReplies: message.on });
     case "addKey":
-      return show({ hasKey: true });
+      return show({ hasKey: true, notice: undefined, noticeAboutKey: false });
     case "connect":
       return show({ agent: "ready" });
     case "example":

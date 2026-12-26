@@ -1,7 +1,7 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
-import { STRINGS } from "./strings";
+import { keyPrivacy, STRINGS } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -16,7 +16,9 @@ let state: ViewState;
 
 const top = h("header");
 const main = h("main");
-const notice = h("p", { class: "notice", role: "status" });
+const noticeText = h("p", { role: "status" });
+const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
+const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar((message) => vscode.postMessage(message), keepReplyInView);
 const topics = createTopicList(mascotUrl, message => vscode.postMessage(message));
 app.append(top, topics.element, main, notice, ...voice.elements);
@@ -48,9 +50,10 @@ function render(before: ViewState | undefined): void {
   top.replaceChildren(...renderTop());
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
-  notice.textContent = state.notice ?? "";
+  renderNotice();
   voice.update(state);
   topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderProgress() });
+  if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
   if (lesson?.id !== before?.lesson?.id) {
@@ -60,6 +63,23 @@ function render(before: ViewState | undefined): void {
   } else if (lesson?.challenge && lesson.challenge.status !== before!.lesson!.challenge?.status) {
     main.querySelector(".challenge")?.scrollIntoView({ block: "nearest" });
   }
+}
+
+/** The button that asked for a key goes once there is one. */
+function keepPlaceAfterKey(focused: string): void {
+  const find = (name: string) => document.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+  if (find(focused)?.offsetParent) return;
+  if (state.lesson) voice.focus();
+  else find("sound")?.focus();
+}
+
+function renderNotice(): void {
+  const strings = STRINGS[state.language];
+  notice.hidden = !state.notice;
+  // Setting the same words again would make a screen reader repeat them.
+  if (noticeText.textContent !== (state.notice ?? "")) noticeText.textContent = state.notice ?? "";
+  noticeKey.hidden = !state.noticeAboutKey;
+  noticeKey.textContent = state.hasKey ? strings.replaceKey : strings.addKey;
 }
 
 function renderTop(): HTMLElement[] {
@@ -91,6 +111,7 @@ function renderEmpty(): HTMLElement[] {
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
+      !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
     ),
     ...renderProgress(),
   ];
@@ -118,7 +139,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
       h(
         "p",
         { class: "where label" },
-        `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
+        h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
         state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
@@ -183,11 +204,12 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
     return h("section", { class: "challenge" }, h("h2", {}, challenge.message!), h("div", { class: "choices" }, nextButton(), waitingNote()));
   }
   const open = challenge.status === "ready" ? strings.sandbox : strings.openAgain;
+  const hint = challenge.status === "open" ? strings.saveToCheck : challenge.body;
   return h(
     "section",
     { class: "challenge" },
     h("h2", {}, challenge.title),
-    h("p", { class: "label", role: "status" }, challenge.message ?? challenge.body),
+    h("p", { class: "label", role: "status" }, challenge.message ?? hint),
     h(
       "div",
       { class: "choices" },

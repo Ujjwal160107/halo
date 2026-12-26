@@ -147,6 +147,34 @@ describe("sequential-requests", () => {
 });
 
 describe("swallowed-error", () => {
+  const picture = (source: string) => conceptById("swallowed-error").lesson(first(source), "english").picture;
+
+  it("shows what fails, where the error is lost and what runs anyway", () => {
+    expect(picture(example("payments.ts"))).toEqual({
+      kind: "path",
+      fails: { line: 5, code: "await gateway.charge({ orderId, amount });" },
+      lost: { line: 6, code: "catch (error) {}" },
+      next: { line: 8, code: 'return { orderId, status: "paid" };' },
+    });
+  });
+  it("points at the first line that can fail, exactly as written", () => {
+    const source = "async function f(){ try { const url = '/pay'; const later = () => a(); await fetch(url, 'a   b') } catch {} }";
+    expect(picture(source)).toMatchObject({ fails: { code: "await fetch(url, 'a   b')" } });
+    expect(picture("function f(){ try { const url = '/pay' } catch {} }")).toBeUndefined();
+  });
+  it("does not send a locally handled throw to the outer catch", () => {
+    expect(picture("function f(){ try { try { throw 1; } catch(e) { return e; } } catch {} done(); }")).toBeUndefined();
+    expect(picture("function f(){ try { return; throw 1; } catch {} done(); }")).toBeUndefined();
+    expect(picture("function f(){ try { throw 1; } catch {} done(); }")).toMatchObject({
+      fails: { code: "throw 1;" }, next: { code: "done();" },
+    });
+  });
+  it("only claims what the code shows", () => {
+    expect(picture("function f(){ try { a() } catch {} }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try { a() } catch {} finally { return 1 } b() }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try { a() } catch {} function b(){} }")).not.toHaveProperty("next");
+    expect(picture("function f(){ try {} catch {} }")).toBeUndefined();
+  });
   it("ignores a catch that explains itself", () => {
     expect(ids("function f(){ try { a() } catch { /* cache is optional */ } }")).toEqual([]);
   });

@@ -3,7 +3,7 @@ import { gradeLocally, onlyKnownNumbers } from "../core/grade";
 import { redact } from "../core/redact";
 import { SarvamError, type ChatMessage, type SarvamClient } from "../sarvam/client";
 import type { Language, Turn, Verdict } from "../shared/view";
-import { FAILURES, NOTICES, OPENERS, failureNotice } from "./phrases";
+import { failureNotice, noticeOf, OPENERS, sarvamNotice, type Notice } from "./phrases";
 
 export type Sarvam = Pick<SarvamClient, "chat" | "write" | "choose" | "transcribe" | "toRoman" | "speak">;
 
@@ -15,7 +15,7 @@ export interface Context {
 
 export interface Reply {
   line?: Line;
-  notice?: string;
+  notice?: Notice;
 }
 
 const GRADES: Record<Exclude<Verdict, "ungraded">, string> = {
@@ -54,13 +54,13 @@ export class Mentor {
       return { verdict, line: isGrounded(line.speech, context, learner) ? line : builtIn(context, verdict) };
     } catch (error) {
       verdict ??= "ungraded";
-      return { verdict, line: builtIn(context, verdict), notice: FAILURES[context.language][failureOf(error)] };
+      return { verdict, line: builtIn(context, verdict), notice: sarvamNotice(context.language, failureOf(error)) };
     }
   }
 
   async followUp(context: Context, turns: readonly Turn[]): Promise<Reply> {
     const sarvam = this.sarvam();
-    if (!sarvam) return { notice: NOTICES[context.language].followUpNeedsKey };
+    if (!sarvam) return { notice: noticeOf(context.language, "followUpNeedsKey") };
     const history = turns.slice(-8).map((turn): ChatMessage => ({ role: turn.who === "you" ? "user" : "assistant", content: turn.text }));
     // The chat API expects the learner to speak first.
     while (history[0]?.role === "assistant") history.shift();

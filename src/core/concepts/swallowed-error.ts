@@ -1,4 +1,6 @@
-import { enclosingScope, walk, type ParsedFile } from "../ast";
+import type { TryStatement } from "@babel/types";
+import type { CodeLine, ErrorPath } from "../../shared/view";
+import { enclosingScope, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, same, type Concept, type Finding } from "../concept";
 
 export const swallowedError: Concept = {
@@ -12,6 +14,7 @@ export const swallowedError: Concept = {
       // A comment means someone decided this on purpose.
       if (/\/[/*]/.test(file.text(node.body))) return;
       const tryNode = parents.at(-1)!;
+      if (tryNode.type !== "TryStatement") return;
       const nth = findings.length;
       findings.push(
         buildFinding(file, fileName, enclosingScope(parents), {
@@ -21,6 +24,7 @@ export const swallowedError: Concept = {
           block: tryNode,
           calls: [],
           terms: ["try", "catch", "error", "throw", "log"],
+          errorPath: pathOf(file, tryNode, node, parents.at(-2)),
           detail: {},
         }),
       );
@@ -50,6 +54,7 @@ export const swallowedError: Concept = {
             speech: `पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।`,
           }
         : same(`They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.`),
+      picture: finding.errorPath && { kind: "path", ...finding.errorPath },
       notes: [{ line: finding.focus.line, text: "error disappears here", strong: true }],
       challenge: hinglish
         ? {
@@ -74,3 +79,39 @@ export const swallowedError: Concept = {
     return finding.scopeName ? file.source.includes(finding.scopeName) : file.source.trim() !== "";
   },
 };
+
+const MAX_CODE = 90;
+
+/** Statements that do nothing when the program reaches them. */
+const DEFINES_ONLY = /^(FunctionDeclaration|ClassDeclaration|Import|Export|TS|EmptyStatement)/;
+const CAN_FAIL = /^(CallExpression|OptionalCallExpression|NewExpression|AwaitExpression)$/;
+
+/** Undefined when nothing inside `try` clearly fails. */
+function pathOf(file: ParsedFile, tryNode: TryStatement, caught: Node, container: Node | undefined): ErrorPath | undefined {
+  const fails = firstFailure(tryNode.block.body);
+  if (!fails) return undefined;
+  const siblings: Node[] = container && "body" in container && Array.isArray(container.body) ? container.body : [];
+  // A finally block runs first and may return, so nothing is claimed about what follows it.
+  const after = tryNode.finalizer ? undefined : siblings[siblings.indexOf(tryNode) + 1];
+  const next = after && !DEFINES_ONLY.test(after.type) ? after : undefined;
+  return { fails: codeLine(file, fails), lost: codeLine(file, caught), ...(next && { next: codeLine(file, next) }) };
+}
+
+/** Stick to straight-line code. Nested handlers and branches can redirect control flow. */
+function firstFailure(statements: TryStatement["block"]["body"]): Node | undefined {
+  for (const statement of statements) {
+    if (statement.type === "ThrowStatement") return statement;
+    if (statement.type === "VariableDeclaration") {
+      if (statement.declarations.some(({ init }) => init && CAN_FAIL.test(init.type))) return statement;
+    } else if (statement.type === "ExpressionStatement") {
+      if (CAN_FAIL.test(statement.expression.type)) return statement;
+    } else if (statement.type === "ReturnStatement") {
+      return statement.argument && CAN_FAIL.test(statement.argument.type) ? statement : undefined;
+    } else if (!DEFINES_ONLY.test(statement.type)) return undefined;
+  }
+}
+
+function codeLine(file: ParsedFile, node: Node): CodeLine {
+  const code = file.text(node).replace(/\s*\n\s*/g, " ");
+  return { line: node.loc!.start.line, code: code.length > MAX_CODE ? `${code.slice(0, MAX_CODE)}…` : code };
+}

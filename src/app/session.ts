@@ -4,7 +4,7 @@ import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
 import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, ViewState } from "../shared/view";
 import { failureOf, type Context, type Mentor } from "./mentor";
-import { NOTICES, failureNotice } from "./phrases";
+import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
 
 export interface Recording {
   stop(): Promise<{ wav: Uint8Array; seconds: number }>;
@@ -65,12 +65,14 @@ export class Session {
   private active?: Active;
   private agent: AgentStatus = "off";
   private activity: Activity = "idle";
-  private notice?: string;
+  private notice?: Notice;
   private recording?: Recording;
   /** Changes whenever the learner moves on, so late replies can be recognised and dropped. */
   private epoch = 0;
   /** Changes whenever a clip is asked for or silenced, so one that is still loading can be dropped. */
   private clip = 0;
+  /** The clip of the question, while it is loading. Pressing again would only pay for it twice. */
+  private question?: number;
 
   constructor(
     private readonly host: Host,
@@ -114,8 +116,9 @@ export class Session {
   }
 
   configure(settings: Partial<Settings>): void {
+    const languageChanged = settings.language !== undefined && settings.language !== this.settings.language;
     this.settings = { ...this.settings, ...settings };
-    if (settings.speakReplies === false) this.silence();
+    if (languageChanged || settings.speakReplies === false) this.silence();
     if (settings.hasKey) this.notice = undefined;
     this.render();
   }
@@ -183,10 +186,13 @@ export class Session {
   }
 
   async hear(): Promise<void> {
-    if (!this.active) return;
+    if (!this.active || this.question === this.clip) return;
     this.notice = undefined;
     this.render();
-    await this.say(this.context(this.active).lesson.question, true);
+    const said = this.say(this.context(this.active).lesson.question, true);
+    const clip = (this.question = this.clip);
+    await said;
+    if (this.question === clip) this.question = undefined;
   }
 
   async toggleMic(): Promise<void> {
@@ -200,7 +206,7 @@ export class Session {
     this.silence();
     this.notice = undefined;
     if (!this.settings.hasKey) {
-      this.notice = NOTICES[this.settings.language].voiceNeedsKey;
+      this.notice = noticeOf(this.settings.language, "voiceNeedsKey");
       return this.render();
     }
     const epoch = ++this.epoch;
@@ -215,8 +221,7 @@ export class Session {
       this.recording = recording;
     } catch (error) {
       if (epoch !== this.epoch) return;
-      const notices = NOTICES[this.settings.language];
-      this.notice = error instanceof NoRecorder ? notices[error.help] : `${notices.micFailed} (${(error as Error).message})`;
+      this.notice = error instanceof NoRecorder ? noticeOf(this.settings.language, error.help) : this.micFailed(error as Error);
       this.setActivity("idle");
     }
   }
@@ -227,7 +232,7 @@ export class Session {
     const opened = await this.host.openSandbox(active.finding).then(() => true, () => false);
     // They moved on while it was opening, so the notice now belongs to another lesson.
     if (this.active !== active) return;
-    this.notice = opened ? undefined : NOTICES[this.settings.language].sandboxFailed;
+    this.notice = opened ? undefined : noticeOf(this.settings.language, "sandboxFailed");
     if (opened && active.challenge !== "fixed") active.challenge = "open";
     this.render();
   }
@@ -335,16 +340,16 @@ export class Session {
       if (epoch !== this.epoch) return;
       this.activity = "idle";
       if (text) return await this.submit(text, seconds);
-      this.notice = NOTICES[this.settings.language].heardNothing;
+      this.notice = noticeOf(this.settings.language, "heardNothing");
     } catch (error) {
       if (epoch !== this.epoch) return;
-      const { language } = this.settings;
-      this.notice =
-        error instanceof MicrophoneError
-          ? `${NOTICES[language].micFailed} (${error.message.trim()})`
-          : failureNotice(language, failureOf(error), "notTranscribed");
+      this.notice = error instanceof MicrophoneError ? this.micFailed(error) : failureNotice(this.settings.language, failureOf(error), "notTranscribed");
     }
     this.setActivity("idle");
+  }
+
+  private micFailed(error: Error): Notice {
+    return { text: `${NOTICES[this.settings.language].micFailed} (${error.message.trim()})` };
   }
 
   private async say(line: Line, asked = false): Promise<void> {
@@ -386,7 +391,8 @@ export class Session {
       speakReplies,
       activity: this.activity,
       waiting: Math.max(0, this.queue.size - (this.active && this.queue.has(this.active.finding.id) ? 1 : 0)),
-      notice: this.notice,
+      notice: this.notice?.text,
+      noticeAboutKey: this.notice?.aboutKey,
       progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
     };
     const { active } = this;
@@ -420,7 +426,7 @@ export class Session {
       question: lesson.question.text,
       turns: active.turns,
       answered: active.answered,
-      picture: active.answered ? withFix(lesson.picture, active.fixedCalls) : undefined,
+      picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
       challenge: challenge && active.answered
         ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? simulation[active.simulation] : messages[active.challenge] }
         : undefined,
@@ -429,8 +435,11 @@ export class Session {
   }
 }
 
-function withFix(picture: Lesson["picture"], fixed: CallRow[] | undefined): Lesson["picture"] {
-  return picture?.kind === "calls" && fixed ? { ...picture, rows: fixed, originalRows: picture.rows } : picture;
+/** Once it is fixed, calls are drawn again with the new cost. The other pictures show a problem that is gone. */
+function pictureNow(picture: Lesson["picture"], { challenge, fixedCalls }: Active): Lesson["picture"] {
+  if (challenge !== "fixed") return picture;
+  if (picture?.kind !== "calls") return undefined;
+  return fixedCalls ? { ...picture, rows: fixedCalls, originalRows: picture.rows } : picture;
 }
 
 /** Closes a microphone nobody is waiting for. What it heard, and any failure, no longer matter. */
