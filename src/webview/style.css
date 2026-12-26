@@ -40,7 +40,6 @@ body { padding: 0; background: var(--panel); color: var(--ivory); font: 400 17px
 
 button, input, select { font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; }
 button, select { cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--butter); outline-offset: 2px; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .label { color: var(--muted); font-size: 14px; }

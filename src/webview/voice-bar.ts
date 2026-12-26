@@ -1,5 +1,5 @@
 import type { Activity, FromView, ViewState } from "../shared/view";
-import { clockTime, h, icon } from "./dom";
+import { clockTime, h, icon, iconButton } from "./dom";
 import { STRINGS } from "./strings";
 
 /** Matches the recorder, which stops by itself here. See LIMIT_SECONDS in extension/recorder.ts. */
@@ -35,10 +35,10 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
   const speakingText = h("span");
-  const hush = h("button", { type: "button", class: "quiet", onclick: () => {
+  const hush = iconButton("stop", "", () => {
     stop();
     mic.focus();
-  } }, icon("stop"));
+  });
   const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
 
   const isBusy = () => activity === "transcribing" || activity === "thinking";

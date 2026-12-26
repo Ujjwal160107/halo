@@ -4,7 +4,8 @@
  */
 import type { FromView, ToView } from "../../src/shared/view";
 import { STRINGS } from "../../src/webview/strings";
-import { createTopicList, type TopicAction } from "../../src/webview/topic-list";
+import { createTopicList } from "../../src/webview/topic-list";
+import type { TopicAction } from "../../src/webview/topic-state";
 import { ANSWERS, SCENARIOS, answered, fixed, ready, type PreviewState } from "./fixtures";
 
 type Message = FromView | TopicAction;

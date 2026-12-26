@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STRINGS } from "../src/webview/strings";
-import { chatName, chatTime, screenFor } from "../src/webview/topic-list";
+import { chatName, chatTime, screenFor } from "../src/webview/topic-state";
 
 const now = new Date(2026, 11, 26, 18, 0).getTime();
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).getTime();

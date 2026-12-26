@@ -1,5 +1,5 @@
 import type { ConceptStatus, FromView, LessonView, ToView, Turn, ViewState } from "../shared/view";
-import { clockTime, h, icon, mascot, speech } from "./dom";
+import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
 import { STRINGS } from "./strings";
 import { createVoiceBar } from "./voice-bar";
@@ -69,18 +69,10 @@ function renderTop(): HTMLElement[] {
   for (const [value, name] of [["hinglish", "Hinglish"], ["english", "English"]]) {
     language.append(h("option", { value, selected: value === state.language }, name!));
   }
-  const sound = h(
-    "button",
-    {
-      class: "quiet",
-      "aria-label": strings.sound,
-      title: strings.sound,
-      "aria-pressed": String(state.speakReplies),
-      "data-focus": "sound",
-      onclick: send({ type: "speakReplies", on: !state.speakReplies }),
-    },
-    icon(state.speakReplies ? "sound" : "muted"),
-  );
+  const sound = iconButton(state.speakReplies ? "sound" : "muted", strings.sound, send({ type: "speakReplies", on: !state.speakReplies }), {
+    "aria-pressed": String(state.speakReplies),
+    "data-focus": "sound",
+  });
   const key = h("button", { class: "link", title: strings.addKeyHint, "data-focus": "key", onclick: send({ type: "addKey" }) }, strings.addKey);
   return state.hasKey ? [language, sound] : [language, key];
 }
@@ -124,7 +116,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
         "p",
         { class: "where label" },
         `${lesson.file.split("/").at(-1)}, line ${lesson.line}`,
-        state.hasKey && h("button", { class: "quiet", "aria-label": strings.hear, title: strings.hear, "data-focus": "hear", onclick: send({ type: "hear" }) }, icon("sound")),
+        state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
     ),

@@ -1,5 +1,5 @@
 import type { LessonView, ViewState } from "../../src/shared/view";
-import type { ChatState } from "../../src/webview/topic-list";
+import type { ChatState } from "../../src/webview/topic-state";
 
 /** Synthetic data only. Never paste a real chat here. */
 export type PreviewState = ViewState & { chat?: ChatState };
