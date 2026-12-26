@@ -78,7 +78,7 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
-    keyShares: "Key ke bina kuch bahar nahi jaata. Key ke saath, jis function ki baat ho rahi ho woh aur tumhare jawab Sarvam ko jaate hain. Code mein jo secret jaisa dikhe, woh pehle hata diya jaata hai.",
+    keyShares: "Key ke bina kuch bahar nahi jaata. Key ke saath, jis function ki baat ho rahi ho woh, tumhare jawab, aur chuni hui chat ke topic names Sarvam ko jaate hain. Code mein jo secret jaisa dikhe, woh pehle hata diya jaata hai.",
     keySharesClaude: "Claude Code juda hai, isliye uska aakhri message aur badla hua code bhi jayega.",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
@@ -147,7 +147,7 @@ export const STRINGS: Record<Language, Strings> = {
     example: "Try the example",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
-    keyShares: "Without a key, nothing leaves your computer. With one, Halo sends Sarvam the function you are discussing and your answers. Anything in the code that looks like a secret is removed first.",
+    keyShares: "Without a key, nothing leaves your computer. With one, Halo sends Sarvam the function you are discussing, your answers, and topic names from a chat you ask about. Anything in the code that looks like a secret is removed first.",
     keySharesClaude: "Claude Code is connected, so its closing message and the code it changed will be sent too.",
     reveal: "I don't know, explain it",
     next: "Next lesson",
@@ -203,3 +203,6 @@ export const STRINGS: Record<Language, Strings> = {
     },
   },
 };
+
+/** Said wherever a learner without a key starts. */
+export const keyPrivacy = (strings: Strings, agent: AgentStatus) => (agent === "off" ? strings.keyShares : `${strings.keyShares} ${strings.keySharesClaude}`);

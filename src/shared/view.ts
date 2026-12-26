@@ -72,6 +72,7 @@ export type Activity = "idle" | "listening" | "transcribing" | "thinking";
 export type AgentStatus = "off" | "ready" | "working" | "reading";
 
 export interface ViewState {
+  chat?: ChatView;
   agent: AgentStatus;
   language: Language;
   hasKey: boolean;
@@ -93,6 +94,9 @@ export type ToView =
 
 export type FromView =
   | { type: "ready" }
+  | { type: "refreshChats" }
+  | { type: "selectChat"; id: string }
+  | { type: "explainTopic"; id: string; topic: string }
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
@@ -111,3 +115,22 @@ export type FromView =
 export function totalCalls(rows: readonly { repeats: boolean }[], items: number): number {
   return rows.reduce((sum, row) => sum + (row.repeats ? items : 1), 0);
 }
+
+export type ChatSource = "claude" | "codex";
+export interface ChatSummary {
+  id: string;
+  source: ChatSource;
+  modified: number;
+  labels: string[];
+}
+export type ChatView =
+  | { status: "restricted" | "loading" | "empty" | "failed" }
+  | {
+      status: "ready";
+      chats: ChatSummary[];
+      selected: string;
+      match: "title" | "recent" | "chosen";
+      topic?: string;
+      answer?: string;
+      error?: SarvamFailure;
+    };

@@ -1,7 +1,8 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
-import { STRINGS } from "./strings";
+import { keyPrivacy, STRINGS } from "./strings";
+import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
 
@@ -19,7 +20,8 @@ const noticeText = h("p", { role: "status" });
 const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar((message) => vscode.postMessage(message), keepReplyInView);
-app.append(top, main, notice, ...voice.elements);
+const topics = createTopicList(mascotUrl, message => vscode.postMessage(message));
+app.append(top, topics.element, main, notice, ...voice.elements);
 
 window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
   if (data.type === "state") {
@@ -50,6 +52,7 @@ function render(before: ViewState | undefined): void {
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   renderNotice();
   voice.update(state);
+  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderProgress() });
   if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
@@ -108,7 +111,7 @@ function renderEmpty(): HTMLElement[] {
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { class: "primary", "data-focus": "example", onclick: send({ type: "example" }) }, strings.example),
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
-      !state.hasKey && h("p", { class: "label" }, strings.keyShares, state.agent !== "off" && ` ${strings.keySharesClaude}`),
+      !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
     ),
     ...renderProgress(),
   ];

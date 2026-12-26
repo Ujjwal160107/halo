@@ -1,6 +1,6 @@
 import { isKeyProblem, type AgentStatus, type Language } from "../shared/view";
 import { h, icon, iconButton, speech } from "./dom";
-import { STRINGS, type Strings } from "./strings";
+import { keyPrivacy, STRINGS, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 
 /*
@@ -221,6 +221,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
         { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
         h("div", { class: "choices" }, example, view.agent === "off" && kind !== "restricted" && button("link", "connect", { type: "connect" }, strings.connect)),
+        !view.hasKey && h("p", { class: "label" }, keyPrivacy(strings, view.agent)),
       ),
       ...(view.extra ?? []),
     ];

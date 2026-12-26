@@ -37,12 +37,15 @@ export async function run(): Promise<void> {
   const orders = await readFile(join(extension.extensionPath, "examples/chai-store/src/services/orders.ts"), "utf8");
   assert.equal(lesson(), undefined);
   await watcherReady(root);
+  await opensChat(halo, root);
 
   // An agent writes files without ever opening them in the editor.
   await mkdir(join(root, "src"), { recursive: true });
   await writeFile(join(root, "src/orders.ts"), orders);
   const found = await until("a lesson from an external write", lesson);
   assert.match(found.question, /100 orders/);
+  await halo.send({ type: "refreshChats" });
+  assert.equal(lesson()?.id, found.id, "chat refresh must preserve the current lesson");
   assert.equal(found.picture, undefined, "the picture must not give the answer away");
 
   await mkdir(join(root, "node_modules/x"), { recursive: true });
@@ -90,6 +93,26 @@ export async function run(): Promise<void> {
   assert.match(lesson()!.file, /chai-store/);
   await until("the other example lessons", () => halo.state()!.waiting === 3);
 
+  await halo.send({ type: "answer", text: "101" });
+  await halo.send({ type: "sandbox" });
+  const copy = vscode.window.activeTextEditor!;
+  const original = copy.document.getText();
+  const replaceRows = async (rows: string) => {
+    const code = original.slice(0, original.indexOf("  const rows:")) + rows + "\n}";
+    await copy.edit(edit => edit.replace(new vscode.Range(copy.document.positionAt(0), copy.document.positionAt(copy.document.getText().length)), code));
+    await copy.document.save();
+  };
+  const batch = "const buyers = await db.customer.findMany({where: {id: {in: orders.map(o => o.customerId)}}});";
+  await replaceRows(batch + "return [];");
+  await until("the simulator to reject empty output", () => lesson()?.challenge?.message?.includes("Do queries"));
+  await replaceRows(batch + "return orders.map(o => ({...o, customer: buyers.find(b => b.id === o.customerId)?.name}));");
+  await until("the simulated orders to match", () => lesson()?.challenge?.message?.includes("10 aur 100 orders, dono"));
+  assert.equal(lesson()?.challenge?.status, "fixed");
+  assert.equal(lesson()?.status, "practised");
+  const picture = lesson()?.picture;
+  assert.ok(picture?.kind === "calls" && picture.originalRows?.some(row => row.repeats));
+  assert.ok(picture.rows.every(row => !row.repeats));
+
   await followsClaude(halo, root);
   console.log("HALO_SUITE_PASSED");
 }
@@ -120,4 +143,30 @@ async function followsClaude(halo: HaloApi, root: string): Promise<void> {
   await vscode.commands.executeCommand("halo.disconnectClaude");
   assert.equal(await readFile(join(root, ".claude/settings.local.json"), "utf8"), "{}\n");
   assert.equal(halo.state()!.agent, "off");
+}
+
+// Exercise the activity-bar view directly, without running a Halo command.
+async function opensChat(halo: HaloApi, root: string): Promise<void> {
+  const dir = join(process.env.CODEX_HOME!, "sessions", "2026", "12", "26");
+  await mkdir(dir, { recursive: true });
+  const save = async (id: string, text: string) => {
+    const meta = { type: "session_meta", payload: { id, cwd: root } };
+    const prompt = { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text }] } };
+    await writeFile(join(dir, "rollout-2026-12-26-" + id + ".jsonl"), JSON.stringify(meta) + "\n" + JSON.stringify(prompt));
+  };
+  const selected = () => {
+    const chat = halo.state()?.chat;
+    return chat?.status === "ready" && chat.chats.find(c => c.id === chat.selected)?.labels[0];
+  };
+  await save("01234567-1234-1234-1234-012345678901", "Explain Redis");
+  await vscode.commands.executeCommand("halo.panel.focus");
+  await until("automatic topics without Claude connected", () => selected() === "Redis");
+  await vscode.commands.executeCommand("workbench.view.explorer");
+  await save("01234567-1234-1234-1234-012345678902", "Explain OAuth");
+  await vscode.commands.executeCommand("halo.panel.focus");
+  await until("newer chat when reopening", () => selected() === "OAuth");
+  const chat = halo.state()?.chat;
+  assert.ok(chat?.status === "ready" && chat.chats.length === 2);
+  await halo.send({ type: "selectChat", id: chat.chats[1]!.id });
+  assert.equal(selected(), "Redis");
 }

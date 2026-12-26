@@ -19,6 +19,7 @@ export interface Host {
   /** `notes` arrive only after the learner has answered. */
   highlight(finding: Finding | undefined, notes: Lesson["notes"]): void;
   openSandbox(finding: Finding): Promise<void>;
+  verifyPractice?(finding: Finding, source: string): Promise<"passed" | "incorrect" | "unsupported"> | undefined;
   /** Rejects with `NoRecorder` when the learner has to install something first. */
   record(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording>;
 }
@@ -43,6 +44,8 @@ interface Active {
   challenge: ChallengeStatus;
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
+  simulation?: "running" | "passed" | "incorrect" | "unsupported";
+  save?: number;
   /** The line it points at was edited away, so there is nothing to highlight. */
   lost?: boolean;
 }
@@ -235,7 +238,26 @@ export class Session {
 
   /** The sandbox copy was saved. */
   sandboxSaved(findingId: string, source: string): void {
-    if (this.active?.finding.id !== findingId) return;
+    const active = this.active;
+    if (!active || active.finding.id !== findingId) return;
+    const save = active.save = (active.save ?? 0) + 1;
+    active.simulation = undefined;
+    active.fixedCalls = undefined;
+    active.challenge = "open";
+    if (checkFix(source, active.finding) === "fixed") {
+      const run = this.host.verifyPractice?.(active.finding, source);
+      if (run) {
+        active.simulation = "running";
+        this.render();
+        void run.then(result => {
+          if (active !== this.active || save !== active.save) return;
+          active.simulation = result;
+          if (result === "passed") this.judge(source);
+          this.render();
+        });
+        return;
+      }
+    }
     this.judge(source);
     this.render();
   }
@@ -376,6 +398,17 @@ export class Session {
     if (!active) return state;
     const { lesson } = this.context(active);
     const { challenge } = lesson;
+    const simulation = language === "english" ? {
+      running: "Testing with 10 and 100 orders…",
+      passed: "Passed with 10 and 100 orders. Two queries each, all customer names correct.",
+      incorrect: "Return every order with its correct customer name in two queries. Check repeated customers too.",
+      unsupported: "Couldn’t run this copy. Keep getRecentOrders(limit) and use the example database methods.",
+    } : {
+      running: "10 aur 100 orders ke saath test kar raha hoon…",
+      passed: "10 aur 100 orders, dono mein sirf 2 queries. Har customer ka naam sahi hai!",
+      incorrect: "Do queries mein har order ka sahi customer naam laao. Ek customer ke kai orders ho sakte hain.",
+      unsupported: "Copy run nahi hui. getRecentOrders(limit) aur example ke database methods use karo.",
+    };
     const messages: Partial<Record<ChallengeStatus, string>> = {
       fixed: challenge?.fixed,
       "still-there": challenge?.stillThere,
@@ -394,7 +427,7 @@ export class Session {
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
       challenge: challenge && active.answered
-        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: messages[active.challenge] }
+        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? simulation[active.simulation] : messages[active.challenge] }
         : undefined,
     };
     return state;

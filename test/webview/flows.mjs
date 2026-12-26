@@ -222,6 +222,9 @@ export const FLOWS = {
     check("Claude is left out until it is connected", !(await text()).includes("closing message"));
     await page.open({ scenario: "connected, no key" });
     check("Claude's work is included once connected", (await text()).includes("closing message"));
+    await page.open({ scenario: "no key" });
+    const topics = await page.run(() => document.querySelector(".topics").innerText);
+    check("beside the topics too, which replace the welcome screen", topics.includes("sends Sarvam the function") && topics.includes("topic names"));
     await page.open({ scenario: "no folder" });
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
   },

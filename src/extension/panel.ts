@@ -16,10 +16,17 @@ export class Panel implements vscode.WebviewViewProvider {
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly onMessage: (message: FromView) => void,
+    private readonly onOpen: () => void,
   ) {}
+
+  get visible(): boolean {
+    return !!this.view?.visible;
+  }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    view.onDidChangeVisibility(() => { if (view.visible) this.onOpen(); });
+    if (view.visible) this.onOpen();
     view.webview.options = {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "dist"), vscode.Uri.joinPath(this.extensionUri, "media")],
