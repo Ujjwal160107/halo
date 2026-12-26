@@ -4,6 +4,7 @@ import { Mentor } from "../src/app/mentor";
 import { Session, type Host, type Store } from "../src/app/session";
 import type { Finding, Lesson } from "../src/core/concept";
 import type { Progress } from "../src/core/progress";
+import { exerciseFor, type Simulation } from "../src/core/exercises";
 import { detect } from "../src/core/registry";
 import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
@@ -423,4 +424,92 @@ it("asks Sarvam once when the speaker icon is pressed several times", async () =
   t.session.configure({ speakReplies: false });
   await Promise.all([dropped, t.session.hear()]);
   expect([requests(), t.log.played.length]).toEqual([4, 3]);
+});
+
+describe("a practice copy that can run", () => {
+  const stock = read("stock.ts");
+  const start = async (file = "stock.ts") => {
+    const t = setup({ key: false });
+    const runs: ((result: Simulation) => void)[] = [];
+    t.host.verifyPractice = (finding) => {
+      const exercise = exerciseFor(finding, (name) => name);
+      return exercise && { exercise, result: new Promise((resolve) => runs.push(resolve)) };
+    };
+    t.change(file, stock);
+    await t.session.submit("2");
+    const save = (source: string) => t.session.sandboxSaved(t.state.lesson!.id, source);
+    const finish = async (run: number, result: Simulation) => {
+      runs[run]!(result);
+      await Promise.resolve();
+      return t.state.lesson!.challenge!;
+    };
+    return { t, runs, save, finish };
+  };
+  // Correct, but not a shape the syntax check knows.
+  const variant = stock.slice(0, stock.indexOf("export async")) + `export async function buyLastItem(id: number) {
+    const result = await db.product.updateMany({ where: { id, stock: { gt: 0 } }, data: { stock: { decrement: 1 } } });
+    if (result.count === 0) return false;
+    return true;
+  }`;
+
+  it("lets behaviour decide, with messages about the right exercise", async () => {
+    const { t, save, finish } = await start();
+    save(variant);
+    expect(t.state.lesson!.challenge).toMatchObject({ status: "open", message: expect.stringContaining("buyers") });
+    expect(await finish(0, "passed")).toMatchObject({ status: "fixed", message: expect.stringContaining("Har item") });
+    expect(t.progress["race-condition"]!.status).toBe("practised");
+  });
+
+  it("stays open when the copy misbehaves or cannot run", async () => {
+    const { t, save, finish } = await start();
+    save(variant);
+    expect(await finish(0, "incorrect")).toMatchObject({ status: "open", message: expect.stringContaining("updateMany") });
+    save(variant);
+    expect(await finish(1, "unsupported")).toMatchObject({ status: "open", message: expect.stringContaining("buyLastItem") });
+    expect(t.progress["race-condition"]!.status).toBe("understood");
+  });
+
+  it("ignores a run that a newer save replaced, and does not run the unfixed code", async () => {
+    const { t, runs, save, finish } = await start();
+    save(variant);
+    save(stock);
+    expect(runs).toHaveLength(1);
+    expect(await finish(0, "passed")).toMatchObject({ status: "still-there" });
+    expect(t.progress["race-condition"]!.status).toBe("understood");
+  });
+
+  it.each(["incorrect", undefined] as const)("believes a fix to the original over an older practice run (%s)", async (earlier) => {
+    const { t, save, finish } = await start();
+    save(variant);
+    if (earlier) await finish(0, earlier);
+    t.change("stock.ts", stock.slice(0, stock.indexOf("export async")) + `export async function buyLastItem(id: number) {
+      const result = await db.product.updateMany({ where: { id, stock: { gt: 0 } }, data: { stock: { decrement: 1 } } });
+      return result.count === 1;
+    }`);
+    const fixed = { status: "fixed", message: "Ab update stock check karta hai." };
+    expect(t.state.lesson!.challenge).toMatchObject(fixed);
+    if (!earlier) expect(await finish(0, "incorrect")).toMatchObject(fixed);
+  });
+
+  it("uses only the syntax check for other files", async () => {
+    const { t, runs, save } = await start("src/checkout.ts");
+    save(variant);
+    expect(runs).toHaveLength(0);
+    expect(t.state.lesson!.challenge!.status).toBe("removed");
+  });
+});
+
+it("credits an index lesson only when the schema shows the index", async () => {
+  const t = setup({ key: false });
+  const query = "export const history = (id) => prisma.order.findMany({ where: { customerId: id } });";
+  const schema = (extra = "") => `model Order {\n  customerId String\n${extra}}`;
+  const change = (text?: string) => t.session.fileChanged("a.ts", query, detect(query, "a.ts", text)!, text);
+  change(schema());
+  await t.session.submit("1000");
+  for (const unclear of [undefined, "model Order {"]) {
+    change(unclear);
+    expect(t.progress["missing-index"]!.status).toBe("understood");
+  }
+  change(schema("  @@index([customerId])\n"));
+  expect(t.progress["missing-index"]!.status).toBe("practised");
 });

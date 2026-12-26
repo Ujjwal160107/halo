@@ -24,6 +24,30 @@ Hackathon.
 | SQL injection | User input joined into a query string |
 | Swallowed error | An empty `catch` |
 | Waiting one by one | `await fetch` inside a loop |
+| Race condition | Reading a product and writing its stale stock minus one to the same record |
+| Missing index | A Prisma `findMany` or `findFirst` that filters on one column the schema does not index |
+| Missing idempotency | A Stripe payment in a hand-written retry, with no idempotency key or a new one per attempt |
+
+The missing index lesson needs exactly one `.prisma` file in the project, which Halo reads on your machine. It skips
+booleans, enums, several conditions and operators. It reads the schema, not your database, so it cannot see indexes
+added by hand and does not measure speed.
+
+The idempotency lesson covers `create` on Stripe payment intents, charges and transfers. The retry must be visible in the
+same function, in one of two shapes:
+
+- A loop that stops after success, whose `catch` only logs, waits, or gives up after a number of tries.
+- A callback passed to `retry`, `pRetry`, `withRetry` or `backOff`.
+
+Halo stays quiet when the code filters errors, looks for an earlier payment, or builds the options or key in a way it
+cannot read, such as `keyFor(order)` inside the retry. It does not report a key shared by every order. It cannot tell an
+order id from a customer id, so check that your key is new for each purchase. It does not see retries made by queues,
+webhooks or users clicking twice.
+
+## Try the last-item race
+
+Run **Halo: Try the Last Item Race** from the VS Code command palette. Predict how many writes can succeed when two shoppers read the same stock of one. Switch between the two schedules after answering. Both can end with zero stock, so compare the number of confirmations.
+
+In the practice copy, use one conditional `updateMany` with `where: { id, stock: { gt: 0 } }` and `data: { stock: { decrement: 1 } }`. Confirm the purchase only when the returned count is one. The exercise uses simulated inventory. On project files Halo looks for a narrow Prisma-style `findUnique` and `update` pattern in one block. It cannot infer all transaction or locking guarantees.
 
 ## Learn from a chat
 
@@ -89,7 +113,7 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 | Transliterate | Shows spoken Hindi in Roman script |
 | Bulbul v4 Flash | Speaks |
 
-For the four built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
+For the built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
 Halo drops an explanation that contains a number it cannot account for.
 
 ## Privacy
@@ -108,7 +132,7 @@ Halo drops an explanation that contains a number it cannot account for.
 Every
 Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
 Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
-It checks 10 and 100 orders, repeated buyers and two database calls per run. Other exercises use static checks.
+It checks 10 and 100 orders, repeated buyers and two database calls per run. The last-item exercise checks concurrent purchases against a simulated inventory. Other exercises use static checks.
 The simulator needs a VS Code extension host with Node’s TypeScript stripping support.
 
 ## Team

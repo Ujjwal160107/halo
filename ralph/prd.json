@@ -1,0 +1,67 @@
+[
+  {
+    "id": "HALO-301",
+    "title": "Reproduce the last-item race",
+    "criteria": [
+      "Add a deterministic TypeScript simulator in src/core for two buyers attempting to buy one remaining item.",
+      "Show the interleaving of reads, writes and purchase confirmations. Both buyers must be able to observe the same stale stock in the unsafe scenario.",
+      "Add unit tests for overselling, a single buyer, and initially empty stock. Use no timers, network, real database or UI changes."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-302",
+    "title": "Compare atomic and unsafe stock updates",
+    "criteria": [
+      "Extend the HALO-301 simulator with an atomic conditional decrement using the same inputs and event representation.",
+      "Test that exactly one buyer wins the last item regardless of buyer order, stock never goes negative, and zero stock confirms no purchase.",
+      "Keep the original unsafe scenario for comparison. Leave UI integration for a separate task."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-303",
+    "title": "Detect last-item races in user code",
+    "criteria": [
+      "Detect a stale stock read and decrement written to the same record in JavaScript and TypeScript. Exclude unrelated reads and guarded atomic writes.",
+      "Register an English and Hinglish lesson, challenge and conservative fix check. Test positive, negative and deleted-code cases."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-304",
+    "title": "Make the race simulation interactive",
+    "criteria": [
+      "Expose a Chai Store last-item exercise from VS Code and display the existing simulator in the answered race lesson.",
+      "Let learners switch unsafe and atomic modes and see ordered events, remaining stock and confirmations in both languages. Test browser interaction and host activation."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-305",
+    "title": "Verify last-item fixes by behaviour",
+    "criteria": [
+      "Run the practice copy of the bundled checkout against isolated fake inventory with competing buyers, empty stock and sufficient stock.",
+      "Only pass correct purchase outcomes. Reject stale writes, false success, deletion and unsupported code. Keep orders verification working. Test simulator and VS Code integration."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-306",
+    "title": "Detect missing database indexes",
+    "criteria": [
+      "Use local schema and query evidence for a conservative index suggestion. Suppress indexed or ambiguous cases.",
+      "Provide bilingual teaching and tests for indexed, unindexed and insufficient evidence cases. Avoid claiming actual query performance."
+    ],
+    "passes": true
+  },
+  {
+    "id": "HALO-307",
+    "title": "Detect missing idempotency",
+    "criteria": [
+      "Identify a high-confidence retryable payment operation without a stable idempotency key. Suppress unrelated and protected calls.",
+      "Add bilingual teaching and tests for risky, protected and unrelated cases. Document supported patterns and limitations."
+    ],
+    "passes": true
+  }
+]

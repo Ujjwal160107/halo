@@ -33,9 +33,9 @@
 
 One file in `src/core/concepts/` implementing `Concept`, and one line in `registry.ts`:
 
-- `detect` finds it in a parsed file
+- `detect` finds it in a parsed file. It also gets the Prisma schema text when the project has exactly one
 - `lesson` returns the question, facts, explanation, picture and challenge
-- `stillDoesTheJob` tells a real fix from deleted code
+- `stillDoesTheJob` tells a real fix from deleted code, or from a schema that no longer says anything
 - `callsAfterFix` (optional) counts what the edited code costs, for the "after" picture
 
 Nothing else changes. No branch elsewhere mentions a concept by name.
@@ -81,6 +81,8 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | GLM 5.3 writes, 105B talks | 105B answered faster but got code behaviour wrong too often | Lessons take a few seconds |
 | Skip retry loops, paging loops and minified files | They look like N+1 but are not. Found by scanning about 1,400 real files | Misses some real problems, which beats teaching something false |
 | Watch new folders directly | VS Code misses files written into a folder in the same instant it is created, which agents do often | One extra folder read |
+| A schema change re-reads the files Halo has already looked at | An index lesson depends on two files, and either can be saved first | A few extra local reads |
+| Payment retries are matched against an allowlist | Many retry loops are safe or never resend a lost request, and calling them broken teaches something false | Misses unusual retries |
 | Whole-state messages to the webview | One render path, no drift | Slightly more data per update |
 | Plain DOM in the webview | One screen does not need a framework | Hand-written rendering |
 
@@ -110,8 +112,17 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | Real VS Code (`npm run test:vscode`) | Activation, detection from an external write, highlights, sandbox |
 | Live (`npm run smoke`) | Every Sarvam product with a real key |
 
-## Chai Store behaviour check
+## Chai Store behaviour checks
 
-Only a saved practice copy of the bundled orders lesson enters the simulator after the static check passes. A child process strips TypeScript and imports, then evaluates the exercise in a QuickJS WebAssembly context with a fake database. The guest has no Node bindings. The child receives no Sarvam key. QuickJS has a 16 MiB heap budget, a 650 ms interrupt deadline and a bounded job queue. The parent stops the child after 3.5 seconds.
+Two bundled lessons can run: orders and stock. `core/exercises.ts` lists each one with its messages, and `core/scenarios/` holds its fake database and expected outcome. To add one, add an entry and a scenario. The types require both.
 
-The test uses repeated customers and compares order IDs, customer IDs and names for 10 and 100 orders. It expects two database calls per size. A later save supersedes an earlier check. Unsupported APIs and timeouts leave the exercise open. This is a teaching fixture for the bundled database methods. It does not measure real database latency or verify arbitrary applications.
+A saved practice copy goes to the simulator unless `checkFix` reports `syntax` or `still-there`. Its behaviour then decides, so a correct fix passes even when `stillDoesTheJob` does not know its shape. Code outside these two examples has only the source check.
+
+A child process strips TypeScript and imports, then evaluates the copy in a QuickJS WebAssembly context. The guest has no Node bindings. The child receives no Sarvam key. QuickJS has a 16 MiB heap budget, a 650 ms interrupt deadline and a bounded job queue. The parent stops the child after 3.5 seconds. A later save supersedes an earlier check. Unsupported APIs and timeouts leave the exercise open.
+
+| Exercise | Passes when |
+|---|---|
+| Orders | 10 and 100 orders come back with the right IDs and customer names, in two database calls each |
+| Stock | With one buyer, competing buyers, empty stock and enough stock, sales match the stock and only buyers who got an item are told yes |
+
+Buyers in the stock check read together before any of them writes. It is one fixed schedule, so it shows this race and cannot prove code safe under every order. The fake database never fails. These are teaching fixtures. They do not measure real database latency or verify arbitrary applications.

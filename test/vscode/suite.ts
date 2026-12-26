@@ -113,9 +113,60 @@ export async function run(): Promise<void> {
   assert.ok(picture?.kind === "calls" && picture.originalRows?.some(row => row.repeats));
   assert.ok(picture.rows.every(row => !row.repeats));
 
+  await vscode.commands.executeCommand("halo.openRaceExample");
+  assert.match(lesson()!.file, /chai-store.*stock\.ts$/);
+  assert.equal(lesson()?.picture, undefined, "hide checkout events before answering");
+  await halo.send({ type: "answer", text: "2" });
+  assert.equal(lesson()?.picture?.kind, "race");
+  assert.equal(lesson()?.challenge?.status, "ready");
+
+  await halo.send({ type: "sandbox" });
+  const checkout = vscode.window.activeTextEditor!;
+  assert.match(checkout.document.uri.path, /stock/);
+  const declarations = checkout.document.getText().split("export async function")[0]!;
+  const saveCheckout = async (last: string) => {
+    const code = declarations + `export async function buyLastItem(id: number) {
+  const result = await db.product.updateMany({ where: { id, stock: { gt: 0 } }, data: { stock: { decrement: 1 } } });
+  ${last}
+}`;
+    const all = new vscode.Range(checkout.document.positionAt(0), checkout.document.positionAt(checkout.document.getText().length));
+    await checkout.edit(edit => edit.replace(all, code));
+    await checkout.document.save();
+  };
+  await saveCheckout("return true;");
+  await until("the simulator to reject a false confirmation", () => lesson()?.challenge?.message?.includes("galat jawab"));
+  assert.equal(lesson()?.challenge?.status, "open");
+  await saveCheckout("if (result.count === 0) return false;\n  return true;");
+  await until("the simulated purchases to be correct", () => lesson()?.challenge?.status === "fixed");
+  assert.match(lesson()!.challenge!.message!, /Har item ek hi baar bika/);
+
+  await readsSchema(halo, root);
   await followsClaude(halo, root);
   await followsCodex(halo, root);
   console.log("HALO_SUITE_PASSED");
+}
+
+/** The lesson needs the schema as well as the query, and ends when the schema gains the index. */
+async function readsSchema(halo: HaloApi, root: string): Promise<void> {
+  while (halo.state()!.lesson) await halo.send({ type: "next" });
+  const query = join(root, "src/history.ts");
+  await writeFile(query, "export const history = (customerId: string) => prisma.order.findMany({ where: { customerId } });\n");
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  assert.equal(halo.state()!.lesson, undefined, "no index lesson without a schema");
+
+  // Created in the same instant as its folder, as agents do.
+  const folder = join(root, "prisma");
+  await mkdir(folder);
+  const schema = (extra: string) => writeFile(join(folder, "schema.prisma"), `model Order {\n  id String @id\n  customerId String\n${extra}}\n`);
+  await schema("");
+  const lesson = await until("an index lesson once there is a schema", () => halo.state()!.lesson);
+  assert.equal(lesson.title, "Missing index");
+  await halo.send({ type: "answer", text: "1000" });
+  assert.equal(halo.state()!.lesson!.challenge, undefined);
+  await schema("  @@index([customerId])\n");
+  await until("the index to count as practice", () => halo.state()!.lesson?.status === "practised");
+  await rm(query);
+  await rm(folder, { recursive: true });
 }
 
 /** Runs the real hook command the way Claude Code does, with the event on stdin. */

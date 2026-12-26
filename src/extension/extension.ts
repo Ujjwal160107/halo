@@ -6,6 +6,7 @@ import { Session, type Host, type Settings, type Store } from "../app/session";
 import { regionsOf, type AgentTurn } from "../core/agent-turn";
 import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
+import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
 import { SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
@@ -17,10 +18,11 @@ import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
 import { startRecording } from "./recorder";
 import { TopicPicker, type ChatFocus } from "./topic-picker";
-import { verifyOrders } from "./simulator";
+import { verifyExercise } from "./simulator";
 import { Sandbox } from "./sandbox";
 
 const SOURCE_GLOB = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
+const SCHEMA_GLOB = "**/*.prisma";
 const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
 /** Lessons about an agent's work are not tied to our parser, so they cover more languages. */
 const CODE = /\.([mc]?[jt]sx?|vue|svelte|py|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|hpp|swift|dart|scala|ex|sql|prisma|graphql)$/;
@@ -78,11 +80,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
     openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
     verifyPractice: (finding, source) => {
-      const example = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services/orders.ts");
-      if (finding.file === nameOf(example) && finding.scopeName === "getRecentOrders" && finding.conceptId === "n-plus-one") {
-        return verifyOrders(source);
-      }
-      return undefined;
+      const exercise = exerciseFor(finding, (file) => nameOf(vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services", file)));
+      return exercise && { exercise, result: verifyExercise(exercise, source) };
     },
     record: startRecording,
   };
@@ -168,6 +167,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     } finally { requestedSource = undefined; }
   }
 
+  const isProjectFile = (uri: vscode.Uri) => !IGNORED.test(vscode.workspace.asRelativePath(uri));
+  let schema: Promise<string | undefined> | undefined;
+  /** The Prisma schema, kept until it changes. With several, Halo cannot tell which one a query uses. */
+  const projectSchema = () => (schema ??= (async () => {
+    const files = (await vscode.workspace.findFiles(SCHEMA_GLOB)).filter(isProjectFile);
+    return files.length === 1 ? new TextDecoder().decode(await vscode.workspace.fs.readFile(files[0]!)) : undefined;
+  })().catch(() => undefined));
+
+  /** Files read so far. A schema change can add or settle lessons in any of them. */
+  const seen = new Map<string, vscode.Uri>();
+  const schemaChanged = (changed: vscode.Uri) => {
+    if (!isProjectFile(changed)) return;
+    schema = undefined;
+    for (const uri of seen.values()) lookSoon(uri);
+  };
+
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
     if (IGNORED.test(vscode.workspace.asRelativePath(uri))) return false;
@@ -175,9 +190,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       const bytes = await vscode.workspace.fs.readFile(uri);
       if (bytes.byteLength > MAX_BYTES) return false;
       const source = new TextDecoder().decode(bytes);
-      const findings = detect(source, nameOf(uri));
+      const inProject = vscode.workspace.getWorkspaceFolder(uri);
+      if (inProject) seen.set(nameOf(uri), uri);
+      const prisma = inProject && (await projectSchema());
+      const findings = detect(source, nameOf(uri), prisma);
       if (!findings) return false;
-      session.fileChanged(nameOf(uri), source, findings);
+      session.fileChanged(nameOf(uri), source, findings, prisma);
       return true;
     } catch {
       return false; // Deleted between the event and the read.
@@ -254,10 +272,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     if (stat?.type !== vscode.FileType.Directory) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
     for (const file of await vscode.workspace.findFiles(new vscode.RelativePattern(uri, SOURCE_GLOB), undefined, 200)) lookSoon(file);
+    for (const file of await vscode.workspace.findFiles(new vscode.RelativePattern(uri, SCHEMA_GLOB))) schemaChanged(file);
   }
 
   const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
+  const schemas = vscode.workspace.createFileSystemWatcher(SCHEMA_GLOB);
   const folders = vscode.workspace.createFileSystemWatcher("**/*", false, true, true);
+  async function openExample(first: string, related: string[] = []) {
+    const source = vscode.Uri.joinPath(context.extensionUri, "examples/chai-store/src/services");
+    const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services");
+    await vscode.workspace.fs.createDirectory(target);
+    const files = await Promise.all([first, ...related].map(async name => {
+      const file = vscode.Uri.joinPath(target, name);
+      await vscode.workspace.fs.copy(vscode.Uri.joinPath(source, name), file, { overwrite: true });
+      return file;
+    }));
+    // Retrying this example leaves the other exercise and its progress alone.
+    store.saveFinished(store.finished().filter(id => !files.some(file => id.includes(nameOf(file)))));
+    await vscode.window.showTextDocument(files[0]!, { preview: false });
+    await look(files[0]!);
+    session.focusFile(nameOf(files[0]!));
+    for (const file of files.slice(1)) await look(file);
+    await vscode.commands.executeCommand(`${Panel.id}.focus`);
+  }
+
   const command = (name: string, run: () => unknown) => vscode.commands.registerCommand(name, run);
 
   context.subscriptions.push(
@@ -267,6 +305,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
+    schemas,
+    schemas.onDidChange(schemaChanged),
+    schemas.onDidCreate(schemaChanged),
+    schemas.onDidDelete(schemaChanged),
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -308,20 +350,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
         read ? "Halo: nothing new to teach in this file." : "Halo: I can only read JavaScript and TypeScript files that parse.",
       );
     }),
-    command("halo.openExample", async () => {
-      const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store");
-      await vscode.workspace.fs.copy(vscode.Uri.joinPath(context.extensionUri, "examples", "chai-store"), target, { overwrite: true });
-      const orders = vscode.Uri.joinPath(target, "src", "services", "orders.ts");
-      // Trying the example again should start it again.
-      store.saveFinished(store.finished().filter((id) => !id.includes(nameOf(target))));
-      await vscode.window.showTextDocument(orders, { preview: false });
-      await look(orders);
-      session.focusFile(nameOf(orders));
-      for (const name of ["customers.ts", "payments.ts", "delivery.ts"]) {
-        await look(vscode.Uri.joinPath(target, "src", "services", name));
-      }
-      await vscode.commands.executeCommand(`${Panel.id}.focus`);
-    }),
+    command("halo.openExample", () => openExample("orders.ts", ["customers.ts", "payments.ts", "delivery.ts"])),
+    command("halo.openRaceExample", () => openExample("stock.ts")),
     command("halo.learnFromCodex", () => openChats("codex")),
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.enableDynamicTopics", async () => {

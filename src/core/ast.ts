@@ -136,6 +136,21 @@ export function enclosingScope(parents: readonly Node[]): Scope {
   return { node: parents[0]! };
 }
 
+/** A value in an object literal. Dynamic keys or spreads could replace it, so those objects return undefined. */
+export function propertyOf(object: Node | undefined, name: string): Node | undefined {
+  if (object?.type !== "ObjectExpression") return;
+  let value: Node | undefined;
+  for (const prop of object.properties) {
+    if (prop.type !== "ObjectProperty" || prop.computed) return;
+    const key = prop.key.type === "Identifier" ? prop.key.name : prop.key.type === "StringLiteral" ? prop.key.value : undefined;
+    if (key === name) {
+      if (value) return;
+      value = prop.value;
+    }
+  }
+  return value;
+}
+
 /** `db.customer.findUnique` as ["db", "customer", "findUnique"]; undefined when a link is not a plain name. */
 export function calleePath(call: t.CallExpression): string[] | undefined {
   const path: string[] = [];

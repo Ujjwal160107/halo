@@ -73,6 +73,11 @@
         "category": "Halo"
       },
       {
+        "command": "halo.openRaceExample",
+        "title": "Try the Last Item Race",
+        "category": "Halo"
+      },
+      {
         "command": "halo.connectCodex",
         "title": "Connect Codex",
         "category": "Halo"
@@ -152,7 +157,8 @@
     "smoke": "node scripts/build.mjs && node dist/smoke.js",
     "check": "npm run typecheck && npm test && npm run build",
     "vscode:prepublish": "node scripts/build.mjs --production",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies",
+    "ralph": "node scripts/ralph.mjs"
   },
   "devDependencies": {
     "@babel/parser": "^8.1.9",

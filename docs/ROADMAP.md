@@ -26,7 +26,7 @@ Goal: a learner saves code, answers a question about it, sees why, and fixes a c
 - [x] Selected topic explanations with Sarvam 105B and Prism
 - [x] Simulate the Chai Store orders fix at 10 and 100 orders and check the returned data
 - [x] [Checkpoint 2 answers and recording](checkpoints/checkpoint-2.md)
-- [ ] Submit through the Checkpoint 2 form linked in Discord by 11:59 PM on December 26
+- [x] Submit through the Checkpoint 2 form linked in Discord by 11:59 PM on December 26
 
 ## Phase 3: production simulator (27 Dec)
 
@@ -34,9 +34,9 @@ Goal: extend the first orders simulator to show latency and concurrency.
 
 - [x] Compare estimated serial database wait before and after a fix at 10, 100 and 1,000 items (10 ms per query)
 - [ ] Evaluate Cursor chat support
-- [ ] Two incidents: slow orders page (N+1), last item sold twice (race condition)
-- [ ] Extend behaviour checks beyond the orders example
-- [ ] Concepts: race condition, missing index, missing idempotency
+- [x] Two incidents: slow orders page (N+1), last item sold twice (race condition)
+- [x] Extend behaviour checks beyond the orders example
+- [x] Concepts: race condition, missing index, missing idempotency
 
 ## Phase 4: a mentor who knows you (28 Dec)
 

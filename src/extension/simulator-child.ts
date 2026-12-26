@@ -1,6 +1,6 @@
-import { simulateOrders } from "../core/simulate-orders";
+import type { ExerciseId } from "../core/exercises";
+import { simulate } from "../core/simulate";
 
-process.once("message", async (source: string) => {
-  const result = await simulateOrders(source).catch(() => "unsupported");
-  process.send?.(result);
+process.once("message", async ({ exercise, source }: { exercise: ExerciseId; source: string }) => {
+  process.send?.(await simulate(exercise, source));
 });

@@ -1,3 +1,4 @@
+import { simulateLastItem } from "../core/simulate-last-item";
 import { totalCalls, type Language, type Picture } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS } from "./strings";
@@ -12,6 +13,7 @@ let chosen: { lesson: string; size: number } | undefined;
 let drawn: string | undefined;
 
 export function renderPicture(picture: Picture, language: Language, lesson: string): HTMLElement {
+  if (picture.kind === "race") return renderRace(language, lesson);
   if (picture.kind === "query") return renderQuery(picture, language);
   if (picture.kind === "path") return renderPath(picture, language);
   const box = h("section", { class: "picture" });
@@ -112,4 +114,33 @@ function renderPath(picture: Extract<Picture, { kind: "path" }>, language: Langu
     return at && h("li", { class: name }, h("p", { class: "label" }, `Line ${at.line}. ${strings[name]}`), h("code", {}, at.code));
   };
   return h("ol", { class: "picture path" }, step("fails"), step("lost"), step("next"));
+}
+
+let atomicLesson: string | undefined;
+
+function renderRace(language: Language, lesson: string): HTMLElement {
+  const copy = STRINGS[language].race;
+  const events = h("ol");
+  const total = h("strong", { role: "status" });
+  const modes = ["unsafe", "atomic"] as const;
+  const buttons = modes.map(mode => h("button", {
+    "data-focus": `race-${mode}`,
+    onclick: () => {
+      atomicLesson = mode === "atomic" ? lesson : undefined;
+      draw();
+    },
+  }, copy[mode]));
+
+  function draw() {
+    const mode = atomicLesson === lesson ? "atomic" : "unsafe";
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(modes[i] === mode)));
+    const run = simulateLastItem(1, ["A", "B"], mode);
+    events.replaceChildren(...run.events.map(event =>
+      h("li", {}, event.buyer + " " + (event.type === "confirm" ? copy.confirm : copy[event.type](event.stock))),
+    ));
+    total.textContent = copy.summary(run.stock, run.confirmed.length);
+  }
+  draw();
+  return h("section", { class: "picture race" }, h("h2", {}, copy.title),
+    h("div", { class: "sizes", role: "group", "aria-label": copy.title }, ...buttons), events, total);
 }
