@@ -14,8 +14,13 @@ Halo asks a developer a question in spoken Hinglish inside VS Code. In our Chai 
 
 Halo reads the TypeScript syntax tree locally and counts the database calls. The VS Code extension sends the question to Sarvam’s `/text-to-speech` endpoint with `bulbul:v4-flash` and `hi-IN`. Bulbul returns WAV audio that the sidebar plays. Sarvam 105B explains the result, and a local simulator checks the learner’s fix with 10 and 100 orders.
 
-## 15-second recording
+## What else from Sarvam is working?
 
-[Download the MP4](halo-checkpoint-2.mp4)
+Prism checks the learner’s answer, and Sarvam 105B writes the explanation that Bulbul reads out. Learners can also answer by voice through Saaras v4. The recordings show typed answers.
 
-Recorded in VS Code using the bundled Chai Store example and automated learner actions. Both speech clips are actual Bulbul output from the recorded lesson, paced to fit 15 seconds. The app computes the counts locally.
+## Recordings
+
+- [15-second recording](halo-checkpoint-2.mp4), for the form
+- [Full tour, 91 seconds](halo-demo.mp4): N+1 queries, race conditions, payment retries, missing indexes, chat topics, progress and English
+
+Both are cut from one session of the real extension in VS Code, with live Sarvam calls. The only voice is Halo’s, from Bulbul v4 Flash. A script did the clicking and typing, and the AI chat is a sample. Waits and some replies are trimmed, the picture is zoomed, and captions are added.
