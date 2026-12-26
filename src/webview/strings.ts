@@ -21,6 +21,7 @@ interface Strings {
   before: (n: string) => string;
   steps: string;
   skip: string;
+  skipFix: string;
   sandbox: string;
   openAgain: string;
   hear: string;
@@ -79,6 +80,7 @@ export const STRINGS: Record<Language, Strings> = {
     before: (n) => `pehle ${n}`,
     steps: "Tum kahan tak pahunche",
     skip: "Skip",
+    skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
     hear: "Sawaal suno",
@@ -143,6 +145,7 @@ export const STRINGS: Record<Language, Strings> = {
     before: (n) => `was ${n}`,
     steps: "How far you have got",
     skip: "Skip",
+    skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
     hear: "Hear the question",

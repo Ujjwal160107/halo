@@ -97,6 +97,9 @@ export const FLOWS = {
     await page.open({ scenario: "lesson answered" });
     check("no comparison before the fix", await page.run(() => !document.querySelector(".was") && document.querySelector(".total b").textContent === "101"));
     check("the concept is understood", await shows(page, ".steps [aria-current]", "understood"));
+    await page.run(() => preview.show({ waiting: 0 }));
+    check("leaving before the fix is called skipping", await shows(page, "[data-focus=next]", "Skip the fix"));
+    await page.run(() => preview.show({ waiting: 2 }));
     await focus(page, "[data-focus=sandbox]");
     await page.press("Enter");
     check("the old total stays beside the new one", await shows(page, ".was", "was 101"));
@@ -143,6 +146,22 @@ export const FLOWS = {
     check("it can be heard again", await speaking(page, true));
     await click(page, ".mic");
     check("the mic stops playback", (await speaking(page, false)) && (await activity(page, "listening")));
+  },
+
+  async "does not scroll away while Halo speaks"(page, check) {
+    await page.open({ scenario: "lesson answered", height: 520 });
+    const scrollTop = () => page.run(() => document.querySelector("#app > main").scrollTop);
+    const start = await page.run(() => {
+      const lesson = document.querySelector("#app > main");
+      lesson.scrollTop = lesson.scrollHeight;
+      return lesson.scrollTop;
+    });
+    check("the last reply is scrolled past", await page.run(() => document.querySelector(".turn:last-child").getBoundingClientRect().bottom < document.querySelector("#app > main").getBoundingClientRect().top));
+    await click(page, "[data-focus=hear]");
+    await speaking(page, true);
+    check("the lesson stays put when Halo starts", (await scrollTop()) === start);
+    await speaking(page, false);
+    check("the lesson stays put when Halo ends", (await scrollTop()) === start);
   },
 
   async "keeps the place after a typed answer"(page, check) {

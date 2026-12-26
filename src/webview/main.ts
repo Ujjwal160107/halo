@@ -32,9 +32,11 @@ window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
 /** Makes a change that may shrink the lesson. A reply that was in view stays in view. */
 function keepReplyInView(change: () => void): void {
   const reply = main.querySelector(".turn:last-child");
-  const inView = !!reply && reply.getBoundingClientRect().bottom <= main.getBoundingClientRect().bottom + 1;
+  const hidden = () => (reply ? reply.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom : 0);
+  const wasVisible = !!reply && hidden() <= 1 && reply.getBoundingClientRect().bottom > main.getBoundingClientRect().top;
   change();
-  if (inView) reply.scrollIntoView({ block: "nearest" });
+  // Only what the change covered. A learner who scrolled past the reply stays where they are.
+  if (wasVisible) main.scrollTop += Math.max(0, hidden());
 }
 
 function render(before: ViewState | undefined): void {
@@ -142,7 +144,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
     return parts;
   }
   if (lesson.picture) parts.push(renderPicture(lesson.picture, state.language, lesson.id));
-  parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton("primary"), waitingNote()));
+  parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton(), waitingNote()));
   parts.push(...renderSteps(lesson));
   return parts;
 }
@@ -153,8 +155,8 @@ function renderTurn(turn: Turn): HTMLElement {
   return h("div", { class: `turn ${turn.who}` }, you && h("p", { class: "label" }, STRINGS[state.language].you + time), h("p", {}, turn.text));
 }
 
-const nextButton = (style: string) =>
-  h("button", { class: style, "data-focus": "next", onclick: send({ type: "next" }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
+const nextButton = () =>
+  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next" }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
 
 const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
 
@@ -184,21 +186,21 @@ function renderSteps(lesson: LessonView): HTMLElement[] {
 
 function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLElement {
   const strings = STRINGS[state.language];
-  const fixed = challenge.status === "fixed";
-  const started = challenge.status !== "ready";
+  if (challenge.status === "fixed") {
+    return h("section", { class: "challenge" }, h("h2", {}, challenge.message!), h("div", { class: "choices" }, nextButton(), waitingNote()));
+  }
+  const open = challenge.status === "ready" ? strings.sandbox : strings.openAgain;
   return h(
     "section",
     { class: "challenge" },
-    h("h2", {}, fixed ? challenge.message! : challenge.title),
-    !fixed && h("p", { class: "label", role: "status" }, challenge.message ?? challenge.body),
+    h("h2", {}, challenge.title),
+    h("p", { class: "label", role: "status" }, challenge.message ?? challenge.body),
     h(
       "div",
       { class: "choices" },
-      fixed
-        ? nextButton("primary")
-        : h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), started ? strings.openAgain : strings.sandbox),
-      !fixed && h("span", { class: "goal" }, challenge.goal),
-      fixed ? waitingNote() : nextButton("link"),
+      h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), open),
+      h("span", { class: "goal" }, challenge.goal),
+      h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next" }) }, strings.skipFix),
     ),
   );
 }
