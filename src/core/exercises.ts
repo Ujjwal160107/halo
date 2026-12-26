@@ -31,6 +31,12 @@ export const EXERCISES = {
         incorrect: "Do queries mein har order ka sahi customer naam laao. Ek customer ke kai orders ho sakte hain.",
         unsupported: "Copy run nahi hui. getRecentOrders(limit) aur example ke database methods use karo.",
       },
+      hindi: {
+        running: "10 और 100 orders के साथ test कर रहा हूँ…",
+        passed: "10 और 100 orders, दोनों में सिर्फ़ 2 queries। हर customer का नाम सही है!",
+        incorrect: "दो queries में हर order का सही customer नाम लाओ। एक customer के कई orders हो सकते हैं।",
+        unsupported: "Copy run नहीं हुई। getRecentOrders(limit) और example के database methods use करो।",
+      },
     },
   },
   stock: {
@@ -49,6 +55,12 @@ export const EXERCISES = {
         passed: "Sahi! Har item ek hi baar bika, aur haan sirf usi buyer ko mila jise item mila.",
         incorrect: "Kuch buyers ko galat jawab mila. updateMany mein stock > 0 par 1 decrement karo, aur count 1 ho tabhi true return karo.",
         unsupported: "Copy run nahi hui. buyLastItem(id) rakho, sirf upar likhe database methods aur options use karo, aur true ya false return karo.",
+      },
+      hindi: {
+        running: "एक ही stock के लिए कई buyers के साथ test कर रहा हूँ…",
+        passed: "सही! हर item एक ही बार बिका, और हाँ सिर्फ़ उसी buyer को मिला जिसे item मिला।",
+        incorrect: "कुछ buyers को गलत जवाब मिला। updateMany में stock > 0 पर 1 decrement करो, और count 1 हो तभी true return करो।",
+        unsupported: "Copy run नहीं हुई। buyLastItem(id) रखो, सिर्फ़ ऊपर लिखे database methods और options use करो, और true या false return करो।",
       },
     },
   },

@@ -1,7 +1,7 @@
 {
   "name": "halo-mentor",
   "displayName": "Halo: learn the code your AI wrote",
-  "description": "A mentor for vibe coders. Halo asks about the code your agent just wrote, explains it in Hinglish, and lets you practise on a safe copy.",
+  "description": "A mentor for vibe coders. Halo asks about the code your agent just wrote, explains it in Hinglish, Hindi or English, and lets you practise on a safe copy.",
   "version": "0.1.0",
   "publisher": "doublepacketmaggi",
   "license": "MIT",
@@ -20,6 +20,7 @@
   ],
   "keywords": [
     "hinglish",
+    "hindi",
     "sarvam",
     "learn",
     "mentor",
@@ -135,6 +136,7 @@
           "type": "string",
           "enum": [
             "hinglish",
+            "hindi",
             "english"
           ],
           "default": "hinglish",

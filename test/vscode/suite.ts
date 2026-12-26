@@ -85,7 +85,7 @@ export async function run(): Promise<void> {
   await until("the fix to be accepted", () => lesson()!.challenge!.status === "fixed");
   assert.equal(await readFile(join(root, "src/orders.ts"), "utf8"), orders, "the project must not change");
 
-  await halo.send({ type: "next" });
+  await leave(halo);
   assert.equal(lesson(), undefined);
   assert.deepEqual(halo.state()!.progress, [{ title: "N+1 query", status: "practised" }]);
 
@@ -146,9 +146,15 @@ export async function run(): Promise<void> {
   console.log("HALO_SUITE_PASSED");
 }
 
+const leave = (halo: HaloApi) => halo.send({ type: "next", id: halo.state()!.lesson!.id });
+
 /** The lesson needs the schema as well as the query, and ends when the schema gains the index. */
 async function readsSchema(halo: HaloApi, root: string): Promise<void> {
-  while (halo.state()!.lesson) await halo.send({ type: "next" });
+  const before = halo.state()!;
+  assert.ok(before.waiting > 0);
+  await Promise.all([1, 2].map(() => halo.send({ type: "next", id: before.lesson!.id })));
+  assert.equal(halo.state()!.waiting, before.waiting - 1, "a double click leaves one lesson, not two");
+  while (halo.state()!.lesson) await leave(halo);
   const query = join(root, "src/history.ts");
   await writeFile(query, "export const history = (customerId: string) => prisma.order.findMany({ where: { customerId } });\n");
   await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -177,7 +183,7 @@ async function followsClaude(halo: HaloApi, root: string): Promise<void> {
   const hook = (name: string, event: object) =>
     execFileSync("sh", ["-c", settings.hooks[name][0].hooks[0].command], { input: JSON.stringify({ hook_event_name: name, session_id: "s1", cwd: root, ...event }) });
 
-  while (halo.state()!.lesson) await halo.send({ type: "next" });
+  while (halo.state()!.lesson) await leave(halo);
   const path = join(root, "src/pay.ts");
   const code = "export async function pay(card) {\n  try {\n    await charge(card);\n  } catch {}\n}\n";
   hook("PostToolUse", { tool_name: "Write", tool_input: { file_path: path, content: code } });
@@ -256,7 +262,7 @@ async function followsCodex(halo: HaloApi, root: string): Promise<void> {
   });
   a.dispose();
   b.dispose();
-  while (halo.state()?.lesson) await halo.send({ type: "next" });
+  while (halo.state()?.lesson) await leave(halo);
   const hook = (name: string, extra: object) => execFileSync("sh", ["-c", command(name)], {
     input: JSON.stringify({ hook_event_name: name, session_id: first, cwd: root, ...extra }),
   });

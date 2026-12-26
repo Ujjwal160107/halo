@@ -6,8 +6,8 @@
 
 Halo is a VS Code extension for people learning to build software with AI coding agents.
 It spots a concept in the code you just generated, asks you to predict what happens, then
-explains it in Hinglish using your own lines. Built with Sarvam AI for the Sarvam Year-End
-Hackathon.
+explains it in Hinglish, Hindi or English using your own lines. Built with Sarvam AI for the
+Sarvam Year-End Hackathon.
 
 ![Halo in VS Code explaining an N+1 query](docs/screenshot.png)
 
@@ -17,6 +17,7 @@ Hackathon.
 2. **Predict.** Halo asks one question about your code. Answer by voice or by typing.
 3. **See why.** Halo explains out loud, draws the cost and marks the lines.
 4. **Fix it.** Try the fix in a copy. Halo checks it each time you save. Your project is never edited.
+5. **Remember.** Three days after you understand a concept, Halo offers one question on it with a small example of its own. Get it right and the next one waits longer.
 
 | Concept | What Halo looks for |
 |---|---|

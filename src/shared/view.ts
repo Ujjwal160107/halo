@@ -1,6 +1,6 @@
 /** The whole contract between the extension host and the panel. */
 
-export type Language = "hinglish" | "english";
+export type Language = "hinglish" | "hindi" | "english";
 export type Verdict = "correct" | "partial" | "incorrect" | "unsure" | "ungraded";
 /** In the order a learner reaches them. */
 export const CONCEPT_STEPS = ["met", "understood", "practised"] as const;
@@ -59,6 +59,8 @@ export interface LessonView {
   line: number;
   /** A model wrote this lesson, so it can be wrong. */
   written: boolean;
+  /** Set for a recall question: Halo's own example, shown in the panel because there is no file to open. */
+  sample?: string;
   question: string;
   turns: Turn[];
   answered: boolean;
@@ -84,6 +86,8 @@ export interface ViewState {
   /** A key would solve what the notice says, so offer to add or replace it. */
   noticeAboutKey?: boolean;
   lesson?: LessonView;
+  /** A concept learned some days ago that is ready for a recall question. Only while no lesson is open. */
+  recall?: { title: string };
   progress: { title: string; status: ConceptStatus }[];
 }
 
@@ -104,7 +108,10 @@ export type FromView =
   /** Show the lesson's line in the editor. */
   | { type: "code" }
   | { type: "sandbox" }
-  | { type: "next" }
+  /** Leave this lesson. The id stops a double click from also finishing the lesson that follows. */
+  | { type: "next"; id: string }
+  /** Ask the recall question on offer. */
+  | { type: "recall" }
   | { type: "reveal" }
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }

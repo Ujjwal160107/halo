@@ -1,7 +1,7 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, mascot, speech } from "./dom";
 import { renderPicture } from "./picture";
-import { keyPrivacy, STRINGS } from "./strings";
+import { keyPrivacy, LANGUAGES, STRINGS } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -45,14 +45,16 @@ function keepReplyInView(change: () => void): void {
 
 function render(before: ViewState | undefined): void {
   const focused = (document.activeElement as HTMLElement | null)?.dataset.focus;
-  document.documentElement.lang = state.language === "english" ? "en" : "hi-Latn";
+  document.documentElement.lang = LANGUAGES[state.language].tag;
 
   top.replaceChildren(...renderTop());
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   renderNotice();
   voice.update(state);
-  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderProgress() });
+  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderLearned() });
+  // The button that started the recall is gone, and the answer is what comes next.
+  if (focused === "recall" && state.lesson) voice.focus();
   if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
@@ -89,8 +91,8 @@ function renderTop(): HTMLElement[] {
     "data-focus": "language",
     onchange: (event) => vscode.postMessage({ type: "language", language: (event.target as HTMLSelectElement).value as ViewState["language"] }),
   }) as HTMLSelectElement;
-  for (const [value, name] of [["hinglish", "Hinglish"], ["english", "English"]]) {
-    language.append(h("option", { value, selected: value === state.language }, name!));
+  for (const [value, { name }] of Object.entries(LANGUAGES)) {
+    language.append(h("option", { value, selected: value === state.language }, name));
   }
   const sound = iconButton(state.speakReplies ? "sound" : "muted", strings.sound, send({ type: "speakReplies", on: !state.speakReplies }), {
     "aria-pressed": String(state.speakReplies),
@@ -113,7 +115,23 @@ function renderEmpty(): HTMLElement[] {
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
       !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
     ),
-    ...renderProgress(),
+    ...renderLearned(),
+  ];
+}
+
+/** What the learner has met, led by anything ready to be recalled. */
+const renderLearned = () => [...renderRecall(), ...renderProgress()];
+
+function renderRecall(): HTMLElement[] {
+  if (!state.recall) return [];
+  const strings = STRINGS[state.language];
+  return [
+    h(
+      "section",
+      { class: "recall" },
+      h("h2", {}, strings.recallOffer(state.recall.title)),
+      h("div", { class: "choices" }, h("button", { class: "secondary", "data-focus": "recall", onclick: send({ type: "recall" }) }, strings.recallStart)),
+    ),
   ];
 }
 
@@ -132,18 +150,21 @@ function renderProgress(): HTMLElement[] {
 
 function renderLesson(lesson: LessonView): HTMLElement[] {
   const strings = STRINGS[state.language];
-  const parts = [
+  const parts: HTMLElement[] = [
     speech(
       mascotUrl,
       h("h1", {}, lesson.question),
       h(
         "p",
         { class: "where label" },
-        h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
+        lesson.sample
+          ? strings.recallSample
+          : h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
         state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
     ),
+    ...(lesson.sample ? [h("pre", { class: "sample" }, lesson.sample)] : []),
     h("div", { class: "turns", "aria-live": "polite" }, ...lesson.turns.map(renderTurn)),
   ];
   if (!lesson.answered) {
@@ -153,7 +174,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
           "div",
           { class: "choices" },
           h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
-          h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next" }) }, strings.skip),
+          h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: lesson.id }) }, strings.skip),
         ),
       );
     }
@@ -172,7 +193,7 @@ function renderTurn(turn: Turn): HTMLElement {
 }
 
 const nextButton = () =>
-  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next" }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
+  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
 
 const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
 
@@ -215,7 +236,7 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
       { class: "choices" },
       h("button", { class: "primary", "data-focus": "sandbox", onclick: send({ type: "sandbox" }) }, icon("flask"), open),
       h("span", { class: "goal" }, challenge.goal),
-      h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next" }) }, strings.skipFix),
+      h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, strings.skipFix),
     ),
   );
 }

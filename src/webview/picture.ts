@@ -37,9 +37,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
   const wait = (calls: number) => format(calls * (delay ?? 0)) + " ms";
   const estimate = delay === undefined ? undefined : h(
     "p", { class: "label db-wait", "aria-live": "polite" },
-    language === "english"
-      ? `Simulated DB wait at ${delay} ms per query, one at a time. `
-      : `Simulated DB wait, ek baar mein ek query, har query ${delay} ms. `,
+    `${strings.simulatedWait(delay)} `,
     h("strong", {}, picture.originalRows ? `${wait(before)} → ${wait(total)}` : wait(total)),
   );
 

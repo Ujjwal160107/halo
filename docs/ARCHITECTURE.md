@@ -38,7 +38,21 @@ One file in `src/core/concepts/` implementing `Concept`, and one line in `regist
 - `stillDoesTheJob` tells a real fix from deleted code, or from a schema that no longer says anything
 - `callsAfterFix` (optional) counts what the edited code costs, for the "after" picture
 
-Nothing else changes. No branch elsewhere mentions a concept by name.
+It also needs an entry in `core/recall-samples.ts`, which a test enforces. Nothing else changes, and no branch elsewhere mentions a concept by name.
+
+## Adding a language
+
+Add it to `Language` in `shared/view.ts` and to the `halo.language` setting in `package.json`. The type checker then lists every table that needs a line in it. Hinglish is the Hindi line in Latin letters, so `everyLanguage()` gives both the same speech.
+
+## Bringing a concept back
+
+```
+understood ──3 days──► "Yaad hai?" ──correct──► 7 ──► 21 ──► 60 days
+                            ├──wrong, partial or unsure──► 1 day, then 3 …
+                            └──could not be graded──► same wait again
+```
+
+`core/recall.ts` decides what is due, one concept at a time. The question uses Halo's own sample from `core/recall-samples.ts`, because the learner's code is never stored and may have changed. A forgotten concept keeps its status and returns sooner.
 
 ## Lessons from an agent's work
 
@@ -64,7 +78,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | **Prism** again | Checks written lessons against the code | The lesson is not shown |
 | **Token Factory** (`glm5.3`, low effort) | Writes lessons about the agent's work | Built-in concepts still work |
 | **Sarvam 105B** (`sarvam-105b-conversations`) | Explains, and answers follow-ups | Built-in explanation |
-| **Transliterate** | Shows spoken Hindi in Roman script | Show Devanagari |
+| **Transliterate** | Shows spoken Hindi in Roman script for Hinglish | Show Devanagari |
 | **Bulbul v4 Flash** | Speaks | Text only |
 
 ## Decisions
@@ -73,7 +87,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 |---|---|---|
 | Static analysis finds concepts, not the LLM | Fast, free, private, testable, no invented line numbers | Only finds patterns we wrote |
 | Numbers are graded in code | A model should not judge whether 101 = 101 | Number words fall through to Prism |
-| 105B writes Devanagari, then we transliterate | Bulbul needs native script to pronounce Hindi; the panel shows Roman | One extra call |
+| 105B writes Devanagari, then we transliterate for Hinglish | Bulbul needs native script to pronounce Hindi; the Hinglish panel shows Roman | One extra call, skipped in Hindi and English |
 | Non-reasoning 105B variant | A silent pause ruins a conversation | Less depth, so facts are supplied |
 | Microphone in the extension host | VS Code webviews cannot use the microphone | Needs `arecord`, `sox` or `ffmpeg`; Windows is typed-only for now |
 | File watcher for every agent, hooks for Claude Code and Codex | Adds turn boundaries for connected CLIs | Two paths to keep working |
@@ -91,7 +105,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | Data | Where | Leaves the machine |
 |---|---|---|
 | Sarvam key | VS Code SecretStorage | Only to `api.sarvam.ai` |
-| Concept progress | VS Code global state: concept id, status, date | No |
+| Concept progress | VS Code global state: concept id, title, status, date, last recall and its step | No |
 | Skipped and finished lessons | VS Code workspace state | No |
 | Sandbox copies | Extension storage folder | No |
 | Discussed function, secrets removed | Memory | To Sarvam, only with a key |

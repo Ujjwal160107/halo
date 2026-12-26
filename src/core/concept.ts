@@ -42,6 +42,12 @@ export interface Line {
 /** A line that is said just as it is written. */
 export const same = (text: string): Line => ({ text, speech: text });
 
+/** One line in every language. Hinglish is the Hindi line in Latin letters, so both are said from the same Devanagari. */
+export const everyLanguage = ({ hinglish, ...rest }: Omit<Record<Language, Line>, "hinglish"> & { hinglish: string }): Record<Language, Line> => ({
+  ...rest,
+  hinglish: { text: hinglish, speech: rest.hindi.speech },
+});
+
 export interface Lesson {
   question: Line;
   /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */

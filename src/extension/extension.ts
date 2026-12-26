@@ -111,6 +111,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
   function visibility() {
     if (!panel.visible) return live?.dispose();
+    // A recall can become due while the panel is closed.
+    session.render();
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
     void refreshChats(requestedSource);
   }
@@ -221,7 +223,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   async function showCode(): Promise<void> {
     const lesson = latest?.lesson;
-    if (!lesson) return;
+    if (!lesson || lesson.sample) return;
     const at = new vscode.Position(lesson.line - 1, 0);
     const uri = vscode.Uri.parse(lesson.file);
     await vscode.window
@@ -244,8 +246,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "code": return showCode();
       case "sandbox": return session.openSandbox();
       case "next":
+        if (message.id !== latest?.lesson?.id) return;
         session.next();
         return showCode();
+      case "recall": return session.startRecall();
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
       case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");

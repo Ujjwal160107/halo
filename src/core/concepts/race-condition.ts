@@ -1,5 +1,5 @@
 import { calleePath, enclosingScope, propertyOf, walk, type Node } from "../ast";
-import { buildFinding, same, type Concept, type Finding } from "../concept";
+import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 
 function operation(node: Node | null | undefined, method: string) {
   if (node?.type !== "AwaitExpression" || node.argument.type !== "CallExpression") return;
@@ -62,30 +62,51 @@ export const raceCondition: Concept = {
   },
 
   lesson(finding, language) {
-    const hi = language === "hinglish";
     return {
-      question: hi
-        ? { text: "Dono buyers ne stock 1 padha. Dono purani value se 1 ghataayein, toh kitni writes ho sakti hain?", speech: "दोनों buyers ने stock एक पढ़ा। दोनों पुरानी value से एक घटाएँ, तो कितनी writes हो सकती हैं?" }
-        : same("Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
+      question: everyLanguage({
+        hinglish: "Dono buyers ne stock 1 padha. Dono purani value se 1 ghataayein, toh kitni writes ho sakti hain?",
+        hindi: {
+          text: "दोनों buyers ने stock 1 पढ़ा। दोनों पुरानी value से 1 घटाएँ, तो कितनी writes हो सकती हैं?",
+          speech: "दोनों buyers ने stock एक पढ़ा। दोनों पुरानी value से एक घटाएँ, तो कितनी writes हो सकती हैं?",
+        },
+        english: same("Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
+      })[language],
       picture: { kind: "race" },
       numeric: { answer: 2, close: [1] },
       facts: [
         "Both buyers can read stock 1 before either writes. Both can then write 0, selling one item twice.",
         "An atomic update with stock greater than zero decrements one unit only if available. Confirm only if exactly one row changed.",
       ],
-      explanation: hi
-        ? { text: "Dono buyers 0 likh sakte hain. Ek hi item do baar bik sakta hai. Stock check aur decrement ek hi update mein karo.", speech: "दोनों buyers शून्य लिख सकते हैं। एक ही item दो बार बिक सकता है। Stock check और decrement एक ही update में करो।" }
-        : same("Both buyers can write zero. That can sell one item twice. Check availability and decrement stock in one atomic update."),
-      notes: [{ line: finding.focus.line, text: hi ? "Purana stock" : "Stock from an earlier read", strong: true }],
-      challenge: hi ? {
-        title: "Aakhri item sirf ek buyer ko do.", goal: "Stock positive ho toh hi decrement karo.",
-        fixed: "Ab update stock check karta hai.", stillThere: "Abhi bhi purana stock use ho raha hai.",
-        removed: "updateMany mein stock > 0 par decrement karo aur count === 1 return karo.",
-      } : {
-        title: "Sell the last item only once.", goal: "Decrement only when stock is positive.",
-        fixed: "The update now checks availability.", stillThere: "The write still uses the earlier stock value.",
-        removed: "Use updateMany with stock > 0 and a decrement. Return whether count === 1.",
-      },
+      explanation: everyLanguage({
+        hinglish: "Dono buyers 0 likh sakte hain. Ek hi item do baar bik sakta hai. Stock check aur decrement ek hi update mein karo.",
+        hindi: {
+          text: "दोनों buyers 0 लिख सकते हैं। एक ही item दो बार बिक सकता है। Stock check और decrement एक ही update में करो।",
+          speech: "दोनों buyers शून्य लिख सकते हैं। एक ही item दो बार बिक सकता है। Stock check और decrement एक ही update में करो।",
+        },
+        english: same("Both buyers can write zero. That can sell one item twice. Check availability and decrement stock in one atomic update."),
+      })[language],
+      notes: [{
+        line: finding.focus.line,
+        text: { hinglish: "Purana stock", hindi: "पुराना stock", english: "Stock from an earlier read" }[language],
+        strong: true,
+      }],
+      challenge: {
+        hinglish: {
+          title: "Aakhri item sirf ek buyer ko do.", goal: "Stock positive ho toh hi decrement karo.",
+          fixed: "Ab update stock check karta hai.", stillThere: "Abhi bhi purana stock use ho raha hai.",
+          removed: "updateMany mein stock > 0 par decrement karo aur count === 1 return karo.",
+        },
+        hindi: {
+          title: "आखिरी item सिर्फ़ एक buyer को दो।", goal: "Stock positive हो तो ही decrement करो।",
+          fixed: "अब update stock check करता है।", stillThere: "अभी भी पुराना stock use हो रहा है।",
+          removed: "updateMany में stock > 0 पर decrement करो और count === 1 return करो।",
+        },
+        english: {
+          title: "Sell the last item only once.", goal: "Decrement only when stock is positive.",
+          fixed: "The update now checks availability.", stillThere: "The write still uses the earlier stock value.",
+          removed: "Use updateMany with stock > 0 and a decrement. Return whether count === 1.",
+        },
+      }[language],
     };
   },
 

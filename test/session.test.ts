@@ -21,9 +21,9 @@ afterEach(() => {
   return server.close();
 });
 
-function setup({ key = true, speak = true } = {}) {
+function setup({ key = true, speak = true, saved = {} as Progress, now = () => new Date() } = {}) {
   let state!: ViewState;
-  let progress: Progress = {};
+  let progress = saved;
   let finished: string[] = [];
   const log = { played: [] as string[], silenced: 0, notes: [] as Lesson["notes"], sandboxes: [] as Finding[] };
   const host: Host = {
@@ -43,9 +43,9 @@ function setup({ key = true, speak = true } = {}) {
   };
   const client = new SarvamClient({ apiKey: "test-key", baseUrl: server.url, retryDelayMs: 1 });
   const mentor = new Mentor(() => (key ? client : undefined));
-  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key });
+  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key }, now);
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
-  return { session, host, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
+  return { session, host, store, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
 }
 
 const bodyOf = (path: string) => JSON.parse(server.calls.find((c) => c.path === path)!.body);
@@ -83,6 +83,28 @@ describe("without a key", () => {
     expect(t.state.lesson!.status).toBe("practised");
     expect(t.progress["n-plus-one"]!.status).toBe("practised");
     expect(server.calls).toEqual([]);
+  });
+
+  it.each([
+    ["१०१", "बिल्कुल सही।"],
+    ["तो १००", "आधा सही है।"],
+    ["शायद 2", "अच्छा guess, पर देखो।"],
+    ["पता नहीं", "कोई बात नहीं, साथ में देखते हैं।"],
+  ])("grades %s in Hindi", async (answer, opener) => {
+    const t = setup({ key: false });
+    t.session.configure({ language: "hindi" });
+    t.change("orders.ts", orders);
+    await t.session.submit(answer);
+    expect(t.state.lesson!.turns[1]!.text).toBe(`${opener} Loop में findUnique हर order के लिए एक अलग query चलाता है। 100 orders मतलब total 101 queries। इसे N+1 problem कहते हैं।`);
+  });
+
+  it.each([["hinglish", "Pata nahi"], ["hindi", "पता नहीं"], ["english", "I don't know"]] as const)("says it does not know in %s", async (language, words) => {
+    const t = setup({ key: false });
+    t.session.configure({ language });
+    t.change("orders.ts", orders);
+    await t.session.reveal();
+    expect(t.state.lesson!.turns[0]!.text).toBe(words);
+    expect(t.state.lesson!.status).toBe("met");
   });
 
   it("does not pretend to grade a free-form answer", async () => {
@@ -128,8 +150,28 @@ describe("with Sarvam", () => {
     expect(speech.body).toMatch(/name="keyterms"\r\n\r\n\["getRecentOrders","findUnique"/);
     expect(bodyOf("/v2/chat/completions").model).toBe("sarvam-105b-conversations");
     expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("1 + 1 x 100 = 101 queries");
+    // A recall uses Halo's own sample, so the prompt must not say whose code it is.
+    expect(bodyOf("/v2/chat/completions").messages[0].content).not.toMatch(/agent|learner's code/);
     // Hindi is spoken from Devanagari, with markdown removed.
     expect(bodyOf("/text-to-speech")).toMatchObject({ model: "bulbul:v4-flash", language_code: "hi-IN", text: expect.stringMatching(/^बिल्कुल सही। Loop में findUnique/) });
+  });
+
+  it("teaches in Hindi without the Roman script step", async () => {
+    const t = setup();
+    t.session.configure({ language: "hindi" });
+    t.change("orders.ts", orders);
+    expect(t.state.lesson!.question).toBe("100 orders load करने पर कितनी queries चलेंगी?");
+    await t.session.toggleMic();
+    await t.session.toggleMic();
+
+    expect(server.calls.map((c) => c.path)).toEqual(["/speech-to-text", "/v2/chat/completions", "/text-to-speech"]);
+    expect(server.calls[0]!.body).toMatch(/name="mode"\r\n\r\ncodemix/);
+    expect(server.calls[0]!.body).toMatch(/name="language_code"\r\n\r\nhi-IN/);
+    expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("Write it in Devanagari");
+    const said = "बिल्कुल सही। Loop में findUnique हर order के लिए चलता है, इसलिए 101 queries।";
+    expect(t.state.lesson!.turns[1]!.text).toBe(said);
+    expect(bodyOf("/text-to-speech")).toMatchObject({ language_code: "hi-IN", text: said });
+    expect(t.state.lesson!.status).toBe("understood");
   });
 
   it("asks Prism when the answer is not a number", async () => {
@@ -512,4 +554,98 @@ it("credits an index lesson only when the schema shows the index", async () => {
   }
   change(schema("  @@index([customerId])\n"));
   expect(t.progress["missing-index"]!.status).toBe("practised");
+});
+
+describe("recall", () => {
+  /** Saved by a version that knew nothing about recall. */
+  const saved: Progress = {
+    "n-plus-one": { status: "practised", at: "2026-12-01T09:00:00.000Z", title: "N+1 query" },
+    "written:stale-cache": { status: "understood", at: "2026-11-01T09:00:00.000Z", title: "Stale cache" },
+  };
+  const clock = (start: string) => {
+    let at = new Date(start);
+    return { now: () => at, set: (next: string) => void (at = new Date(next)) };
+  };
+
+  it("offers nothing until it is due", () => {
+    const { now, set } = clock("2026-12-03T09:00:00Z");
+    const t = setup({ key: false, saved, now });
+    t.session.render();
+    expect(t.state.recall).toBeUndefined();
+    t.session.startRecall();
+    expect(t.state.lesson).toBeUndefined();
+    set("2026-12-04T09:00:00Z");
+    t.session.render();
+    expect(t.state).toMatchObject({ recall: { title: "N+1 query" }, waiting: 0 });
+    expect(t.state.lesson).toBeUndefined();
+  });
+
+  it("asks about Halo's own code, grades it offline and goes away until later", async () => {
+    const { now, set } = clock("2026-12-26T09:00:00Z");
+    const t = setup({ key: false, saved, now });
+    const highlight = vi.spyOn(t.host, "highlight");
+    t.session.startRecall();
+    expect(t.state.recall).toBeUndefined();
+    expect(t.state.lesson).toMatchObject({ sample: expect.stringContaining("async function listPosts"), question: expect.stringContaining("100 posts") });
+
+    await t.session.submit("101");
+    expect(t.state.lesson!.turns[1]!.text).toMatch(/^Bilkul sahi/);
+    expect(t.state.lesson!.picture).toBeDefined();
+    expect(server.calls).toEqual([]);
+    // There is no file behind it.
+    expect(t.state.lesson!.challenge).toBeUndefined();
+    await t.session.openSandbox();
+    expect(t.log.sandboxes).toEqual([]);
+    expect(highlight.mock.calls.every(([finding]) => finding === undefined)).toBe(true);
+
+    const saveFinished = vi.spyOn(t.store, "saveFinished");
+    t.session.next();
+    expect(saveFinished).not.toHaveBeenCalled();
+    expect([t.state.lesson, t.state.recall]).toEqual([undefined, undefined]);
+    set("2027-01-02T09:00:00Z");
+    t.session.render();
+    expect(t.state.recall).toEqual({ title: "N+1 query" });
+  });
+
+  it("keeps the status and returns the next day when the learner has forgotten", async () => {
+    const { now, set } = clock("2026-12-26T09:00:00Z");
+    const t = setup({ key: false, saved, now });
+    t.session.startRecall();
+    await t.session.reveal();
+    t.session.next();
+    expect(t.state.recall).toBeUndefined();
+    expect(t.progress["n-plus-one"]!.status).toBe("practised");
+    set("2026-12-27T09:00:00Z");
+    t.session.render();
+    expect(t.state.recall).toBeDefined();
+  });
+
+  it("saves dates and a step, and nothing the learner wrote or read", async () => {
+    const t = setup({ key: false, saved, now: clock("2026-12-26T09:00:00Z").now });
+    t.session.startRecall();
+    await t.session.submit("my private answer, 101");
+    expect(t.progress).toEqual({ ...saved, "n-plus-one": { ...saved["n-plus-one"], recall: { at: "2026-12-26T09:00:00.000Z", step: 2 } } });
+  });
+
+  it("stays on offer after a skip", () => {
+    const t = setup({ key: false, saved, now: clock("2026-12-26T09:00:00Z").now });
+    t.session.startRecall();
+    t.session.next();
+    expect(t.state.recall).toBeDefined();
+    expect(t.progress).toBe(saved);
+  });
+
+  it("never gets in the way of a lesson, and a lesson never cuts a recall short", () => {
+    const t = setup({ key: false, saved, now: clock("2026-12-26T09:00:00Z").now });
+    t.change("payments.ts", read("payments.ts"));
+    expect(t.state.recall).toBeUndefined();
+    t.session.startRecall();
+    expect(t.state.lesson!.title).toBe("Swallowed error");
+    t.session.next();
+    t.session.startRecall();
+    t.change("orders.ts", orders);
+    expect(t.state).toMatchObject({ waiting: 1, lesson: { sample: expect.any(String) } });
+    t.session.next();
+    expect(t.state.lesson).toMatchObject({ file: "orders.ts", sample: undefined });
+  });
 });

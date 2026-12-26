@@ -1,5 +1,5 @@
 import { enclosingScope, propertyOf, walk, type Node, type ParsedFile } from "../ast";
-import { buildFinding, same, type Concept, type Finding } from "../concept";
+import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 import { databaseRead } from "../database";
 import { indexState } from "../prisma-schema";
 
@@ -70,14 +70,12 @@ export const missingIndex: Concept = {
 
   lesson(finding, language) {
     const { model, column } = finding.detail;
-    const hinglish = language === "hinglish";
     return {
-      question: hinglish
-        ? {
-            text: `${model} table mein ${ROWS} rows hain aur ${column} par index nahi hai. Match dhoondhne ke liye database ko zyada se zyada kitni rows dekhni pad sakti hain?`,
-            speech: `${model} table में ${ROWS} rows हैं और ${column} पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?`,
-          }
-        : same(`The ${model} table has ${ROWS} rows and no index on ${column}. Up to how many rows might the database check to find the matches?`),
+      question: everyLanguage({
+        hinglish: `${model} table mein ${ROWS} rows hain aur ${column} par index nahi hai. Match dhoondhne ke liye database ko zyada se zyada kitni rows dekhni pad sakti hain?`,
+        hindi: same(`${model} table में ${ROWS} rows हैं और ${column} पर index नहीं है। Match ढूँढने के लिए database को ज़्यादा से ज़्यादा कितनी rows देखनी पड़ सकती हैं?`),
+        english: same(`The ${model} table has ${ROWS} rows and no index on ${column}. Up to how many rows might the database check to find the matches?`),
+      })[language],
       facts: [
         `The query filters ${model} by ${column}. The Prisma schema declares no index that starts with ${column}.`,
         `Without a usable index the database may check every row, so up to ${ROWS} of ${ROWS} here.`,
@@ -86,16 +84,22 @@ export const missingIndex: Concept = {
         "Halo read the schema and the query. It did not measure this query or look at the live database.",
       ],
       numeric: { answer: ROWS, close: [] },
-      explanation: hinglish
-        ? {
-            text: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain. Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
-            speech: `Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं। Schema में ${column} पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
-          }
-        : {
-            text: `Without an index the database may check all ${ROWS} rows. Add @@index([${column}]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
-            speech: `Without an index the database may check all ${ROWS} rows. Add an index on ${column} and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
-          },
-      notes: [{ line: finding.focus.line, text: hinglish ? "schema mein iska index nahi hai" : "no index for this in the schema", strong: true }],
+      explanation: everyLanguage({
+        hinglish: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain. Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
+        hindi: {
+          text: `Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं। Schema में @@index([${column}]) जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
+          speech: `Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं। Schema में ${column} पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
+        },
+        english: {
+          text: `Without an index the database may check all ${ROWS} rows. Add @@index([${column}]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
+          speech: `Without an index the database may check all ${ROWS} rows. Add an index on ${column} and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
+        },
+      })[language],
+      notes: [{
+        line: finding.focus.line,
+        text: { hinglish: "schema mein iska index nahi hai", hindi: "schema में इसका index नहीं है", english: "no index for this in the schema" }[language],
+        strong: true,
+      }],
       // No challenge: the fix belongs in the schema, which the practice copy does not include.
     };
   },

@@ -88,7 +88,7 @@ Chat exploration is separate from graded code lessons. The learner picks a conce
 | Phase | Adds |
 |---|---|
 | 3 | Extend simulation to timing and concurrent purchases, explore Cursor integration |
-| 4 | More Indian languages, prerequisite map, streaming voice |
+| 4 | Hindi, and a question days later to check a concept stuck |
 | 5 | Release, demo video, submission |
 
 See [ROADMAP.md](ROADMAP.md).

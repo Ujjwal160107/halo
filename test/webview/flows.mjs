@@ -90,6 +90,25 @@ export const FLOWS = {
     check("the panel does not jump", (await page.run(() => document.querySelector(".topics").scrollTop)) === place);
   },
 
+  async "switches to Hindi from the menu"(page, check) {
+    await page.open({ scenario: "lesson answered", width: 240 });
+    await page.run(() => {
+      const menu = document.querySelector("[data-focus=language]");
+      menu.focus();
+      menu.value = "hindi";
+      menu.dispatchEvent(new Event("change"));
+    });
+    const { type, language } = await lastSent(page);
+    check("the host is told", type === "language" && language === "hindi");
+    check("the menu names it in Hindi", await page.run(() => document.querySelector("[data-focus=language]").selectedOptions[0].textContent === "हिंदी"));
+    check("the words change", await shows(page, "[data-focus=sandbox]", "Sandbox में fix try करो"));
+    check("the picture changes", await shows(page, ".db-wait", "हर query 10 ms। 1,010 ms"));
+    check("the page is marked as Hindi", await page.run(() => document.documentElement.lang === "hi"));
+    check("focus stays on the menu", (await focused(page)) === "language");
+    check("Devanagari uses the bundled font", await page.until(() =>
+      [...document.fonts].some((font) => font.family.includes("Anek") && font.unicodeRange.includes("U+900") && font.status === "loaded")));
+  },
+
   async "folds for a new lesson before the chats have loaded"(page, check) {
     await page.open({ scenario: "lesson" });
     await click(page, ".topics-toggle");
@@ -249,6 +268,29 @@ export const FLOWS = {
     check("beside the topics too, which replace the welcome screen", topics.includes("sends Sarvam the function") && topics.includes("topic names"));
     await page.open({ scenario: "no folder" });
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
+  },
+
+  async "brings a concept back when asked"(page, check) {
+    const words = { english: ["Do you remember", "An example from Halo"], hinglish: ["yaad hai?", "Halo ka example"] };
+    for (const [language, [offer, note]] of Object.entries(words)) {
+      for (const scenario of ["recall due", "recall due beside topics"]) {
+        const at = `${language}, ${scenario}`;
+        await page.open({ scenario, language });
+        check(`${at}: offers it`, await shows(page, ".recall h2", offer));
+        check(`${at}: nothing opens by itself`, await page.run(() => !document.querySelector(".sample") && document.querySelector(".dock").hidden));
+        await focus(page, "[data-focus=recall]");
+        await page.run(() => preview.show());
+        check(`${at}: a redraw keeps focus`, (await focused(page)) === "recall");
+        await page.press("Enter");
+        check(`${at}: asks for it`, (await lastSent(page)).type === "recall");
+        check(`${at}: shows Halo's code`, (await shows(page, ".sample", "loadForecasts")) && (await shows(page, ".where", note)));
+        check(`${at}: has no file to open`, await page.run(() => !document.querySelector("[data-focus=code]")));
+        check(`${at}: the learner can type at once`, await page.run(() => document.activeElement.matches(".dock input")));
+        check(`${at}: the offer goes`, await page.run(() => !document.querySelector(".recall")));
+      }
+    }
+    await page.open({ scenario: "no folder" });
+    check("nothing is offered when nothing is due", await page.run(() => !document.querySelector(".recall")));
   },
 
   async "goes back to the code"(page, check) {

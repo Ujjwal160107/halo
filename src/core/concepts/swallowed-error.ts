@@ -1,7 +1,7 @@
 import type { TryStatement } from "@babel/types";
 import type { CodeLine, ErrorPath } from "../../shared/view";
 import { enclosingScope, walk, type Node, type ParsedFile } from "../ast";
-import { buildFinding, same, type Concept, type Finding } from "../concept";
+import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 
 export const swallowedError: Concept = {
   id: "swallowed-error",
@@ -33,44 +33,53 @@ export const swallowedError: Concept = {
   },
 
   lesson(finding, language) {
-    const name = finding.scopeName ?? "yeh code";
-    const hinglish = language === "hinglish";
+    const name = finding.scopeName ?? { hinglish: "yeh code", hindi: "यह code", english: "this code" }[language];
     return {
-      question: hinglish
-        ? {
-            text: `Agar try ke andar kuch fail ho jaaye, toh ${name} chalane wale ko kaise pata chalega?`,
-            speech: `अगर try के अंदर कुछ fail हो जाए, तो ${name} चलाने वाले को कैसे पता चलेगा?`,
-          }
-        : same(`If something inside try fails, how does the caller of ${finding.scopeName ?? "this code"} find out?`),
+      question: everyLanguage({
+        hinglish: `Agar try ke andar kuch fail ho jaaye, toh ${name} chalane wale ko kaise pata chalega?`,
+        hindi: same(`अगर try के अंदर कुछ fail हो जाए, तो ${name} चलाने वाले को कैसे पता चलेगा?`),
+        english: same(`If something inside try fails, how does the caller of ${name} find out?`),
+      })[language],
       facts: [
         "The catch block is empty, so any error thrown inside try is discarded.",
         "The caller is not told: nothing is thrown again, returned or logged.",
         "Code after the try block keeps running as if everything succeeded.",
         "The fix is to handle the error, report it to the caller, or let it propagate.",
       ],
-      explanation: hinglish
-        ? {
-            text: `Pata hi nahi chalega. Khaali catch error ko chupchaap nigal leta hai, aur aage ka code aise chalta hai jaise sab theek ho. Bug tab dikhta hai jab bahut der ho chuki hoti hai.`,
-            speech: `पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।`,
-          }
-        : same(`They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.`),
+      explanation: everyLanguage({
+        hinglish: `Pata hi nahi chalega. Khaali catch error ko chupchaap nigal leta hai, aur aage ka code aise chalta hai jaise sab theek ho. Bug tab dikhta hai jab bahut der ho chuki hoti hai.`,
+        hindi: same(`पता ही नहीं चलेगा। खाली catch error को चुपचाप निगल लेता है, और आगे का code ऐसे चलता है जैसे सब ठीक हो। Bug तब दिखता है जब बहुत देर हो चुकी होती है।`),
+        english: same(`They never find out. An empty catch silently throws the error away, and the code after it runs as if all went well. You notice only much later.`),
+      })[language],
       picture: finding.errorPath && { kind: "path", ...finding.errorPath },
-      notes: [{ line: finding.focus.line, text: "error disappears here", strong: true }],
-      challenge: hinglish
-        ? {
-            title: "Ab tum try karo: error ko chhupne mat do.",
-            goal: "Goal: failure is visible",
-            fixed: "Ho gaya! Ab kuch toota toh pata chalega.",
-            stillThere: "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
-            removed: "Function hi hat gaya. Use wapas lao aur error handle karo.",
-          }
-        : {
-            title: "Your turn: make the failure visible.",
-            goal: "Goal: failure is visible",
-            fixed: "Done! If something breaks, someone will know.",
-            stillThere: "The catch is still empty. Throw the error again, or tell the caller.",
-            removed: "The function is gone. Bring it back and handle the error.",
-          },
+      notes: [{
+        line: finding.focus.line,
+        text: { hinglish: "error disappears here", hindi: "error यहीं गायब हो जाता है", english: "error disappears here" }[language],
+        strong: true,
+      }],
+      challenge: {
+        hinglish: {
+          title: "Ab tum try karo: error ko chhupne mat do.",
+          goal: "Goal: failure is visible",
+          fixed: "Ho gaya! Ab kuch toota toh pata chalega.",
+          stillThere: "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
+          removed: "Function hi hat gaya. Use wapas lao aur error handle karo.",
+        },
+        hindi: {
+          title: "अब तुम try करो: error को छुपने मत दो।",
+          goal: "Goal: fail हो तो दिखे",
+          fixed: "हो गया! अब कुछ टूटा तो पता चलेगा।",
+          stillThere: "catch अभी भी खाली है। Error को आगे throw करो, या caller को बताओ।",
+          removed: "Function ही हट गया। उसे वापस लाओ और error handle करो।",
+        },
+        english: {
+          title: "Your turn: make the failure visible.",
+          goal: "Goal: failure is visible",
+          fixed: "Done! If something breaks, someone will know.",
+          stillThere: "The catch is still empty. Throw the error again, or tell the caller.",
+          removed: "The function is gone. Bring it back and handle the error.",
+        },
+      }[language],
     };
   },
 

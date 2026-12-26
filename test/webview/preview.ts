@@ -1,6 +1,7 @@
 /** Synthetic extension host for the production sidebar. */
 import type { FromView as Message, ToView } from "../../src/shared/view";
-import { ANSWERS, SCENARIOS, answered, fixed, ready, type PreviewState } from "./fixtures";
+import { LANGUAGES } from "../../src/webview/strings";
+import { ANSWERS, SCENARIOS, answered, fixed, ready, recalling, type PreviewState } from "./fixtures";
 
 
 const query = new URLSearchParams(location.search);
@@ -74,6 +75,8 @@ function receive(message: Message): void {
       return show({ agent: "ready" });
     case "example":
       return show({ lesson: SCENARIOS.lesson!.lesson });
+    case "recall":
+      return show({ lesson: recalling, recall: undefined });
     case "hear":
       return post({ type: "play", audio: tone() });
     case "answer":
@@ -123,7 +126,7 @@ const control = (name: string, values: string[], fallback: string) => {
 control("scenario", Object.keys(SCENARIOS), "ready");
 control("theme", ["vscode-dark", "vscode-light", "vscode-high-contrast"], "vscode-dark");
 control("width", ["240", "320", "460"], "320");
-control("language", ["english", "hinglish"], "english");
+control("language", Object.keys(LANGUAGES), "english");
 
 // main.ts starts as soon as it loads, so it comes last.
 void import("../../src/webview/main");
