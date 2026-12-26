@@ -16,12 +16,19 @@ interface Strings {
   addKeyHint: string;
   reveal: string;
   next: string;
+  finish: string;
+  waiting: (n: number) => string;
+  before: (n: string) => string;
+  steps: string;
   skip: string;
+  skipFix: string;
   sandbox: string;
   openAgain: string;
   hear: string;
   speak: string;
   stop: string;
+  speaking: string;
+  hush: string;
   send: string;
   you: string;
   more: (n: string) => string;
@@ -68,12 +75,19 @@ export const STRINGS: Record<Language, Strings> = {
     addKeyHint: "Bolkar baat karne ke liye",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
+    finish: "Finish lesson",
+    waiting: (n) => (n === 1 ? "1 lesson aur hai" : `${n} lessons aur hain`),
+    before: (n) => `pehle ${n}`,
+    steps: "Tum kahan tak pahunche",
     skip: "Skip",
+    skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
     hear: "Sawaal suno",
     speak: "Bolkar jawab do",
     stop: "Ho gaya",
+    speaking: "Bol raha hoon…",
+    hush: "Awaaz roko",
     send: "Send",
     you: "You",
     more: (n) => `aur ${n}, dikhane ke liye bahut zyada`,
@@ -126,12 +140,19 @@ export const STRINGS: Record<Language, Strings> = {
     addKeyHint: "To talk out loud",
     reveal: "I don't know, explain it",
     next: "Next lesson",
+    finish: "Finish lesson",
+    waiting: (n) => `${n} more ${n === 1 ? "lesson" : "lessons"} waiting`,
+    before: (n) => `was ${n}`,
+    steps: "How far you have got",
     skip: "Skip",
+    skipFix: "Skip the fix",
     sandbox: "Try a fix in sandbox",
     openAgain: "Open sandbox again",
     hear: "Hear the question",
     speak: "Answer by voice",
     stop: "Done",
+    speaking: "Speaking…",
+    hush: "Stop the voice",
     send: "Send",
     you: "You",
     more: (n) => `and ${n} more, too many to draw`,

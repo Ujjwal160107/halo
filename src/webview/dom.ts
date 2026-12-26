@@ -37,9 +37,17 @@ export function icon(name: keyof typeof PATHS): SVGElement {
   return svg;
 }
 
+/** The icon has no words, so the label is also the tooltip. */
+export function iconButton(name: keyof typeof PATHS, label: string, onclick: () => void, props: Props = {}): HTMLElement {
+  return h("button", { type: "button", class: "quiet", "aria-label": label, title: label, onclick, ...props }, icon(name));
+}
+
 /** Halo's face beside whatever it is saying. */
 export function speech(mascotUrl: string, ...words: Child[]): HTMLElement {
   return h("div", { class: "ask" }, mascot(mascotUrl), h("div", {}, ...words));
 }
 
 export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt: "" });
+
+/** Recordings are always under a minute. */
+export const clockTime = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;

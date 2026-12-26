@@ -1,46 +1,15 @@
 import type { AgentStatus, Language } from "../shared/view";
-import { h, icon, speech } from "./dom";
+import { h, icon, iconButton, speech } from "./dom";
 import { STRINGS } from "./strings";
+import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 
 /*
  * The chat topic picker described in docs/CHAT-TOPICS.md.
  *
  * To integrate: create it once, place `element` between the header and <main>, and call `update` on every state.
  * It keeps its own DOM, so a code lesson, its draft and its scroll position are never touched.
- * The types below are local until `ViewState.chat` and the three topic actions land in shared/view.ts.
+ * What to show is worked out in topic-state.ts; this file only draws it.
  */
-
-export type ChatSource = "codex" | "claude";
-
-export interface ChatSummary {
-  id: string;
-  source: ChatSource;
-  /** Unix milliseconds. */
-  modified: number;
-  labels: string[];
-}
-
-export type ChatState =
-  | { status: "restricted" | "loading" | "empty" | "failed" }
-  | {
-      status: "ready";
-      selected: string;
-      match: "title" | "recent" | "chosen";
-      chats: ChatSummary[];
-      /** Without `answer` or `error`, the explanation is still on its way. */
-      topic?: string;
-      answer?: string;
-      /** A failure code such as "offline". Unknown codes get a general message. */
-      error?: string;
-    };
-
-export type TopicAction =
-  | { type: "refreshChats" }
-  | { type: "selectChat"; id: string }
-  | { type: "explainTopic"; id: string; topic: string }
-  | { type: "addKey" }
-  | { type: "connect" }
-  | { type: "example" };
 
 export interface TopicView {
   /** Missing when there is no local folder. The picker then hides itself. */
@@ -57,48 +26,6 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
-}
-
-type Ready = Extract<ChatState, { status: "ready" }>;
-
-/** What the picker has to draw. Worked out once per update, so nothing below has to guess. */
-export type Screen =
-  | { kind: "restricted" | "loading" | "empty" | "failed" }
-  | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; request?: Request };
-
-/** An explanation the learner asked for. */
-type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: string });
-
-export function screenFor(state: ChatState): Screen {
-  if (state.status !== "ready") return { kind: state.status };
-  const { chats, match } = state;
-  const chat = chats.find((c) => c.id === state.selected);
-  // The host promised this chat. Say something went wrong instead of claiming there are no topics.
-  return chat ? { kind: "topics", chat, chats, match, request: requestIn(state) } : { kind: "failed" };
-}
-
-function requestIn({ topic, answer, error }: Ready): Request | undefined {
-  if (!topic) return undefined;
-  if (answer) return { topic, status: "answered", answer };
-  return error ? { topic, status: "failed", error } : { topic, status: "waiting" };
-}
-
-const SOURCES: Record<ChatSource, string> = { codex: "Codex", claude: "Claude Code" };
-
-/** A clock time today, a date and time before that. Never relative, because the panel can sit open for hours. */
-export function chatTime(modified: number, now = Date.now()): string {
-  const date = new Date(modified);
-  const today = date.toDateString() === new Date(now).toDateString();
-  return new Intl.DateTimeFormat("en-IN", {
-    ...(today ? {} : { day: "numeric", month: "short" }),
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-/** Two topics and a time are enough to tell similar chats apart. */
-export function chatName(chat: ChatSummary, now?: number): string {
-  return [SOURCES[chat.source], chat.labels.slice(0, 2).join(", "), chatTime(chat.modified, now)].filter(Boolean).join(" · ");
 }
 
 export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void): TopicList {
@@ -199,19 +126,10 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
       "div",
       { class: "chat-source" },
       h("p", { class: "label" }, label),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "quiet",
-          "aria-label": refresh,
-          title: refresh,
-          "aria-disabled": refreshing && "true",
-          "data-focus": "chat-refresh",
-          onclick: () => !refreshing && send({ type: "refreshChats" }),
-        },
-        icon("refresh"),
-      ),
+      iconButton("refresh", refresh, () => !refreshing && send({ type: "refreshChats" }), {
+        "aria-disabled": refreshing && "true",
+        "data-focus": "chat-refresh",
+      }),
     );
   }
 

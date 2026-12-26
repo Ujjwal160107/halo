@@ -60,10 +60,16 @@ summarised in words, so a tick always equals exactly one trip.
 only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
 one row above it.
 
+**Before and after.** When a fix changes the total, the old total stays beside it in words ("pehle 101"). It is never yellow.
+
+**Steps.** Dekha, samjha, khud kiya. Each step reached gets a tick mark. No points, streaks or celebration.
+
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 
-**Mic.** Outline when idle, filled when listening. The waveform shows real input level, never a fake animation.
+**Voice bar.** The mic is an outline when idle, filled when listening. The waveform shows real input level, never a fake
+animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
+While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
 
 **Primary button.** One per screen, butter fill, says what happens: "Try a fix in sandbox".
 

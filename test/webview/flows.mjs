@@ -6,6 +6,9 @@ const click = (page, selector) => page.run((s) => document.querySelector(s).clic
 const focused = (page) => page.run(() => document.activeElement?.dataset.focus);
 const lastSent = (page) => page.run(() => preview.log.at(-1));
 const sentCount = (page) => page.run(() => preview.log.length);
+const activity = (page, value) => page.until((v) => document.querySelector(".dock").dataset.activity === v, value);
+const speaking = (page, on) => page.until((v) => document.querySelector(".speaking").hidden !== v, on);
+const onMic = (page) => page.run(() => document.activeElement.matches(".mic"));
 const shows = (page, selector, text) => page.until((s, t) => document.querySelector(s)?.textContent.includes(t), selector, text);
 
 export const FLOWS = {
@@ -88,5 +91,96 @@ export const FLOWS = {
     await page.run(() => preview.show());
     await sleep(50);
     check("a redraw does not interrupt typing", await page.run(() => document.activeElement.matches(".dock input")));
+  },
+
+  async "shows what a fix changed"(page, check) {
+    await page.open({ scenario: "lesson answered" });
+    check("no comparison before the fix", await page.run(() => !document.querySelector(".was") && document.querySelector(".total b").textContent === "101"));
+    check("the concept is understood", await shows(page, ".steps [aria-current]", "understood"));
+    await page.run(() => preview.show({ waiting: 0 }));
+    check("leaving before the fix is called skipping", await shows(page, "[data-focus=next]", "Skip the fix"));
+    await page.run(() => preview.show({ waiting: 2 }));
+    await focus(page, "[data-focus=sandbox]");
+    await page.press("Enter");
+    check("the old total stays beside the new one", await shows(page, ".was", "was 101"));
+    check("the new total is 2", await page.run(() => document.querySelector(".total b").textContent === "2"));
+    check("the concept is practised", await shows(page, ".steps [aria-current]", "practised"));
+    check("it says how many lessons wait", await shows(page, ".challenge", "2 more lessons waiting"));
+    await click(page, "[data-focus=size-1000]");
+    check("both totals scale", await page.run(() => document.querySelector(".was").textContent === "was 1,001" && document.querySelector(".total b").textContent === "2"));
+    await page.run(() => preview.show({ waiting: 0 }));
+    check("the last lesson says Finish", await shows(page, "[data-focus=next]", "Finish lesson"));
+  },
+
+  async "answers by voice"(page, check) {
+    await page.open({ scenario: "lesson" });
+    await focus(page, ".mic");
+    await page.press("Enter");
+    check("starts listening", await activity(page, "listening"));
+    check("the clock runs towards the limit", await shows(page, ".time", "0:01 / 0:28"));
+    check("credits Sarvam", await page.run(() => !!document.querySelector(".voice .credit").offsetParent));
+    await page.press("Enter");
+    check("stops listening", await activity(page, "transcribing"));
+    const sent = await sentCount(page);
+    await page.press("Enter");
+    check("the mic is locked while busy", (await sentCount(page)) === sent);
+    check("focus stays on the mic", await onMic(page));
+    check("Halo speaks", await speaking(page, true));
+    check("the text field stays usable", await page.run(() => !!document.querySelector(".dock input").offsetParent));
+    check(
+      "the reply stays in view",
+      await page.run(() => document.querySelector(".turn:last-child").getBoundingClientRect().bottom <= document.querySelector("#app > main").getBoundingClientRect().bottom + 1),
+    );
+    await focus(page, ".speaking button");
+    await page.press("Enter");
+    check("Halo can be stopped", await speaking(page, false));
+    check("focus moves to the mic", await onMic(page));
+  },
+
+  async "stops Halo's voice"(page, check) {
+    await page.open({ scenario: "lesson" });
+    await click(page, "[data-focus=hear]");
+    check("the question is spoken", await speaking(page, true));
+    check("the row goes when the audio ends", await speaking(page, false));
+    await click(page, "[data-focus=hear]");
+    check("it can be heard again", await speaking(page, true));
+    await click(page, ".mic");
+    check("the mic stops playback", (await speaking(page, false)) && (await activity(page, "listening")));
+  },
+
+  async "does not scroll away while Halo speaks"(page, check) {
+    await page.open({ scenario: "lesson answered", height: 520 });
+    const scrollTop = () => page.run(() => document.querySelector("#app > main").scrollTop);
+    const start = await page.run(() => {
+      const lesson = document.querySelector("#app > main");
+      lesson.scrollTop = lesson.scrollHeight;
+      return lesson.scrollTop;
+    });
+    check("the last reply is scrolled past", await page.run(() => document.querySelector(".turn:last-child").getBoundingClientRect().bottom < document.querySelector("#app > main").getBoundingClientRect().top));
+    await click(page, "[data-focus=hear]");
+    await speaking(page, true);
+    check("the lesson stays put when Halo starts", (await scrollTop()) === start);
+    await speaking(page, false);
+    check("the lesson stays put when Halo ends", (await scrollTop()) === start);
+  },
+
+  async "keeps the place after a typed answer"(page, check) {
+    const answer = async () => {
+      await page.open({ scenario: "lesson" });
+      await page.run(() => {
+        const input = document.querySelector(".dock input");
+        input.focus();
+        input.value = "101";
+      });
+      await page.press("Enter");
+    };
+    await answer();
+    check("the answer is sent", await page.run(() => preview.log.some((message) => message.type === "answer" && message.text === "101")));
+    await activity(page, "idle");
+    check("typing carries on", await page.until(() => document.activeElement.matches(".dock input")));
+    await answer();
+    await focus(page, "header select");
+    await activity(page, "idle");
+    check("focus is not taken back from elsewhere", (await focused(page)) === "language");
   },
 };
