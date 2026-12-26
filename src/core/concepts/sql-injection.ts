@@ -80,7 +80,7 @@ export const sqlInjection: Concept = {
       facts: [
         `The value of ${name} is pasted straight into the SQL text.`,
         `If someone types ${HOSTILE}, the SQL becomes: ${after}`,
-        `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a WHERE clause this can match rows it never should.`,
+        `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a simple WHERE equality followed by OR '1'='1', the condition is always true. Returning all rows is the correct outcome in that case.`,
         `The fix is to send the value separately as a query parameter, so it is always treated as data.`,
       ],
       explanation: everyLanguage({

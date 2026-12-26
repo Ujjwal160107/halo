@@ -42,8 +42,8 @@ export const swallowedError: Concept = {
       })[language],
       facts: [
         "The catch block is empty, so any error thrown inside try is discarded.",
-        "The caller is not told: nothing is thrown again, returned or logged.",
-        "Code after the try block keeps running as if everything succeeded.",
+        "The answer is that the caller will not know. Seeing apparent success also means the caller is unaware of failure. The catch neither rethrows nor reports the error.",
+        "Entering catch is only an intermediate step. Execution continues after catch and can reach a later return.",
         "The fix is to handle the error, report it to the caller, or let it propagate.",
       ],
       explanation: everyLanguage({

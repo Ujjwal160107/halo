@@ -85,7 +85,7 @@ export const nPlusOne: Concept = {
         english: same(`How many queries run when this loads ${SAMPLE} ${items}?`),
       })[language],
       facts: [
-        `The function ${finding.scopeName ?? "in this file"} runs ${once} database call(s) once, before or after the loop.`,
+        `The ${once} fixed database call(s) outside the loop in ${finding.scopeName ?? "this file"} are added to the per-item queries. They run just once, before or after the loop.${once === 1 && perItem === 1 ? " This outside call is the extra one in N+1." : ""}`,
         `Inside the loop over ${items}, ${perItem} database call(s) run again for every ${item}.`,
         `For ${SAMPLE} ${items} that is ${once} + ${perItem} x ${SAMPLE} = ${total} queries.`,
         `This is the N+1 query problem. The usual fix is to load all related rows in one query and match them in memory.`,

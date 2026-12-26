@@ -157,6 +157,7 @@
     "test:webview": "node test/webview/check.mjs",
     "test:vscode": "npm run build && node scripts/test-vscode.mjs",
     "smoke": "node scripts/build.mjs && node dist/smoke.js",
+    "evaluate": "node scripts/build.mjs && node dist/evaluate.js",
     "check": "npm run typecheck && npm test && npm run build",
     "vscode:prepublish": "node scripts/build.mjs --production",
     "package": "vsce package --no-dependencies",
