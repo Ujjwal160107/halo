@@ -170,6 +170,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   }
 
   const isProjectFile = (uri: vscode.Uri) => !IGNORED.test(vscode.workspace.asRelativePath(uri));
+  /** Outside a project the path is absolute, and its folders say nothing about the file: on Linux the example is kept under `.config`. */
+  const isTeachable = (uri: vscode.Uri) => (vscode.workspace.getWorkspaceFolder(uri) ? isProjectFile(uri) : !IGNORED.test(uri.path.split("/").at(-1)!));
   let schema: Promise<string | undefined> | undefined;
   /** The Prisma schema, kept until it changes. With several, Halo cannot tell which one a query uses. */
   const projectSchema = () => (schema ??= (async () => {
@@ -187,7 +189,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
-    if (IGNORED.test(vscode.workspace.asRelativePath(uri))) return false;
+    if (!isTeachable(uri)) return false;
     try {
       const bytes = await vscode.workspace.fs.readFile(uri);
       if (bytes.byteLength > MAX_BYTES) return false;
