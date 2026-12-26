@@ -41,3 +41,41 @@ it("skips writes and confirmations when stock starts empty", () => {
     ],
   });
 });
+
+it.each([
+  ["A", "B"],
+  ["B", "A"],
+])("atomically sells the last item to %s before %s checks stock", (first, second) => {
+  expect(simulateLastItem(1, [first, second], "atomic")).toEqual({
+    stock: 0,
+    confirmed: [first],
+    oversold: false,
+    events: [
+      { type: "read", buyer: first, stock: 1 },
+      { type: "write", buyer: first, stock: 0 },
+      { type: "confirm", buyer: first },
+      { type: "read", buyer: second, stock: 0 },
+    ],
+  });
+});
+
+it("keeps every atomic stock observation nonnegative under excess demand", () => {
+  const result = simulateLastItem(2, ["A", "B", "C", "D"], "atomic");
+  expect(result.confirmed).toEqual(["A", "B"]);
+  expect(result.stock).toBe(0);
+  for (const event of result.events) {
+    if ("stock" in event) expect(event.stock).toBeGreaterThanOrEqual(0);
+  }
+});
+
+it("only reads when atomic checkout starts empty", () => {
+  expect(simulateLastItem(0, ["A", "B"], "atomic")).toEqual({
+    stock: 0,
+    confirmed: [],
+    oversold: false,
+    events: [
+      { type: "read", buyer: "A", stock: 0 },
+      { type: "read", buyer: "B", stock: 0 },
+    ],
+  });
+});

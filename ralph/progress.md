@@ -9,3 +9,7 @@ HALO-301 added a deterministic last-item simulator and ordered event assertions.
 Review: The staged diff meets every HALO-301 criterion; no changes needed. The simulator in src/core is deterministic. The default run shows both buyers reading stock 1 before either write, then two writes and two confirmations for one item. Tests assert the full event sequence for overselling, a single buyer and initially empty stock. No timers, network, database or UI changes. The 3 tests in test/last-item.test.ts pass and tsc --noEmit is clean; the full test suite and build were not run.
 
 npm run check passed.
+
+## HALO-302 · 2026-12-26
+
+Atomic checkout checks and decrements stock in one turn. The unsafe mode still demonstrates the stale read. The simulator expects nonnegative integer stock. In-thread review passed all seven scenario tests, including reversed buyers, zero inventory and excess demand. npm run check passed with 158 tests. Panel integration remains separate.

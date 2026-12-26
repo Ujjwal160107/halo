@@ -17,6 +17,6 @@
       "Test that exactly one buyer wins the last item regardless of buyer order, stock never goes negative, and zero stock confirms no purchase.",
       "Keep the original unsafe scenario for comparison. Leave UI integration for a separate task."
     ],
-    "passes": false
+    "passes": true
   }
 ]
