@@ -55,9 +55,9 @@ export const sequentialRequests: Concept = {
         english: same(`One request takes 200 ms. How many seconds do ${SAMPLE} ${items} take?`),
       })[language],
       facts: [
-        `The loop over ${items} awaits a network request, so each request starts only after the previous one ends.`,
+        `This code runs requests one at a time, never in parallel. The loop over ${items} awaits each request before starting the next.`,
         `At 200 ms each, ${SAMPLE} requests take ${SAMPLE} x 200 ms = 20 seconds.`,
-        `The requests do not depend on each other. Starting them together with Promise.all takes roughly as long as the slowest one.`,
+        `Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.`,
         `For very long lists, send them in batches so the other server is not overloaded.`,
       ],
       numeric: { answer: 20, close: [20000] },

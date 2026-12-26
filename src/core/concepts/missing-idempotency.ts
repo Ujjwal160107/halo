@@ -36,7 +36,7 @@ export const missingIdempotency: Concept = {
       })[language],
       numeric: { answer: 2, close: [] },
       facts: [
-        "A lost reply looks like a failure, although Stripe may already have done the work.",
+        "A lost reply looks like a failure, although Stripe may already have done the work. A duplicate is possible, never guaranteed. A fresh key on a retry does not prevent duplicates.",
         missing
           ? `The retry sends no idempotency key, so Stripe can treat it as a new request and create 2 ${makes}s.`
           : `The idempotency key changes on every attempt, so Stripe can treat the retry as a new request and create 2 ${makes}s.`,
