@@ -51,6 +51,10 @@ export interface Strings {
   replaceKey: string;
   status: Record<ConceptStatus, string>;
   learned: string;
+  recallOffer: (title: string) => string;
+  recallStart: string;
+  /** Said beside a recall question, whose code is not the learner's. */
+  recallSample: string;
   sound: string;
   topics: TopicStrings;
 }
@@ -119,6 +123,9 @@ export const STRINGS: Record<Language, Strings> = {
     replaceKey: "Replace key",
     status: { met: "dekha", understood: "samjha", practised: "khud kiya" },
     learned: "Ab tak",
+    recallOffer: (title) => `“${title}” yaad hai?`,
+    recallStart: "Ek sawaal poocho",
+    recallSample: "Halo ka example, tumhara code nahi.",
     sound: "Halo's voice",
     topics: {
       title: "Chat topics",
@@ -193,6 +200,9 @@ export const STRINGS: Record<Language, Strings> = {
     replaceKey: "Replace key",
     status: { met: "seen", understood: "understood", practised: "practised" },
     learned: "So far",
+    recallOffer: (title) => `Do you remember “${title}”?`,
+    recallStart: "Ask me a question",
+    recallSample: "An example from Halo, not your code.",
     sound: "Halo's voice",
     topics: {
       title: "Chat topics",

@@ -251,6 +251,29 @@ export const FLOWS = {
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
   },
 
+  async "brings a concept back when asked"(page, check) {
+    const words = { english: ["Do you remember", "An example from Halo"], hinglish: ["yaad hai?", "Halo ka example"] };
+    for (const [language, [offer, note]] of Object.entries(words)) {
+      for (const scenario of ["recall due", "recall due beside topics"]) {
+        const at = `${language}, ${scenario}`;
+        await page.open({ scenario, language });
+        check(`${at}: offers it`, await shows(page, ".recall h2", offer));
+        check(`${at}: nothing opens by itself`, await page.run(() => !document.querySelector(".sample") && document.querySelector(".dock").hidden));
+        await focus(page, "[data-focus=recall]");
+        await page.run(() => preview.show());
+        check(`${at}: a redraw keeps focus`, (await focused(page)) === "recall");
+        await page.press("Enter");
+        check(`${at}: asks for it`, (await lastSent(page)).type === "recall");
+        check(`${at}: shows Halo's code`, (await shows(page, ".sample", "loadForecasts")) && (await shows(page, ".where", note)));
+        check(`${at}: has no file to open`, await page.run(() => !document.querySelector("[data-focus=code]")));
+        check(`${at}: the learner can type at once`, await page.run(() => document.activeElement.matches(".dock input")));
+        check(`${at}: the offer goes`, await page.run(() => !document.querySelector(".recall")));
+      }
+    }
+    await page.open({ scenario: "no folder" });
+    check("nothing is offered when nothing is due", await page.run(() => !document.querySelector(".recall")));
+  },
+
   async "goes back to the code"(page, check) {
     await page.open({ scenario: "lesson" });
     await focus(page, "[data-focus=code]");

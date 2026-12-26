@@ -97,6 +97,26 @@ const swallowed: LessonView = {
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
 
+const progress: ViewState["progress"] = [{ title: "Waiting one by one", status: "practised" }, { title: "N+1 queries", status: "understood" }];
+const recall = { title: "Waiting one by one" };
+/** Recall asks about Halo's own code, so there is no file to open and no fix to try. */
+export const recalling: LessonView = {
+  ...lesson,
+  id: "demo-recall",
+  title: recall.title,
+  status: "practised",
+  sample: `async function loadForecasts(cities) {
+  const forecasts = [];
+  for (const city of cities) {
+    const reply = await fetch("/city/" + city);
+    forecasts.push(reply);
+  }
+  return forecasts;
+}`,
+  question: "One request takes 200 ms. How many seconds do 100 cities take?",
+  turns: [],
+};
+
 const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 
 export const SCENARIOS: Record<string, PreviewState> = {
@@ -146,5 +166,10 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "lesson swallowed error": { ...base, chat: undefined, lesson: swallowed },
   "lesson, key rejected": { ...base, chat: undefined, lesson: answered, notice: "Sarvam did not accept the key. Add a new one.", noticeAboutKey: true },
   "lesson, no key": { ...base, chat: undefined, lesson, hasKey: false, notice: "Answering by voice needs a Sarvam key. You can type for now.", noticeAboutKey: true },
+  "recall due": { ...base, chat: undefined, recall, progress },
+  "recall due, no key": { ...base, agent: "off", chat: undefined, hasKey: false, recall, progress },
+  "recall due beside topics": { ...base, recall, progress },
+  "recall question": { ...base, chat: undefined, lesson: recalling, progress },
+  "recall answered": { ...base, chat: undefined, lesson: { ...recalling, answered: true, turns: [{ who: "you", text: "20" }, { who: "halo", text: "Exactly right. await pauses the loop on every city, so the requests run one after another." }] }, progress },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

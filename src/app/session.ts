@@ -1,9 +1,11 @@
 import type { Finding, FixResult, Lesson, Line } from "../core/concept";
 import { EXERCISES, type ExerciseId, type Simulation } from "../core/exercises";
 import { advance, type Progress } from "../core/progress";
+import { dueRecall, recalled } from "../core/recall";
+import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
-import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, ViewState } from "../shared/view";
+import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, Verdict, ViewState } from "../shared/view";
 import { failureOf, type Context, type Mentor } from "./mentor";
 import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
 
@@ -50,6 +52,8 @@ interface Active {
   save?: number;
   /** The line it points at was edited away, so there is nothing to highlight. */
   lost?: boolean;
+  /** A recall question about Halo's own sample. There is no file to highlight, practise on or finish. */
+  recall?: boolean;
 }
 
 /** Nothing on this computer can record. */
@@ -81,6 +85,7 @@ export class Session {
     private readonly mentor: Mentor,
     private readonly store: Store,
     private settings: Settings,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   get waiting(): number {
@@ -167,13 +172,13 @@ export class Session {
     this.setActivity("thinking");
 
     const context = this.context(active);
-    const first = !active.answered;
-    const reply = first ? await this.mentor.answer(context, learner) : await this.mentor.followUp(context, active.turns);
+    const answer = active.answered ? undefined : await this.mentor.answer(context, learner);
+    const reply = answer ?? (await this.mentor.followUp(context, active.turns));
     if (epoch !== this.epoch) return;
 
-    if (first) {
+    if (answer) {
       active.answered = true;
-      this.reach(active, "verdict" in reply && reply.verdict === "correct" ? "understood" : "met");
+      this.credit(active, answer.verdict);
     }
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });
     this.notice = reply.notice;
@@ -230,7 +235,7 @@ export class Session {
 
   async openSandbox(): Promise<void> {
     const active = this.active;
-    if (!active?.answered || active.finding.written) return;
+    if (!active?.answered || active.finding.written || active.recall) return;
     const opened = await this.host.openSandbox(active.finding).then(() => true, () => false);
     // They moved on while it was opening, so the notice now belongs to another lesson.
     if (this.active !== active) return;
@@ -265,8 +270,16 @@ export class Session {
     });
   }
 
+  /** The learner accepted the recall on offer. */
+  startRecall(): void {
+    if (this.active) return;
+    const due = dueRecall(this.store.progress(), this.now());
+    if (due) this.start(sampleFinding(due), true);
+    this.render();
+  }
+
   next(): void {
-    if (this.active) {
+    if (this.active && !this.active.recall) {
       const { id } = this.active.finding;
       this.queue.delete(id);
       this.store.saveFinished([...new Set([...this.store.finished(), id])]);
@@ -278,7 +291,7 @@ export class Session {
 
   render(): void {
     const { active } = this;
-    this.host.highlight(active?.lost ? undefined : active?.finding, active?.answered ? this.context(active).lesson.notes : []);
+    this.host.highlight(active?.lost || active?.recall ? undefined : active?.finding, active?.answered ? this.context(active).lesson.notes : []);
     this.host.render(this.view());
   }
 
@@ -295,14 +308,14 @@ export class Session {
     if (next) this.start(next);
   }
 
-  private start(finding: Finding | undefined): void {
+  private start(finding: Finding | undefined, recall = false): void {
     this.epoch++;
     this.silence();
     discard(this.recording);
     this.recording = undefined;
     this.activity = "idle";
     this.notice = undefined;
-    this.active = finding && { finding, turns: [], answered: false, challenge: "ready" };
+    this.active = finding && { finding, turns: [], answered: false, challenge: "ready", recall };
   }
 
   /** Something new teaches more than something already practised. */
@@ -329,9 +342,15 @@ export class Session {
     }
   }
 
+  /** What the first answer to a question says about the learner. */
+  private credit(active: Active, verdict: Verdict): void {
+    if (active.recall) this.store.saveProgress(recalled(this.store.progress(), active.finding.conceptId, verdict, this.now()));
+    else this.reach(active, verdict === "correct" ? "understood" : "met");
+  }
+
   private reach(active: Active, status: ConceptStatus): void {
     const before = this.store.progress();
-    const after = advance(before, active.finding.conceptId, titleOf(active.finding), status, new Date());
+    const after = advance(before, active.finding.conceptId, titleOf(active.finding), status, this.now());
     if (after !== before) this.store.saveProgress(after);
   }
 
@@ -404,7 +423,10 @@ export class Session {
       progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
     };
     const { active } = this;
-    if (!active) return state;
+    if (!active) {
+      const due = dueRecall(progress, this.now());
+      return due ? { ...state, recall: { title: progress[due]!.title } } : state;
+    }
     const { lesson } = this.context(active);
     const { challenge } = lesson;
     const messages: Partial<Record<ChallengeStatus, string>> = {
@@ -420,11 +442,12 @@ export class Session {
       file: active.finding.file,
       line: active.finding.focus.line,
       written: !!active.finding.written,
+      sample: active.recall ? active.finding.snippet : undefined,
       question: lesson.question.text,
       turns: active.turns,
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
-      challenge: challenge && active.answered
+      challenge: challenge && active.answered && !active.recall
         ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
         : undefined,
     };

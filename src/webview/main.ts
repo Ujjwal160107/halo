@@ -52,7 +52,9 @@ function render(before: ViewState | undefined): void {
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   renderNotice();
   voice.update(state);
-  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderProgress() });
+  topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderLearned() });
+  // The button that started the recall is gone, and the answer is what comes next.
+  if (focused === "recall" && state.lesson) voice.focus();
   if (focused === "key" || focused === "notice-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
@@ -113,7 +115,23 @@ function renderEmpty(): HTMLElement[] {
       state.agent === "off" && h("button", { class: "secondary", "data-focus": "connect", onclick: send({ type: "connect" }) }, strings.connect),
       !state.hasKey && h("p", { class: "label" }, keyPrivacy(strings, state.agent)),
     ),
-    ...renderProgress(),
+    ...renderLearned(),
+  ];
+}
+
+/** What the learner has met, led by anything ready to be recalled. */
+const renderLearned = () => [...renderRecall(), ...renderProgress()];
+
+function renderRecall(): HTMLElement[] {
+  if (!state.recall) return [];
+  const strings = STRINGS[state.language];
+  return [
+    h(
+      "section",
+      { class: "recall" },
+      h("h2", {}, strings.recallOffer(state.recall.title)),
+      h("div", { class: "choices" }, h("button", { class: "secondary", "data-focus": "recall", onclick: send({ type: "recall" }) }, strings.recallStart)),
+    ),
   ];
 }
 
@@ -132,18 +150,21 @@ function renderProgress(): HTMLElement[] {
 
 function renderLesson(lesson: LessonView): HTMLElement[] {
   const strings = STRINGS[state.language];
-  const parts = [
+  const parts: HTMLElement[] = [
     speech(
       mascotUrl,
       h("h1", {}, lesson.question),
       h(
         "p",
         { class: "where label" },
-        h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
+        lesson.sample
+          ? strings.recallSample
+          : h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
         state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
     ),
+    ...(lesson.sample ? [h("pre", { class: "sample" }, lesson.sample)] : []),
     h("div", { class: "turns", "aria-live": "polite" }, ...lesson.turns.map(renderTurn)),
   ];
   if (!lesson.answered) {

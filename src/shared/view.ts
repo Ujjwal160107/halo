@@ -59,6 +59,8 @@ export interface LessonView {
   line: number;
   /** A model wrote this lesson, so it can be wrong. */
   written: boolean;
+  /** Set for a recall question: Halo's own example, shown in the panel because there is no file to open. */
+  sample?: string;
   question: string;
   turns: Turn[];
   answered: boolean;
@@ -84,6 +86,8 @@ export interface ViewState {
   /** A key would solve what the notice says, so offer to add or replace it. */
   noticeAboutKey?: boolean;
   lesson?: LessonView;
+  /** A concept learned some days ago that is ready for a recall question. Only while no lesson is open. */
+  recall?: { title: string };
   progress: { title: string; status: ConceptStatus }[];
 }
 
@@ -105,6 +109,8 @@ export type FromView =
   | { type: "code" }
   | { type: "sandbox" }
   | { type: "next" }
+  /** Ask the recall question on offer. */
+  | { type: "recall" }
   | { type: "reveal" }
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }
