@@ -47,7 +47,7 @@ function reply(text: string, seconds?: number): void {
   show({ activity: "thinking", lesson: { ...state.lesson!, turns: [...state.lesson!.turns, { who: "you", text, seconds }] } });
   setTimeout(() => {
     show({ activity: "idle", lesson: { ...answered, turns: [...state.lesson!.turns, answered.turns[1]!] }, progress: [{ title: answered.title, status: "understood" }] });
-    if (state.speakReplies) post({ type: "play", audio: tone() });
+    if (state.hasKey && state.speakReplies) post({ type: "play", audio: tone() });
   }, 700);
 }
 

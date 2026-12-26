@@ -5,13 +5,14 @@ export interface Strings {
   busy: Partial<Record<Activity, string>>;
   placeholder: string;
   askMore: string;
+  followUpKey: string;
   empty: string;
   emptyHint: string;
   agent: Partial<Record<AgentStatus, string>>;
   connectedHint: string;
   connect: string;
   written: string;
-  example: string;
+  example: (hasKey: boolean) => string;
   addKey: string;
   addKeyHint: string;
   /** What leaves the computer once there is a key. Keep in step with "Privacy" in the README. */
@@ -88,13 +89,14 @@ export const STRINGS: Record<Language, Strings> = {
     busy: { transcribing: "Samajh raha hoon…", thinking: "Soch raha hoon…" },
     placeholder: "Apna jawab likho",
     askMore: "Aur kuch poocho",
+    followUpKey: "Aur sawaal poochne ke liye Sarvam key daalo",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
     emptyHint: "Main JavaScript aur TypeScript files dekhta hoon jab woh save hoti hain.",
     agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
     connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
-    example: "Try the example",
+    example: (hasKey) => hasKey ? "Try the Chai Store example" : "Key ke bina Chai Store try karo",
     addKey: "Add Sarvam key",
     addKeyHint: "Bolkar baat karne ke liye",
     keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 1,200 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
@@ -166,13 +168,14 @@ export const STRINGS: Record<Language, Strings> = {
     busy: { transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
     placeholder: "अपना जवाब लिखो",
     askMore: "और कुछ पूछो",
+    followUpKey: "और सवाल पूछने के लिए Sarvam key डालो",
     empty: "Code लिखते रहो। कुछ सीखने लायक दिखा तो बताऊँगा।",
     emptyHint: "मैं JavaScript और TypeScript files देखता हूँ जब वे save होती हैं।",
     agent: { working: "Agent काम कर रहा है। खत्म होते ही पूछूँगा।", reading: "देख रहा हूँ agent ने क्या बनाया…" },
     connectedHint: "Coding agent से जुड़ा हूँ।",
     connect: "Claude Code से जोड़ो",
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
-    example: "Example try करो",
+    example: (hasKey) => hasKey ? "Chai Store का example try करो" : "बिना key के Chai Store try करो",
     addKey: "Sarvam key डालो",
     addKeyHint: "बोलकर बात करने के लिए",
     keyShares: "Key के बिना सब local है। Key के साथ function, जवाब और topic names Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Dynamic Topics चालू करो तो चुनी हुई chat के 1,200 characters तक भी जाते हैं। Filter कुछ secrets miss कर सकता है।",
@@ -244,13 +247,14 @@ export const STRINGS: Record<Language, Strings> = {
     busy: { transcribing: "Working out what you said…", thinking: "Thinking…" },
     placeholder: "Type your answer",
     askMore: "Ask a follow-up",
+    followUpKey: "Add a Sarvam key to ask follow-ups",
     empty: "Keep building. I'll tell you when there's something worth learning.",
     emptyHint: "I read JavaScript and TypeScript files when they are saved.",
     agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
     connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
     written: "Written by AI from your agent's work. It can be wrong.",
-    example: "Try the example",
+    example: (hasKey) => hasKey ? "Try the Chai Store example" : "Try Chai Store without a key",
     addKey: "Add Sarvam key",
     addKeyHint: "To talk out loud",
     keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 1,200 characters from the selected chat. Filtering can miss secrets.",

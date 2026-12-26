@@ -214,7 +214,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   function renderFoot(kind: Screen["kind"]): HTMLElement[] {
     const working = strings.agent[view.agent];
     // With no trusted workspace the example is the only thing to do, so it gets the light.
-    const example = button(kind === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example);
+    const example = button(kind === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example(view.hasKey));
     return [
       h(
         "div",
