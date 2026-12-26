@@ -86,7 +86,9 @@ rest are marked as AI-written, because they can still be wrong.
 
 ## Try it
 
-You need Node 24 and VS Code 1.101 or later.
+Use VS Code 1.101 or later. If you have the .vsix file, open Extensions, select **… → Install from VSIX**, and choose the file. You can skip the build steps.
+
+To build from source, install Node 24 and run the following commands.
 
 ```sh
 git clone https://github.com/Ujjwal160107/halo
@@ -114,8 +116,7 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 | Transliterate | Shows spoken Hindi in Roman script |
 | Bulbul v4 Flash | Speaks |
 
-For the built-in concepts, code finds the problem and works out the numbers. The model only chooses the words, and
-Halo drops an explanation that contains a number it cannot account for.
+For the seven built-in concepts, Halo finds the pattern locally and computes the numbers. It can grade simple counts and recognise “I don’t know” offline. With a key, Prism can also grade answers in your own words. Halo uses the built-in explanation for corrections, partial answers and uncertain grades. For correct answers it can generate an explanation, falling back to the built-in one if it spots an unsupported number. Follow-up answers are generated and can be wrong.
 
 ## Privacy
 
@@ -130,8 +131,7 @@ Halo drops an explanation that contains a number it cannot account for.
 
 [Checkpoint 2 demo and integration notes](docs/checkpoints/checkpoint-2.md) · [Roadmap](docs/ROADMAP.md)
 
-Every
-Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
+Every Sarvam product above has been run against the live API. A real microphone, Cursor, macOS and
 Windows are still untested. The bundled Chai Store orders exercise runs the practice copy in QuickJS after the source check.
 It checks 10 and 100 orders, repeated buyers and two database calls per run. The last-item exercise checks concurrent purchases against a simulated inventory. Other exercises use static checks.
 The simulator needs Node's TypeScript stripping, which VS Code has from version 1.101.
@@ -149,7 +149,8 @@ The simulator needs Node's TypeScript stripping, which VS Code has from version 
 |---|---|
 | `npm run check` | Types, unit tests and build |
 | `npm run test:vscode` | Runs Halo inside a real VS Code |
-| `SARVAM_API_KEY=... npm run smoke` | Calls every Sarvam product once, using credits |
+| `npm run smoke` | Uses Sarvam credits and requires `SARVAM_API_KEY` |
+| `npm run evaluate -- --held-out` | [Checks grading](docs/release/grading.md) using Sarvam credits and `SARVAM_API_KEY` |
 
 [Product requirements](docs/PRD.md) · [Design](DESIGN.md) · [Architecture](docs/ARCHITECTURE.md)
 
