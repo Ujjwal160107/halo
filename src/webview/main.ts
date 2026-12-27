@@ -24,7 +24,7 @@ const main = h("main");
 const noticeText = h("p", { role: "status" });
 const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
-const voice = createVoiceBar(post, keepReplyInView);
+const voice = createVoiceBar(post, keepReplyInView, (name) => focus.moveTo(name));
 const topics = createTopicList(mascotUrl, post);
 const announcer = createAnnouncer();
 const picture = createPicture(announcer.say);

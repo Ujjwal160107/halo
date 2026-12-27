@@ -94,7 +94,10 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     const resultKey = JSON.stringify([topics?.chat.id, request]);
     const resultChanged = resultKey !== shownResult;
     shownResult = resultKey;
-    if (resultChanged || languageChanged) {
+    if (languageChanged && !resultChanged && request?.status === "answered") {
+      // Only the label is translated. Replacing the answer would have it read out again.
+      result.lastElementChild!.textContent = strings.topics.generated;
+    } else if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
     }
 

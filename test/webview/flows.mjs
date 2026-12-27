@@ -95,8 +95,10 @@ export const FLOWS = {
   async "keeps its place when the language changes"(page, check) {
     await page.open({ scenario: "long answer", height: 420 });
     const place = await page.run(() => (document.querySelector(".topics").scrollTop = 0));
+    await page.run(() => (window.answer = document.querySelector(".topic-answer")));
     await page.run(() => preview.show({ language: "hinglish" }));
     check("the words change", await shows(page, ".topic-result", "AI"));
+    check("the answer is not replaced, so it is not read out again", await page.run(() => answer.isConnected));
     check("the panel does not jump", (await page.run(() => document.querySelector(".topics").scrollTop)) === place);
   },
 
@@ -437,6 +439,32 @@ export const FLOWS = {
     check("focus is not taken from the editor", await page.run(() => document.activeElement === document.body));
     await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
     check("it is there on return", (await focused(page)) === "next");
+
+    await page.open({ scenario: "lesson" });
+    await click(page, "[data-focus=hear]");
+    await speaking(page, true);
+    await focus(page, ".speaking button");
+    await page.run(() => {
+      document.hasFocus = () => false;
+      document.querySelector(".speaking button").click();
+    });
+    await speaking(page, false);
+    check("nor when Halo stops talking", await page.run(() => document.activeElement === document.body));
+    await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
+    check("the mic is there on return", await onMic(page));
+
+    await page.open({ scenario: "long answer" });
+    await focus(page, "[data-focus=chat-topic-0]");
+    await page.run(() => {
+      document.querySelector(".topics").scrollTop = 420;
+      document.hasFocus = () => false;
+      preview.show({ lesson: preview.scenarios.lesson.lesson });
+    });
+    const scrolled = () => page.run(() => document.querySelector(".compact .topics-body").scrollTop);
+    const before = await scrolled();
+    await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
+    check("they are back on the topic", (await focused(page)) === "chat-topic-0");
+    check("and at the line they were reading", before > 0 && (await scrolled()) === before);
   },
 
   async "keeps an explanation open when a lesson arrives"(page, check) {
@@ -605,6 +633,11 @@ export const FLOWS = {
     check("stopping it leads to the text field", await page.run(() => document.activeElement.matches(".dock input")));
     await page.run(() => preview.show({ activity: "listening" }));
     check("a recording can always be stopped", (await state()).mic);
+    await page.open({ scenario: "lesson answered" });
+    await page.run(() => (preview.show({ activity: "listening" }), preview.show({ hasKey: false })));
+    check("even when the key is removed meanwhile", (await state()).mic);
+    await page.run(() => preview.show({ activity: "idle" }));
+    check("then it asks for a key", await page.run(() => !!document.querySelector("[data-focus=follow-up-key]").offsetParent));
     await page.open({ scenario: "lesson" });
     await page.run(() => preview.show({ recordingSupported: true, notice: "Halo needs sox or ffmpeg to record." }));
     check("a missing recorder still says so beside the mic", (await state()).mic && (await shows(page, ".notice", "needs sox")));

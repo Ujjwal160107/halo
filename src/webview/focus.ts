@@ -4,7 +4,7 @@ type TopicControl = "toggle" | "refresh" | "switcher" | "retry" | "key" | "conne
 export type FocusName =
   | "language" | "sound" | "key" | "notice-key" | "follow-up-key" | "key-shares"
   | "example" | "race" | "recall"
-  | "code" | "hear" | "answer" | "reveal" | "sandbox" | "next"
+  | "code" | "hear" | "answer" | "mic" | "reveal" | "sandbox" | "next"
   | `size-${number}` | `race-${"unsafe" | "atomic"}`
   | `chat-${TopicControl}`;
 
@@ -12,7 +12,7 @@ export type FocusName =
 export const find = (name: FocusName) => [...document.querySelectorAll<HTMLElement>(`[data-focus="${name}"]`)].find((control) => control.offsetParent);
 
 /**
- * Keeps the learner's place while the panel is redrawn. The only code that moves focus after a redraw.
+ * Keeps the learner's place while the panel changes. The only code that moves focus once a control is gone.
  * `next` says where they go from a control they were on. Undefined means not yet: the next redraw asks again.
  */
 export function createFocusKeeper(next: (name: FocusName, sameLesson: boolean) => HTMLElement | undefined) {
@@ -39,6 +39,11 @@ export function createFocusKeeper(next: (name: FocusName, sameLesson: boolean) =
       if (active && active !== document.body) place = active.dataset.focus ? { name: active.dataset.focus as FocusName, lesson } : undefined;
       draw();
       lesson = nextLesson;
+      restore();
+    },
+    /** Puts the learner on a control, or on what replaces it, once the one they were on is gone. */
+    moveTo(name: FocusName): void {
+      place = { name, lesson };
       restore();
     },
   };
