@@ -164,3 +164,28 @@ export function calleePath(call: t.CallExpression): string[] | undefined {
   if (node.type !== "Identifier") return undefined;
   return [node.name, ...path];
 }
+
+/** True for a name whose nearest declaration is `const name = "text"`. */
+export function isFixedText(node: Node, parents: readonly Node[]): boolean {
+  if (node.type !== "Identifier") return false;
+  for (const scope of [...parents].reverse()) {
+    if ("params" in scope && Array.isArray(scope.params) && scope.params.some((param: Node) => bindsName(param, node.name))) return false;
+    if (!("body" in scope) || !Array.isArray(scope.body)) continue;
+    for (const statement of scope.body) {
+      const declared = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+      if (declared?.type !== "VariableDeclaration") continue;
+      const found = declared.declarations.find((d: t.VariableDeclarator) => bindsName(d.id, node.name));
+      if (found) return declared.kind === "const" && found.id.type === "Identifier" && isWrittenText(found.init);
+    }
+  }
+  return false;
+}
+
+const isWrittenText = (init: Node | null | undefined) =>
+  init?.type === "StringLiteral" || init?.type === "NumericLiteral" || (init?.type === "TemplateLiteral" && init.expressions.length === 0);
+
+function bindsName(pattern: Node, name: string): boolean {
+  let binds = false;
+  walk(pattern, (node) => void (binds ||= node.type === "Identifier" && node.name === name));
+  return binds;
+}

@@ -644,8 +644,8 @@ exports[`sql > still teaches the same lesson in english 1`] = `
     "title": "Your turn: send the value separately from the SQL.",
   },
   "explanation": {
-    "speech": "The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
-    "text": "The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
+    "speech": "Every row matches, because that makes the condition always true. The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
+    "text": "Every row matches, because that makes the condition always true. The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.",
   },
   "facts": [
     "The value of email is pasted straight into the SQL text.",
@@ -686,8 +686,8 @@ exports[`sql > still teaches the same lesson in hinglish 1`] = `
     "title": "Ab tum try karo: value ko SQL se alag bhejo.",
   },
   "explanation": {
-    "speech": "Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।",
-    "text": "Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.",
+    "speech": "हर row match हो जाती है, क्योंकि condition हमेशा true बन जाती है। Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।",
+    "text": "Har row match ho jaati hai, kyunki condition hamesha true ban jaati hai. Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.",
   },
   "facts": [
     "The value of email is pasted straight into the SQL text.",

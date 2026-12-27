@@ -64,6 +64,15 @@ describe("n-plus-one", () => {
   });
 });
 
+it.each([
+  ["database reads", "await db.city.findUnique({ where: { id: city.id } })"],
+  ["requests", "await fetch(city.url)"],
+])("ignores %s over a fixed list, which never grows", (_, call) => {
+  const loop = (list: string) => `async function f(cities){ for (const city of ${list}) { ${call} } }`;
+  expect(ids(loop("CITIES"))).toEqual([]);
+  expect(ids(loop("cities"))).toHaveLength(1);
+});
+
 it("ignores minified bundles", () => {
   expect(ids(`try { await a() } catch {} // ${"x".repeat(5000)}`)).toEqual([]);
 });
@@ -119,6 +128,8 @@ describe("sql-injection", () => {
     ["a value next to parameters", "function f(id){ return db.query(`SELECT * FROM t WHERE shop = $1 AND id = ${id}`, [shop]) }"],
     ["a list of values", "function f(ids){ return db.query(`SELECT * FROM t WHERE id IN (${ids.join()})`) }"],
     ["inserted values", "function f(a, b){ return db.query(`INSERT INTO t (a, b) VALUES (${a}, ${b})`) }"],
+    ["a parameter that shares a constant's name", "const id = 'a'; function f(id){ return db.query(`SELECT * FROM t WHERE id = ${id}`) }"],
+    ["a variable that can change", "function f(q){ let id = 'a'; id = q; return db.query(`SELECT * FROM t WHERE id = ${id}`) }"],
     ["prisma unsafe", "function f(id){ return prisma.$queryRawUnsafe(`DELETE FROM t WHERE id = ${id}`) }"],
   ])("finds %s", (_, code) => expect(ids(code)).toEqual(["sql-injection"]));
 
@@ -126,6 +137,7 @@ describe("sql-injection", () => {
     ["parameters", "function f(id){ return db.query('SELECT * FROM t WHERE id = $1', [id]) }"],
     ["tagged templates", "function f(id){ return prisma.$queryRaw`SELECT * FROM t WHERE id = ${id}` }"],
     ["constants", "function f(){ return db.query(`SELECT * FROM ${TABLE}`) }"],
+    ["text written in the same file", "const id = 'a'; function f(){ return db.query(`SELECT * FROM t WHERE id = '${id}'`) }"],
     ["a list of placeholders", "function f(ids){ return db.query(`SELECT * FROM t WHERE id IN (${ids.map(() => '?')})`, ids) }"],
     ["a numbered placeholder", "function f(v){ return db.query(`UPDATE t SET a = $1 WHERE id = $${v.length}`, v) }"],
     // A parameter cannot replace these, so the lesson's fix would be wrong.

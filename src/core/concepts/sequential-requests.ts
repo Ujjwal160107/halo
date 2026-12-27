@@ -1,6 +1,6 @@
 import { calleePath, enclosingLoop, enclosingScope, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
-import { isBatch, pluralName, singular } from "../names";
+import { isBatch, isFixedList, pluralName, singular } from "../names";
 
 const SAMPLE = 100;
 const REQUEST = /^(fetch|axios|got|ky)$/;
@@ -23,7 +23,7 @@ export const sequentialRequests: Concept = {
       if (node.type !== "AwaitExpression" || !isRequest(node.argument)) return;
       const loop = enclosingLoop(node, parents);
       // `while` loops usually page through results, where each request needs the last one.
-      if (!loop?.sequential || !loop.over || loop.over.type === "ArrayExpression") return;
+      if (!loop?.sequential || !loop.over || isFixedList(loop.over)) return;
       // Trying servers until one answers has to happen in order.
       if (stopsEarly(loop.node) || PAUSES.test(file.text(loop.node))) return;
       const items = pluralName(loop.over);

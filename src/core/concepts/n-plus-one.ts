@@ -1,7 +1,7 @@
 import { enclosingLoop, enclosingScope, walk, type Node, type ParsedFile, type Scope } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 import { databaseRead, type DatabaseRead } from "../database";
-import { isBatch, pluralName, singular } from "../names";
+import { isBatch, isFixedList, pluralName, singular } from "../names";
 import { totalCalls, type CallRow } from "../../shared/view";
 
 const SAMPLE = 100;
@@ -19,8 +19,7 @@ function databaseReads(file: ParsedFile): Read[] {
     const read = databaseRead(node);
     if (!read) return;
     const loop = enclosingLoop(node, parents);
-    // A short list written in the code never grows.
-    const grows = loop && loop.over?.type !== "ArrayExpression";
+    const grows = loop && !isFixedList(loop.over);
     reads.push({
       ...read,
       node,

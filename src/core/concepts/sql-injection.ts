@@ -1,6 +1,7 @@
 import type * as t from "@babel/types";
-import { calleePath, enclosingScope, walk, type Node, type ParsedFile } from "../ast";
+import { calleePath, enclosingScope, isFixedText, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
+import { isConstantName } from "../names";
 
 const RUNS_SQL = /^(query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)$/;
 const LOOKS_LIKE_SQL = /\b(select\b[\s\S]*\bfrom|insert\s+into|update\b[\s\S]*\bset|delete\s+from)\b/i;
@@ -28,9 +29,10 @@ function pieces(node: Node): (string | Node)[] | undefined {
   return undefined;
 }
 
-/** `${TABLE}` is a constant the developer wrote, and `Number(page)` cannot carry SQL. */
-const isHarmless = (node: Node) =>
-  (node.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(node.name)) ||
+/** The developer wrote the value, or it is `Number(page)`, which cannot carry SQL. */
+const isHarmless = (node: Node, parents: readonly Node[]) =>
+  isConstantName(node) ||
+  isFixedText(node, parents) ||
   (node.type === "CallExpression" && node.callee.type === "Identifier" && /^(Number|parseInt|parseFloat)$/.test(node.callee.name));
 
 const COMPARED = /(=|<|>|\blike|\blimit|\boffset)\s*$/i;
@@ -55,7 +57,7 @@ export const sqlInjection: Concept = {
       if (!parts) return;
       const textBefore = (i: number) => parts.slice(0, i).map((p) => (typeof p === "string" ? p : "?")).join("");
       const inserted = parts.filter(
-        (p, i): p is Node => typeof p !== "string" && !isHarmless(p) && isValue(textBefore(i), node.arguments.length > 1),
+        (p, i): p is Node => typeof p !== "string" && !isHarmless(p, parents) && isValue(textBefore(i), node.arguments.length > 1),
       );
       const words = parts.filter((p) => typeof p === "string").join(" ");
       if (inserted.length === 0 || !LOOKS_LIKE_SQL.test(words)) return;
@@ -85,7 +87,9 @@ export const sqlInjection: Concept = {
   },
 
   lesson(finding, language) {
-    const { name, before, after } = finding.detail as { name: string; before: string; after: string };
+    const { name, before, after, matchesAll } = finding.detail as { name: string; before: string; after: string; matchesAll?: string };
+    // Grading compares answers with the explanation, so it must say what happens and not only why.
+    const outcome = (text: string) => (matchesAll ? `${text} ` : "");
     return {
       question: everyLanguage({
         hinglish: `Agar koi ${name} mein ${HOSTILE} likh de, toh database kya karega?`,
@@ -99,14 +103,14 @@ export const sqlInjection: Concept = {
         `The value of ${name} is pasted straight into the SQL text.`,
         `If someone types ${HOSTILE}, the SQL becomes: ${after}`,
         `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means.`,
-        ...(finding.detail.matchesAll ? ["In this query the condition is then always true, so every row matches. Getting all rows and changing the query's meaning are the same outcome."] : []),
+        ...(matchesAll ? ["In this query the condition is then always true, so every row matches. Getting all rows and changing the query's meaning are the same outcome."] : []),
         "Joining the text into the query is only the step before that outcome.",
         `The fix is to send the value separately as a query parameter, so it is always treated as data.`,
       ],
       explanation: everyLanguage({
-        hinglish: `Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.`,
-        hindi: same(`Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।`),
-        english: same(`The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.`),
+        hinglish: `${outcome("Har row match ho jaati hai, kyunki condition hamesha true ban jaati hai.")}Database ko pata hi nahi chalta ki kaunsa hissa tumne likha aur kaunsa user ne. User ka text SQL ban jaata hai aur query ka matlab badal deta hai. Ise SQL injection kehte hain.`,
+        hindi: same(`${outcome("हर row match हो जाती है, क्योंकि condition हमेशा true बन जाती है।")}Database को पता ही नहीं चलता कि कौनसा हिस्सा तुमने लिखा और कौनसा user ने। User का text SQL बन जाता है और query का मतलब बदल देता है। इसे SQL injection कहते हैं।`),
+        english: same(`${outcome("Every row matches, because that makes the condition always true.")}The database cannot tell which part you wrote and which part the user typed. The user's text becomes SQL and changes what the query means. This is called SQL injection.`),
       })[language],
       picture: { kind: "query", caption: name, before, injected: HOSTILE, after },
       notes: [{
