@@ -13,14 +13,14 @@ export interface VoiceBar {
   field(): HTMLElement;
 }
 
-/** The mic, the text field and Halo's voice. `resize` wraps a change that takes space from the lesson above. */
-export function createVoiceBar(send: (message: FromView) => void, resize: (change: () => void) => void): VoiceBar {
+/** The mic, the text field and Halo's voice. `resize` wraps a change that takes space from the lesson above. `moveTo` puts focus on a control, or on what replaces it. */
+export function createVoiceBar(send: (message: FromView) => void, resize: (change: () => void) => void, moveTo: (name: string) => void): VoiceBar {
   let activity: Activity = "idle";
   let lessonId: string | undefined;
   let playing: HTMLAudioElement | undefined;
   let clock: number | undefined;
 
-  const mic = h("button", { type: "button", class: "mic", onclick: () => !isBusy() && send({ type: "mic" }) });
+  const mic = h("button", { type: "button", class: "mic", "data-focus": "mic", onclick: () => !isBusy() && send({ type: "mic" }) });
   const bars = Array.from({ length: 18 }, () => h("i"));
   const doing = h("span", { class: "doing", role: "status" });
   const time = h("span", { class: "time label", "aria-hidden": true });
@@ -54,8 +54,8 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     activity = next;
     const listening = activity === "listening";
 
-    // The first answer works locally. Asking another question requires Sarvam.
-    const needsKey = !!lesson?.answered && !hasKey;
+    // The first answer works locally. Asking another question requires Sarvam. A recording can always be stopped.
+    const needsKey = !!lesson?.answered && !hasKey && !listening;
     followUpKey.hidden = !needsKey;
     followUpKey.textContent = strings.followUpKey;
     dock.hidden = !lesson || needsKey;
@@ -108,8 +108,10 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     const show = (on: boolean) => () => {
       if (playing !== next) return;
       // The stop button is about to go, whether it was pressed or the audio ran out.
-      if (!on && speaking.contains(document.activeElement)) (dock.hidden || mic.hidden ? field() : mic).focus();
+      const leaving = !on && speaking.contains(document.activeElement);
+      if (leaving) hush.blur();
       resize(() => (speaking.hidden = !on));
+      if (leaving) moveTo("mic");
     };
     next.addEventListener("playing", show(true));
     for (const end of ["pause", "ended", "error"]) next.addEventListener(end, show(false));

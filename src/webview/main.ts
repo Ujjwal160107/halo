@@ -30,7 +30,7 @@ const main = h("main");
 const noticeText = h("p", { role: "status" });
 const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
-const voice = createVoiceBar(post, keepReplyInView);
+const voice = createVoiceBar(post, keepReplyInView, moveTo);
 const topics = createTopicList(mascotUrl, post);
 // Never redrawn, so a screen reader hears each thing once.
 const announcer = h("p", { class: "sr-only", role: "status" });
@@ -86,7 +86,15 @@ function render(before: ViewState | undefined): void {
 
 /** Puts the learner back after a redraw, unless they have moved somewhere else or are not in the panel. */
 function returnToPlace(): void {
-  if (place && document.activeElement === document.body && document.hasFocus()) destination(place)?.focus();
+  if (!place || document.activeElement !== document.body || !document.hasFocus()) return;
+  const target = destination(place);
+  // Back on the same control, what they were reading stays where it was.
+  target?.focus({ preventScroll: target.dataset.focus === place.name });
+}
+
+function moveTo(name: string): void {
+  place = { name, lesson: state.lesson?.id };
+  returnToPlace();
 }
 
 const find = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-focus="${name}"]`)].find((control) => control.offsetParent);
