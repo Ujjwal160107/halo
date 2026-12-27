@@ -1,5 +1,5 @@
 import type { Language } from "../shared/view";
-import type { Finding, Lesson, Line } from "./concept";
+import type { Concept, Finding, Lesson, Line } from "./concept";
 import { numbersIn, onlyKnownNumbers } from "./grade";
 import { redact } from "./redact";
 
@@ -37,25 +37,79 @@ const DEVANAGARI = /\p{Script=Devanagari}/u;
 /** Halo says तुम. "अपने आप" means "by itself", which is fine. */
 const FORMAL = /(?<!अपने )(?<![\p{L}\p{M}])आप(?:के|का|की|को|ने|से|में)?(?![\p{L}\p{M}])/u;
 
+/** Technical words stay English in Hindi. Words like these mean a whole English sentence was copied in. */
+const ENGLISH_SENTENCE = /(?<![.\w])(?:the|is|are|was|has|have|can|no|it|its|with|before|after|either|then|and|would|when|which|that|not)(?![.\w(])/;
+
 export const soundsRight = (text: string, language: Language): boolean =>
-  language === "english" ? !DEVANAGARI.test(text) : DEVANAGARI.test(text) && !FORMAL.test(text);
+  language === "english" ? !DEVANAGARI.test(text) : DEVANAGARI.test(text) && !FORMAL.test(text) && !ENGLISH_SENTENCE.test(text);
 
 /** A model counts lines from the start of the function it was given, not of the file. */
 export const namesALine = (text: string): boolean => /(?:\bline|लाइन)\s*(?:no\.?|number|नंबर)?\s*\d/iu.test(text);
 
+/** Something written like code, such as a.b, camelCase, snake_case or call(). */
+const CODE_NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+|[a-z][a-z\d]*[A-Z][\w$]*|[A-Za-z]\w*_\w+|[A-Za-z_$][\w$]*(?=\()/g;
+
+/** A model that names code nobody wrote is making something up. */
+export const inventsAName = (text: string, sources: readonly string[]): boolean =>
+  (text.match(CODE_NAME) ?? []).some((name) => !sources.some((source) => source.includes(name)));
+
+const COUNT_WORDS = ["two|both|दो|दोनों", "three|तीन", "four|चार", "five|पाँच|पांच", "six|छह|छः", "seven|सात", "eight|आठ", "nine|नौ", "ten|दस"].map(
+  (words) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${words})(?![\\p{L}\\p{M}])`, "iu"),
+);
+
+/** Counts from 2 to 10, as digits or words. "One" is left out: it is mostly an article. */
+function smallCounts(text: string): string {
+  const digits = numbersIn(text);
+  return COUNT_WORDS.flatMap((word, i) => (digits.includes(i + 2) || word.test(text) ? [i + 2] : [])).join();
+}
+
+const HOW_MANY = /how many|कितन/iu;
+/** "Will they know?" and "क्या उसे पता चलेगा?" can be answered with a guess. */
+const OPEN = /\b(?:what|how|which|who|where)\b|क्या|कैसे|कौन|किस|कहाँ|कितन/iu;
+const YES_OR_NO = /^क्या\s/u;
+const WHY = /\bwhy\b|क्यों/iu;
+const TROUBLE = /\b(?:wrong|problem|bug|issue|mistake|danger\w*|unsafe)\b|ग़?लत|दिक्कत|समस्या|गड़बड़/iu;
+
+/** What a question must repeat for the grading and the picture to stay true. */
+export function mustKeep({ question, numeric, picture }: Lesson): { exact: string[]; unit?: string } {
+  // Up to ten can also be written as a word.
+  const amounts = [...new Set(numbersIn(question.text))].filter((n) => n > 10).map(String);
+  const unit = numeric && [...numeric.units].sort((x, y) => y.length - x.length).find((word) => question.text.includes(word));
+  return { exact: [...amounts, ...(picture?.kind === "query" ? [picture.injected] : [])], unit };
+}
+
+const asksForUnit = (question: string, units: readonly string[]) =>
+  HOW_MANY.test(question) && units.some((unit) => new RegExp(`(?<![\\p{L}\\p{M}])${unit}(?![\\p{L}\\p{M}])`, "iu").test(question));
+
 /** The rules a draft breaks that code can see. Undefined when it is worth asking a second model. */
-export function flawIn(draft: Record<"question" | "explanation", string>, lesson: Lesson, { snippet }: Finding, title: string, language: Language): string | undefined {
+export function flawIn(
+  draft: Record<"question" | "explanation", string>,
+  lesson: Lesson,
+  finding: Finding,
+  { title, giveaway }: Pick<Concept, "title" | "giveaway">,
+  language: Language,
+): string | undefined {
   const { question, explanation } = draft;
   const { numeric, picture } = lesson;
-  if (!onlyKnownNumbers(`${question} ${explanation}`, [...lesson.facts, lesson.question.text, redact(snippet)])) return "a number from nowhere";
-  if (namesALine(`${question} ${explanation}`)) return "a line number";
-  if (question.split("?").length !== 2) return "not one question";
-  // Up to ten can also be written as a word.
+  const both = `${question} ${explanation}`;
+  const code = redact(finding.snippet);
+  const reference = [...lesson.facts, lesson.question.text, lesson.explanation.text];
+  if (!onlyKnownNumbers(both, [...lesson.facts, lesson.question.text, code])) return "a number from nowhere";
+  if (namesALine(both)) return "a line number";
+  if (inventsAName(both, [code, finding.file, ...reference])) return "a name that is not in the code";
+  if (question.split("?").length !== 2 || !question.endsWith("?") || question.split(HOW_MANY).length > 2) return "not one question";
+  // A dot inside a name does not end a sentence.
+  const asking = question.split(/[.।!]\s+/).at(-1)!;
+  if (WHY.test(question) || !OPEN.test(asking) || YES_OR_NO.test(asking)) return "a different kind of question";
   const given = numbersIn(lesson.question.text).filter((n) => n > 10);
   const asked = numbersIn(question);
   if (!given.every((n) => asked.includes(n))) return "a missing amount";
+  // Three buyers instead of two would make the computed answer wrong.
+  if (smallCounts(question) !== smallCounts(lesson.question.speech)) return "a different count";
+  if (numeric && !asksForUnit(asking, numeric.units)) return "a different unit";
   if (numeric && numeric.answer > 10 && asked.includes(numeric.answer) && !given.includes(numeric.answer)) return "the answer in the question";
   if (question.toLowerCase().includes(title.toLowerCase())) return "the concept named in the question";
+  if (giveaway.test(question) || TROUBLE.test(question)) return "a hint in the question";
   if (lesson.fix?.words.test(explanation)) return "its own fix";
   if (numeric && numeric.answer > 10 && !numbersIn(explanation).includes(numeric.answer)) return "no answer in the explanation";
   if (picture?.kind === "query" && !question.includes(picture.injected)) return "a different input from the picture";

@@ -47,6 +47,8 @@ function lookups(file: ParsedFile): Lookup[] {
 export const missingIndex: Concept = {
   id: "missing-index",
   title: "Missing index",
+  scene: "The table has grown to the size in their question and has no index on that column. Someone looks up their own entries. Ask up to how many rows the database may have to check.",
+  giveaway: /\bscan|(?:every|हर|सारी|सभी|all(?: the)?)(?: \d+)? rows?|whole table|पूरी table/iu,
 
   detect(file, fileName, schema) {
     if (!schema) return [];

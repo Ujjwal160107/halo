@@ -7,6 +7,8 @@ import { fateOfFailure } from "../lost-failure";
 export const swallowedError: Concept = {
   id: "swallowed-error",
   title: "Swallowed error",
+  scene: "Someone does what this function is for, and the outside service refuses or is down. Pick the one failure that fits, such as a declined card for a payment or a mail server that does not answer for an email. Ask what this function tells the code that called it.",
+  giveaway: /swallow|silent|चुपचाप|\bcatch\b|\bignore|even though|फिर भी/iu,
 
   detect(file, fileName) {
     const findings: Finding[] = [];

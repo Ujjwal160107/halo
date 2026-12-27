@@ -7,6 +7,7 @@ import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
 import { isKeyProblem, type Activity, type AgentStatus, type CallRow, type ChallengeStatus, type ConceptStatus, type Language, type SarvamFailure, type Turn, type Verdict, type ViewState } from "../shared/view";
+import type { FixFeedback, Outcome } from "./fix-feedback";
 import type { LiveLessons } from "./live-lessons";
 import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
 import { failureNotice, NOTICES, noticeOf, sarvamNotice, type Notice } from "./phrases";
@@ -69,6 +70,8 @@ interface Active {
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
   simulation?: { exercise: ExerciseId; status: "running" | Simulation };
+  /** What a model said about the last save. */
+  hint?: { language: Language; text: string };
   save?: number;
   /** The line it points at was edited away, so there is nothing to highlight. */
   lost?: boolean;
@@ -106,6 +109,7 @@ export class Session {
     private readonly store: Store,
     private settings: Settings,
     private readonly lessons: Pick<LiveLessons, "saved" | "write" | "drop">,
+    private readonly feedback: Pick<FixFeedback, "on">,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -313,6 +317,7 @@ export class Session {
     if (!active || active.finding.id !== findingId) return;
     const save = active.save = (active.save ?? 0) + 1;
     active.simulation = undefined;
+    active.hint = undefined;
     active.fixedCalls = undefined;
     active.challenge = "open";
     const checked = checkFix(source, active.finding);
@@ -320,7 +325,8 @@ export class Session {
     const practice = checked === "fixed" || checked === "removed" ? this.host.verifyPractice?.(active.finding, source) : undefined;
     if (!practice) {
       this.settle(active, checked, source);
-      return this.render();
+      this.render();
+      return void this.explainEdit(active, checked, source);
     }
     const { exercise, result } = practice;
     active.simulation = { exercise, status: "running" };
@@ -330,7 +336,21 @@ export class Session {
       active.simulation = { exercise, status };
       if (status === "passed") this.settle(active, "fixed", source);
       this.render();
+      void this.explainEdit(active, status, source);
     });
+  }
+
+  /** The built-in message is already on screen. A good hint about this same save takes its place. */
+  private async explainEdit(active: Active, outcome: Outcome, source: string): Promise<void> {
+    const { save, finding } = active;
+    const { language, visible } = this.settings;
+    const message = this.messageFor(active);
+    if (!visible || !message) return;
+    const current = () => active === this.active && save === active.save;
+    const text = await this.feedback.on({ finding, source, outcome, message, language }, current);
+    if (!text || !current()) return;
+    active.hint = { language, text };
+    this.render();
   }
 
   /** The learner accepted the recall on offer. */
@@ -439,6 +459,7 @@ export class Session {
     if (active.challenge === "fixed") return;
     // The original is newer than the practice copy, so drop that copy's result and any run in progress.
     active.simulation = undefined;
+    active.hint = undefined;
     active.save = (active.save ?? 0) + 1;
     this.settle(active, checkFix(source, active.finding, schema), source);
   }
@@ -518,6 +539,20 @@ export class Session {
     this.render();
   }
 
+  /** What code says about the last save. */
+  private messageFor(active: Active): string | undefined {
+    const { language } = this.settings;
+    const { challenge } = this.context(active).lesson;
+    if (active.simulation) return EXERCISES[active.simulation.exercise].messages[language][active.simulation.status];
+    const messages: Partial<Record<ChallengeStatus, string>> = {
+      fixed: challenge?.fixed,
+      "still-there": challenge?.stillThere,
+      removed: challenge?.removed,
+      syntax: NOTICES[language].badSyntax,
+    };
+    return messages[active.challenge];
+  }
+
   private view(): ViewState {
     const { language, hasKey, speakReplies } = this.settings;
     const progress = this.store.progress();
@@ -539,12 +574,7 @@ export class Session {
     }
     const { lesson } = this.context(active);
     const { challenge } = lesson;
-    const messages: Partial<Record<ChallengeStatus, string>> = {
-      fixed: challenge?.fixed,
-      "still-there": challenge?.stillThere,
-      removed: challenge?.removed,
-      syntax: NOTICES[language].badSyntax,
-    };
+    const hint = active.hint?.language === language ? active.hint.text : undefined;
     state.lesson = {
       id: active.finding.id,
       title: titleOf(active.finding),
@@ -552,6 +582,7 @@ export class Session {
       file: active.finding.file,
       line: active.finding.focus.line,
       written: !!active.finding.written,
+      live: !active.preparing && lesson.question === active.words?.question,
       sample: active.recall ? active.finding.snippet : undefined,
       question: active.preparing ? NOTICES[language].preparing : lesson.question.text,
       preparing: active.preparing,
@@ -559,7 +590,7 @@ export class Session {
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
       challenge: challenge && active.answered && !active.recall
-        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
+        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: hint ?? this.messageFor(active), live: hint !== undefined }
         : undefined,
     };
     return state;

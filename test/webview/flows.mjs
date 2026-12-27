@@ -120,6 +120,18 @@ export const FLOWS = {
     check("the learner can answer", await page.run(() => !document.querySelector(".dock").hidden));
   },
 
+  async "says which words a model wrote"(page, check) {
+    const labels = () => page.run(() => [...document.querySelectorAll("main .label")].filter((label) => /AI/.test(label.textContent)).map((label) => label.textContent));
+    await page.open({ scenario: "lesson live" });
+    check("the question and the hint are labelled", (await labels()).join("|") === "Written by AI. It can be wrong.|Written by AI. It can be wrong.");
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("in Hinglish too", await shows(page, ".challenge", "AI ne likha. Galti ho sakti hai."));
+    await page.run(() => preview.show({ language: "hindi" }));
+    check("in Hindi too", await shows(page, ".challenge", "AI ने लिखा। गलती हो सकती है।"));
+    await page.open({ scenario: "lesson answered" });
+    check("built-in words are not", (await labels()).length === 0);
+  },
+
   async "folds for a new lesson before the chats have loaded"(page, check) {
     await page.open({ scenario: "lesson" });
     await click(page, ".topics-toggle");

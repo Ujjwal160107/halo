@@ -26,7 +26,11 @@ Target: under 4 seconds. Live Sarvam calls with a synthetic recording, timed unt
 | Own words, in Hinglish, before the change below | 3 | 4.2 to 4.4 s |
 | Own words, in Hinglish, now | 4 | 2.8 to 3.2 s |
 
-Halo used to wait for the Roman text before asking for the voice. Now it asks for both at once.
+Halo used to wait for the Roman text before asking for the voice. Now it asks for the voice first and gets the Roman text meanwhile.
+
+## Lessons and hints
+
+A live lesson took 0.5 to 0.8 seconds in all three languages. Hinglish took 1.4 to 1.7 seconds before the model wrote the Roman text itself. A hint about a saved fix has 3 seconds to arrive, and the built-in message is on screen until then. See [the live results](live-lessons.md).
 
 ## Repeat it
 

@@ -36,6 +36,8 @@ const label = (read: Read) => read.model ?? read.method;
 export const nPlusOne: Concept = {
   id: "n-plus-one",
   title: "N+1 query",
+  scene: "Someone opens the part of the app that needs this list, and it loads the amount in their question. Ask how many queries run for it.",
+  giveaway: /N\s*\+\s*1|\bloop|लूप|separate|अलग/iu,
 
   detect(file, fileName) {
     const reads = databaseReads(file);

@@ -16,7 +16,7 @@ Sarvam Year-End Hackathon.
 1. **Notice.** Claude Code, Codex, Cursor or you save a JavaScript or TypeScript file. Halo reads it on your machine.
 2. **Predict.** Halo asks one question about your code. Answer by voice or by typing.
 3. **See why.** Halo explains out loud, draws the cost and marks the lines.
-4. **Fix it.** Try the fix in a copy. Halo checks it each time you save. Your project is never edited.
+4. **Fix it.** Try the fix in a copy. Halo checks it each time you save, and with a key it may add an AI-written hint. Your project is never edited.
 5. **Remember.** Three days after you understand a concept, Halo offers one question on it with a small example of its own. Get it right and the next one waits longer.
 
 | Concept | What Halo looks for |
@@ -114,16 +114,16 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 | Saaras v4 | Hears code-mixed answers, with your function names as key terms |
 | Prism | Judges answers given in your own words, and checks AI-written lessons against the code |
 | Token Factory (GLM 5.3) | Writes a lesson from what Claude Code just did |
-| Sarvam 105B | Explains, and answers follow-up questions |
-| Transliterate | Shows spoken Hindi in Roman script |
+| Sarvam 105B | Writes questions, explanations and hints from your code, and answers follow-up questions |
+| Transliterate | Shows spoken Hindi in Roman script when the model's own Roman text does not match |
 | Bulbul v4 Flash | Speaks |
 
-For the seven built-in concepts, Halo finds the pattern locally and computes the numbers. It can grade simple counts and recognise “I don’t know” offline. With a key, Prism can also grade answers in your own words. Halo uses the built-in explanation for corrections, partial answers and uncertain grades. For correct answers it can generate an explanation, falling back to the built-in one if it spots an unsupported number. Follow-up answers are generated and can be wrong.
+For the seven built-in concepts, Halo finds the pattern locally and computes the numbers. It can grade simple counts and recognise “I don’t know” offline. With a key, Prism can also grade answers in your own words, and a model writes the question, the explanation and the replies from your code. Halo's rules and Prism check them, and the built-in words are used when they fail. They can still be wrong, so live lessons are labelled. See the [live results](docs/release/live-lessons.md). Follow-up answers are generated and are not checked.
 
 ## Privacy
 
 - Without a key, nothing leaves your machine.
-- With a key, Halo sends Sarvam the function being discussed and your answers. Secret filtering can miss sensitive content.
+- With a key, Halo sends Sarvam the function being discussed and your answers. When a saved practice copy does not pass, it also sends your edited version of that function. Secret filtering can miss sensitive content.
 - For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 1,200 filtered characters from the last four messages of the selected chat for discovery, explanation and checking. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
 - The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.

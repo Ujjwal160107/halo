@@ -59,6 +59,8 @@ export interface LessonView {
   line: number;
   /** A model wrote this lesson, so it can be wrong. */
   written: boolean;
+  /** A model wrote the question of a problem Halo found itself, so it can be wrong. */
+  live?: boolean;
   /** Set for a recall question: Halo's own example, shown in the panel because there is no file to open. */
   sample?: string;
   question: string;
@@ -68,7 +70,15 @@ export interface LessonView {
   answered: boolean;
   /** Present only once the learner has answered: it gives the answer away. */
   picture?: Picture;
-  challenge?: { title: string; body: string; goal: string; status: ChallengeStatus; message?: string };
+  challenge?: {
+    title: string;
+    body: string;
+    goal: string;
+    status: ChallengeStatus;
+    message?: string;
+    /** A model wrote the message. The status is still worked out by code. */
+    live?: boolean;
+  };
 }
 
 export type Activity = "idle" | "listening" | "transcribing" | "thinking";

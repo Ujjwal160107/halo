@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FixFeedback } from "../src/app/fix-feedback";
 import { LiveLessons, type SavedWords, type WordStore } from "../src/app/live-lessons";
 import { LiveWriter } from "../src/app/live-writer";
 import { Mentor, type Sarvam } from "../src/app/mentor";
 import { Session, type Host, type Store } from "../src/app/session";
 import type { Finding } from "../src/core/concept";
-import { flawIn } from "../src/core/live";
+import { flawIn, sourceOf } from "../src/core/live";
 import type { Progress } from "../src/core/progress";
 import { sampleFinding } from "../src/core/recall-samples";
-import { detect, lessonFor, titleOf } from "../src/core/registry";
+import { conceptById, CONCEPTS, detect, lessonFor } from "../src/core/registry";
+import { saysTheSame } from "../src/core/roman";
 import { writtenFinding } from "../src/core/written";
 import { SarvamError } from "../src/sarvam/client";
 import type { Language, ViewState } from "../src/shared/view";
@@ -68,7 +70,7 @@ function setup({ store = disk(), key = true, language = "english" as Language, v
     openSandbox: async () => {}, record: async () => { throw new Error("not used"); },
   };
   const connected = () => (key ? sarvam : undefined);
-  const session = new Session(host, new Mentor(connected), store, { language, speakReplies: false, hasKey: key, visible }, new LiveLessons(new LiveWriter(connected), store));
+  const session = new Session(host, new Mentor(connected), store, { language, speakReplies: false, hasKey: key, visible }, new LiveLessons(new LiveWriter(connected), store), new FixFeedback(connected));
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
   const ready = () => vi.waitFor(() => expect(state.lesson && !state.lesson.preparing).toBe(true));
   return { session, store, sarvam, model, asked, shown, change, ready, get state() { return state; } };
@@ -114,6 +116,38 @@ describe("a live lesson", () => {
     expect(t.state.lesson!.question).toBe(`Roman: ${HINDI.question}`);
     await t.session.hear();
     expect(t.sarvam.speak).toHaveBeenCalledWith(HINDI.question, "hi-IN");
+  });
+
+  it("shows the Roman text the model wrote itself, when it says the same", async () => {
+    const t = setup({ language: "hinglish" });
+    const roman = { question_roman: "getRecentOrders 100 orders load kare, toh kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." };
+    t.model.draft = async () => JSON.stringify({ ...HINDI, ...roman });
+    t.change("orders.ts", orders);
+    await t.ready();
+    expect(t.store.words()[0]).toMatchObject({ question: { text: roman.question_roman, speech: HINDI.question }, explanation: { text: roman.explanation_roman } });
+    expect(t.sarvam.toRoman).not.toHaveBeenCalled();
+  });
+
+  it("uses Transliterate for only the part whose Roman text differs", async () => {
+    const t = setup({ language: "hinglish" });
+    t.model.draft = async () => JSON.stringify({ ...HINDI, question_roman: "getRecentOrders 1000 orders load kare, toh kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." });
+    t.change("orders.ts", orders);
+    await t.ready();
+    expect(t.state.lesson!.question).toBe(`Roman: ${HINDI.question}`);
+    expect(t.sarvam.toRoman).toHaveBeenCalledOnce();
+  });
+
+  it("is labelled, and built-in words are not", async () => {
+    const t = setup();
+    t.change("orders.ts", orders);
+    expect(t.state.lesson!.live).toBe(false);
+    await t.ready();
+    expect(t.state.lesson!.live).toBe(true);
+    t.session.configure({ language: "hindi" });
+    expect(t.state.lesson!.live).toBe(false);
+    const offline = setup({ key: false });
+    offline.change("orders.ts", orders);
+    expect(offline.state.lesson!.live).toBe(false);
   });
 
   it("uses the built-in lesson at once without a key", () => {
@@ -443,10 +477,43 @@ describe("replies", () => {
   });
 });
 
+describe("Roman text for a reply", () => {
+  const speech = "नहीं, 101 queries चलेंगी, क्योंकि findUnique हर order के लिए चलता है।";
+  const answer = async (roman: string) => {
+    const t = setup();
+    const order: string[] = [];
+    t.model.reply = async () => (order.push("chat"), order.length === 1 ? speech : roman);
+    const finding = detect(orders, "orders.ts")![0]!;
+    const { line } = await new Mentor(() => t.sarvam).answer({ finding, lesson: lessonFor(finding, "hinglish"), language: "hinglish" }, "1", (said) => void order.push(`voice: ${said}`));
+    return { line, order };
+  };
+  it("is asked for only after the voice has its words", async () => {
+    const roman = "Nahi, 101 queries chalengi, kyunki findUnique har order ke liye chalta hai.";
+    expect(await answer(roman)).toEqual({ line: { text: roman, speech }, order: ["chat", `voice: ${speech}`, "chat"] });
+  });
+  it("comes from Transliterate when the model changed something", async () => {
+    expect((await answer("101 queries chalengi, kyunki findUnique har order ke liye chalta hai.")).line.text).toBe(`Roman: ${speech}`);
+  });
+});
+
+describe("Roman text", () => {
+  const speech = "अगर कोई title में ' OR '1'='1 लिख दे और 100 rows हों, तो searchBooks error नहीं देगा।";
+  const roman = "Agar koi title mein ' OR '1'='1 likh de aur 100 rows hon, toh searchBooks error nahi dega.";
+  it("that says the same is accepted", () => expect(saysTheSame(roman, speech)).toBe(true));
+  it.each([
+    ["another number", roman.replace("100", "1000")],
+    ["another name", roman.replace("searchBooks", "findBooks")],
+    ["other input", roman.replace("'1'='1", "1=1")],
+    ["no \"not\"", roman.replace(" nahi", "")],
+    ["missing words", "title ' OR '1'='1 100 rows searchBooks error nahi"],
+    ["Devanagari left in it", roman.replace("koi", "कोई")],
+  ])("with %s is refused", (_, changed) => expect(saysTheSame(changed, speech)).toBe(false));
+});
+
 describe("the rules code checks", () => {
   const flaw = (id: string, language: Language, draft: { question: string; explanation: string }) => {
     const finding = sampleFinding(id);
-    return flawIn(draft, lessonFor(finding, language), finding, titleOf(finding), language);
+    return flawIn(draft, lessonFor(finding, language), finding, conceptById(finding.conceptId), language);
   };
   const good = { question: "Say listPosts loads 100 posts. How many queries run?", explanation: "101 queries run." };
 
@@ -454,12 +521,20 @@ describe("the rules code checks", () => {
   it.each([
     ["a number from nowhere", { ...good, explanation: "101 queries, about 900 ms." }],
     ["a missing amount", { ...good, question: "How many queries does listPosts run?" }],
-    ["the answer in the question", { ...good, question: "Why does listPosts run 101 queries for 100 posts?" }],
+    ["the answer in the question", { ...good, question: "listPosts runs 101 queries. How many queries is that for 100 posts?" }],
     ["the concept named in the question", { ...good, question: "For 100 posts, how many queries does this N+1 query run?" }],
     ["no answer in the explanation", { ...good, explanation: "One for every post." }],
     ["the wrong language", { ...good, explanation: "101 queries चलेंगी।" }],
     // Real drafts from 27 December.
     ["not one question", { ...good, question: "How many queries run when listPosts loads 100 posts? What is the total number of queries for 100 posts?" }],
+    ["not one question", { ...good, question: "How many queries run when listPosts loads 100 posts, and how many is that?" }],
+    ["a different kind of question", { ...good, question: "Someone opens the blog. Why do so many queries run for 100 posts?" }],
+    ["a different kind of question", { ...good, question: "Someone opens the blog with 100 posts. Will it run many queries?" }],
+    ["a different count", { ...good, question: "Three people open the blog with 100 posts. How many queries run?" }],
+    ["a different unit", { ...good, question: "Someone opens the blog with 100 posts. How many seconds do they wait?" }],
+    ["a hint in the question", { ...good, question: "The loop in listPosts goes over 100 posts. How many queries run?" }],
+    ["a hint in the question", { ...good, question: "Something is wrong when listPosts loads 100 posts. How many queries run?" }],
+    ["a name that is not in the code", { ...good, question: "Someone opens blogHome and listPosts loads 100 posts. How many queries run?" }],
   ])("refuses %s", (reason, draft) => expect(flaw("n-plus-one", "english", draft)).toBe(reason));
 
   it("refuses wrong lessons that Prism approved", () => {
@@ -472,6 +547,30 @@ describe("the rules code checks", () => {
       explanation: "पता ही नहीं चलेगा। इसलिए line 5 के बाद execution आगे बढ़ता है।",
     })).toBe("a line number");
   });
+  it("accepts scenes from the learner's app", () => {
+    // Real drafts from 27 December.
+    expect(flaw("sequential-requests", "english", {
+      question: "In the app, a user searches for weather and loadForecasts sends a request for each city. One request takes 200 ms. How many seconds does the user wait for 100 cities?",
+      explanation: "The user waits 20 seconds. The code runs requests one at a time.",
+    })).toBeUndefined();
+    expect(flaw("missing-idempotency", "hindi", {
+      question: "कोई एक बार payForTicket चलाता है। पहली request Stripe तक पहुँच जाती है, पर जवाब रास्ते में खो जाता है, इसलिए यह code दोबारा try करता है। Stripe कितने charges बना सकता है?",
+      explanation: "2 charges बन सकते हैं। retry में idempotency key नहीं भेजी जाती।",
+    })).toBeUndefined();
+  });
+  it("refuses a piece of an English fact inside Hindi", () => {
+    expect(flaw("missing-idempotency", "hindi", {
+      question: "पहली request Stripe तक पहुँचती है, पर जवाब खो जाता है और code दोबारा चलता है। Stripe कितने charges बना सकता है?",
+      explanation: "2 charges बन सकते हैं। retry sends no idempotency key, इसलिए Stripe इसे नई request मानता है।",
+    })).toBe("the wrong language");
+  });
+  it.each(CONCEPTS.flatMap(({ id }) => (["english", "hindi", "hinglish"] as const).map((language) => [id, language] as const)))(
+    "let the built-in words for %s in %s through",
+    (id, language) => {
+      const lesson = lessonFor(sampleFinding(id), language === "hinglish" ? "hindi" : language);
+      expect(flaw(id, language, { question: lesson.question.text, explanation: sourceOf(lesson).answer })).toBeUndefined();
+    },
+  );
   it("keeps तुम, and allows अपने आप", () => {
     const question = "listPosts 100 posts load करे, तो कितनी queries चलेंगी?";
     expect(flaw("n-plus-one", "hindi", { question, explanation: "आपके code में 101 queries चलेंगी।" })).toBe("the wrong language");

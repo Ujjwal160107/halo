@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { Companion } from "../app/companion";
 import { LessonWriter } from "../app/lesson-writer";
+import { FixFeedback } from "../app/fix-feedback";
 import { LiveLessons, type SavedWords, type WordStore } from "../app/live-lessons";
 import { LiveWriter } from "../app/live-writer";
 import { Mentor } from "../app/mentor";
@@ -107,7 +108,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const sarvam = () => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined);
   // Read before any event can save over it.
   const leftOver = store.written();
-  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(sarvam), store));
+  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(sarvam), store), new FixFeedback(sarvam));
   const companion = new Companion(session, new LessonWriter(sarvam));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   const picker = project?.scheme === "file"

@@ -10,7 +10,7 @@ import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
-import { savedLessons } from "./saved-lessons";
+import { noFeedback, savedLessons } from "./saved-lessons";
 
 const read = (name: string) => readFileSync(new URL(`../examples/chai-store/src/services/${name}`, import.meta.url), "utf8");
 const orders = read("orders.ts");
@@ -47,7 +47,7 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
   };
   const client = new SarvamClient({ apiKey: "test-key", baseUrl: server.url, retryDelayMs: 1 });
   const mentor = new Mentor(() => (key ? client : undefined));
-  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key, visible: true }, savedLessons, now);
+  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key, visible: true }, savedLessons, noFeedback, now);
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
   return { session, host, store, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
 }
@@ -169,8 +169,8 @@ describe("with Sarvam", () => {
     // 101 is settled in code, so Prism only checks the reply.
     const paths = server.calls.map((c) => c.path);
     expect(paths.slice(0, 3)).toEqual(["/speech-to-text", "/v2/chat/completions", "/v2/systemone"]);
-    // These two run at the same time, so either can arrive first.
-    expect(paths.slice(3).sort()).toEqual(["/text-to-speech", "/transliterate"]);
+    // The voice does not wait for the Roman text. This model answers with other words, so Transliterate steps in.
+    expect(paths.slice(3).sort()).toEqual(["/text-to-speech", "/transliterate", "/v2/chat/completions"]);
     expect(server.calls.every((c) => c.key === "test-key")).toBe(true);
 
     const speech = server.calls[0]!;

@@ -98,6 +98,13 @@ const swallowed: LessonView = {
   challenge: { ...answered.challenge!, title: "Your turn: make the failure visible.", goal: "Goal: failure is visible" },
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
+/** Live words, with a hint about a fix that did not pass. */
+const live: LessonView = {
+  ...answered,
+  live: true,
+  question: "Someone opens the recent orders and 100 of them load. How many queries does getRecentOrders run?",
+  challenge: { ...answered.challenge!, status: "still-there", message: "You moved the query into Promise.all, but it still runs for every order. What do all those calls have in common?", live: true },
+};
 
 const progress: ViewState["progress"] = [{ title: "Waiting one by one", status: "practised" }, { title: "N+1 queries", status: "understood" }];
 const recall = { title: "Waiting one by one" };
@@ -192,5 +199,6 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "recall question": { ...base, chat: undefined, lesson: recalling, progress },
   "recall answered": { ...base, chat: undefined, lesson: { ...recalling, answered: true, turns: [{ who: "you", text: "20" }, { who: "halo", text: "Exactly right. await pauses the loop on every city, so the requests run one after another." }] }, progress },
   "lesson in Hindi": { ...base, chat: undefined, lesson: inHindi, waiting: 2, notice: "बोलकर जवाब देने के लिए Sarvam key चाहिए। तब तक type कर सकते हो।", noticeAboutKey: true },
+  "lesson live": { ...base, chat: undefined, lesson: live },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

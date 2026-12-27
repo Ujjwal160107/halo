@@ -25,6 +25,8 @@ function numberIs(node: Node | undefined, value: number) {
 export const raceCondition: Concept = {
   id: "race-condition",
   title: "Race condition",
+  scene: "Two buyers go for the last one at the same moment. Name what this code sells: a seat, a ticket, an item. Both calls read stock 1 before either of them writes. Ask how many writes can succeed.",
+  giveaway: /\brace\b|over-?s(?:ell|old)|double|twice|दो बार|both succeed/iu,
 
   detect(file, fileName) {
     const findings: Finding[] = [];

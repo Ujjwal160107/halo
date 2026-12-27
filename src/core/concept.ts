@@ -85,6 +85,10 @@ export type FixResult = "fixed" | "still-there" | "removed" | "syntax";
 export interface Concept {
   id: string;
   title: string;
+  /** The moment in the learner's app that a live question starts from. For the model that writes it. */
+  scene: string;
+  /** Words that hint at the answer. A question a model writes may not use them. */
+  giveaway: RegExp;
   /** Everything present, quiet findings included. `schema` is the project's Prisma schema, when there is exactly one. */
   detect(file: ParsedFile, fileName: string, schema?: string): Finding[];
   lesson(finding: Finding, language: Language): Lesson;

@@ -32,7 +32,7 @@ export class SarvamClient {
 
   /** The conversations variant never pauses to reason, which keeps a spoken reply quick. */
   chat(messages: ChatMessage[]): Promise<string> {
-    return this.complete({ model: "sarvam-105b-conversations", messages, temperature: 0.4, max_tokens: 400 });
+    return this.complete({ model: "sarvam-105b-conversations", messages, temperature: 0.4, max_tokens: 800 });
   }
 
   /** A Token Factory model that thinks first. Slower, but right far more often about what code does. */
