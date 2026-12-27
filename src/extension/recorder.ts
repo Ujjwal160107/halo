@@ -19,6 +19,11 @@ const RECORDERS: Partial<Record<NodeJS.Platform, { command: string; args: string
   ],
 };
 
+// True even when no recorder is installed: startRecording then says which one to install.
+export function recordingSupported(platform: NodeJS.Platform = process.platform): boolean {
+  return (RECORDERS[platform]?.length ?? 0) > 0;
+}
+
 export async function startRecording(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording> {
   for (const { command, args } of RECORDERS[process.platform] ?? []) {
     const child = await tryStart(command, args);

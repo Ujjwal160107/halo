@@ -79,6 +79,11 @@ export interface ViewState {
   agent: AgentStatus;
   language: Language;
   hasKey: boolean;
+  /**
+   * Whether Halo can record on this platform. The host always sets it; only fixtures leave it out.
+   * True does not promise an installed recorder: pressing the mic can still give a notice.
+   */
+  recordingSupported?: boolean;
   speakReplies: boolean;
   activity: Activity;
   waiting: number;
@@ -116,8 +121,13 @@ export type FromView =
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }
   | { type: "addKey" }
+  /** Connect Claude Code. The host checks trust and asks for consent. */
   | { type: "connect" }
-  | { type: "example" };
+  /** Connect Codex, with the same checks. */
+  | { type: "connectCodex" }
+  | { type: "example" }
+  /** Open the last-item race, the second bundled example. */
+  | { type: "raceExample" };
 
 /** The one place the cost of a loop is worked out. */
 export function totalCalls(rows: readonly { repeats: boolean }[], items: number): number {
