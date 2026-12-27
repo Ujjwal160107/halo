@@ -68,7 +68,8 @@ function render(before: ViewState | undefined): void {
   top.replaceChildren(...renderTop());
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
   renderNotice();
-  voice.update(state);
+  // There is nothing to answer while the question is still being written.
+  voice.update(state.lesson?.preparing ? { ...state, lesson: undefined } : state);
   topics.update({ ...state, lessonOpen: !!state.lesson, lessonAsked, extra: state.lesson ? [] : renderLearned() });
   if (state.lesson) lessonAsked = false;
   returnToPlace();
@@ -116,6 +117,8 @@ function announce(before: ViewState | undefined): void {
   if (!before) return;
   const news: (string | undefined)[] = [];
   const { lesson } = state;
+  const wait = lesson?.preparing || before.lesson?.preparing;
+  if (lesson && wait && state.language === before.language && lesson.question !== before.lesson?.question) news.push(lesson.question);
   if (!lesson) {
     if (state.agent !== before.agent) news.push(STRINGS[state.language].agent[state.agent]);
   } else if (lesson.id === before.lesson?.id) {
@@ -218,9 +221,10 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
         lesson.sample
           ? strings.recallSample
           : h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
-        state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
+        state.hasKey && !lesson.preparing && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
+      lesson.live && h("p", { class: "label" }, strings.live),
     ),
     ...(lesson.sample ? [h("pre", { class: "sample" }, lesson.sample)] : []),
     h("div", { class: "turns" }, ...lesson.turns.map(renderTurn)),
@@ -231,9 +235,9 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
         h(
           "div",
           { class: "choices" },
-          h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
+          !lesson.preparing && h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
           h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: lesson.id }) }, strings.skip),
-          state.hasKey && state.recordingSupported === false && h("p", { class: "label" }, strings.typeOnly),
+          state.hasKey && !lesson.preparing && state.recordingSupported === false && h("p", { class: "label" }, strings.typeOnly),
         ),
       );
     }

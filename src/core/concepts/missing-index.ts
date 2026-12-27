@@ -47,6 +47,8 @@ function lookups(file: ParsedFile): Lookup[] {
 export const missingIndex: Concept = {
   id: "missing-index",
   title: "Missing index",
+  scene: "The table has grown to the size in their question and has no index on that column. Someone looks up their own entries. Ask up to how many rows the database may have to check.",
+  giveaway: /\bscan|(?:every|हर|सारी|सभी|all(?: the)?)(?: \d+)? rows?|whole table|पूरी table/iu,
 
   detect(file, fileName, schema) {
     if (!schema) return [];
@@ -70,6 +72,22 @@ export const missingIndex: Concept = {
 
   lesson(finding, language) {
     const { model, column } = finding.detail;
+    const answer = everyLanguage({
+      hinglish: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain.`,
+      hindi: same(`Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं।`),
+      english: same(`Without an index the database may check all ${ROWS} rows.`),
+    })[language];
+    const fix = everyLanguage({
+      hinglish: `Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
+      hindi: {
+        text: `Schema में @@index([${column}]) जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
+        speech: `Schema में ${column} पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
+      },
+      english: {
+        text: `Add @@index([${column}]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
+        speech: `Add an index on ${column} and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
+      },
+    })[language];
     return {
       question: everyLanguage({
         hinglish: `${model} table mein ${ROWS} rows hain aur ${column} par index nahi hai. Match dhoondhne ke liye database ko zyada se zyada kitni rows dekhni pad sakti hain?`,
@@ -85,17 +103,8 @@ export const missingIndex: Concept = {
         "Halo read the schema and the query. It did not measure this query or look at the live database.",
       ],
       numeric: { units: ["row", "rows", "पंक्ति", "पंक्तियाँ"], answer: ROWS, close: [] },
-      explanation: everyLanguage({
-        hinglish: `Index ke bina database ko saari ${ROWS} rows dekhni pad sakti hain. Schema mein @@index([${column}]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.`,
-        hindi: {
-          text: `Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं। Schema में @@index([${column}]) जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
-          speech: `Index के बिना database को सारी ${ROWS} rows देखनी पड़ सकती हैं। Schema में ${column} पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।`,
-        },
-        english: {
-          text: `Without an index the database may check all ${ROWS} rows. Add @@index([${column}]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
-          speech: `Without an index the database may check all ${ROWS} rows. Add an index on ${column} and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.`,
-        },
-      })[language],
+      explanation: { text: `${answer.text} ${fix.text}`, speech: `${answer.speech} ${fix.speech}` },
+      fix: { ...fix, words: /migrat|माइग्रेशन|@@index|writes/iu },
       notes: [{
         line: finding.focus.line,
         text: { hinglish: "schema mein iska index nahi hai", hindi: "schema में इसका index नहीं है", english: "no index for this in the schema" }[language],

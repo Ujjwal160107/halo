@@ -26,13 +26,19 @@ export interface SarvamOptions {
 
 const RETRY = new Set([429, 502, 503]);
 
+/** A `fetch` that asks for permission before every attempt, so a retry cannot send what is no longer allowed. */
+export const guarded = (allowed: () => boolean, send: typeof fetch = fetch): typeof fetch => async (url, init) => {
+  if (!allowed()) throw new Error("No longer allowed");
+  return send(url, init);
+};
+
 /** Thin wrapper over the documented HTTP contracts. Knows nothing about lessons. */
 export class SarvamClient {
   constructor(private readonly options: SarvamOptions) {}
 
   /** The conversations variant never pauses to reason, which keeps a spoken reply quick. */
   chat(messages: ChatMessage[]): Promise<string> {
-    return this.complete({ model: "sarvam-105b-conversations", messages, temperature: 0.4, max_tokens: 400 });
+    return this.complete({ model: "sarvam-105b-conversations", messages, temperature: 0.4, max_tokens: 800 });
   }
 
   /** A Token Factory model that thinks first. Slower, but right far more often about what code does. */

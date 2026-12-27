@@ -71,3 +71,89 @@ it("ends a timed-out request and lets the learner retry", async () => {
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: "An explanation", error: undefined }));
 });
+
+function livePicker() {
+  const samples = new Map([["codex/2", "Redis for menus with OAuth"], ["claude/1", "Redis for carts"]]);
+  const chat = vi.fn().mockResolvedValue('["Redis"]');
+  const choose = vi.fn().mockResolvedValue({ choice: "right", confidence: 1 });
+  const publish = vi.fn();
+  const options = { active: true, key: true };
+  const picker = new TopicPicker("/p", () => true,
+    () => options.key ? { chat, choose } as unknown as Sarvam : undefined, () => "english", publish,
+    async (_, __, ___, ____, capture) => {
+      samples.forEach((text, id) => capture?.set(id, text));
+      return structuredClone(result);
+    }, () => options.active);
+  return { samples, chat, choose, picker, options, latest: () => publish.mock.calls.at(-1)![0] };
+}
+
+it("uses AI alone, reuses discovery and forgets the answer when the same topic changes", async () => {
+  const { chat, choose, samples, picker, latest } = livePicker();
+  await picker.refresh(true);
+  expect(latest().chats[0].labels).toEqual(["Redis"]);
+  chat.mockResolvedValueOnce("The menu is cached. What if it changes?");
+  await picker.explain("codex/2", "Redis");
+  expect(choose.mock.calls[0]![0].conversation).toBe(samples.get("codex/2"));
+  await picker.refresh(true, undefined, undefined, true);
+  expect(latest().answer).toContain("menu");
+  expect(chat).toHaveBeenCalledTimes(2);
+  samples.set("codex/2", "Redis for receipts");
+  await picker.refresh(true, undefined, undefined, true);
+  expect(chat).toHaveBeenCalledTimes(3);
+  expect(latest().answer).toBeUndefined();
+  expect(JSON.stringify(chat.mock.calls)).not.toContain("carts");
+});
+
+it("uses only the new chat after a switch and stops checking the superseded draft", async () => {
+  const { chat, choose, picker, latest } = livePicker();
+  await picker.refresh(true);
+  chat.mockResolvedValueOnce("What if the menu changes?");
+  const old = picker.explain("codex/2", "Redis");
+  await picker.select("claude/1");
+  await old;
+  expect(choose).not.toHaveBeenCalled();
+  chat.mockResolvedValueOnce("The cart uses Redis. What if Redis fails?");
+  await picker.explain("claude/1", "Redis");
+  expect(choose.mock.calls[0]![0].conversation).toBe("Redis for carts");
+  expect(latest().answer).toContain("cart");
+});
+
+it("uses local keywords on discovery failure and a general explanation for empty excerpts", async () => {
+  const { chat, choose, samples, picker, latest } = livePicker();
+  chat.mockRejectedValueOnce(Error("offline"));
+  await picker.refresh(true);
+  expect(latest().chats[0].labels).toEqual(["OAuth"]);
+  await picker.refresh(true);
+  expect(chat).toHaveBeenCalledTimes(1);
+  samples.clear();
+  await picker.refresh(true);
+  chat.mockResolvedValueOnce("An explanation");
+  await picker.explain("codex/2", "OAuth");
+  expect(choose.mock.calls[0]![0]).not.toHaveProperty("conversation");
+  expect(latest().answer).toBe("An explanation");
+});
+
+it("does no remote discovery without a key, while hidden or without trust", async () => {
+  const { chat, options, picker } = livePicker();
+  options.key = false;
+  await picker.refresh(true);
+  options.key = true;
+  options.active = false;
+  await picker.refresh(true);
+  options.active = true;
+  await picker.refresh(false);
+  expect(chat).not.toHaveBeenCalled();
+});
+
+it("drops a grounded answer when consent is disabled even if the local label is identical", async () => {
+  const { chat, picker, latest, options } = livePicker();
+  chat.mockResolvedValueOnce('["OAuth"]').mockResolvedValueOnce("OAuth for menus. What if access expires?");
+  await picker.refresh(true);
+  await picker.explain("codex/2", "OAuth");
+  expect(latest().answer).toContain("menus");
+  options.active = false;
+  picker.resetDiscovery();
+  await picker.refresh(true);
+  expect(latest().answer).toBeUndefined();
+  expect(chat).toHaveBeenCalledTimes(2);
+});

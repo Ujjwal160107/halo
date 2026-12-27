@@ -1,13 +1,16 @@
 import type { Finding, FixResult, Lesson, Line } from "../core/concept";
 import { EXERCISES, type ExerciseId, type Simulation } from "../core/exercises";
+import { reworded, type ShownWords } from "../core/live";
 import { advance, type Progress } from "../core/progress";
 import { dueRecall, recalled } from "../core/recall";
 import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
-import { relocate } from "../core/written";
-import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, Verdict, ViewState } from "../shared/view";
+import type { SavedLesson } from "../core/saved-lesson";
+import { isKeyProblem, type Activity, type AgentStatus, type CallRow, type ChallengeStatus, type ConceptStatus, type Language, type SarvamFailure, type Turn, type Verdict, type ViewState } from "../shared/view";
+import type { Conditions, LiveLessons, Prepared } from "./live-lessons";
 import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
-import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
+import { failureNotice, NOTICES, noticeOf, sarvamNotice, type Notice } from "./phrases";
+import { WaitingLessons, type LessonStore } from "./waiting-lessons";
 
 export interface Recording {
   stop(): Promise<{ wav: Uint8Array; seconds: number }>;
@@ -28,21 +31,20 @@ export interface Host {
   record(onLevel: (level: number) => void, onEnd: () => void): Promise<Recording>;
 }
 
-export interface Store {
-  progress(): Progress;
+export interface Store extends LessonStore {
   saveProgress(progress: Progress): void;
-  finished(): string[];
-  saveFinished(ids: string[]): void;
 }
 
-export interface Settings {
-  language: Language;
+export interface Settings extends Conditions {
   speakReplies: boolean;
-  hasKey: boolean;
 }
 
 interface Active {
   finding: Finding;
+  /** The question is still being written. */
+  preparing?: boolean;
+  /** What a model wrote for this lesson. Without them it uses the built-in words. */
+  words?: ShownWords;
   turns: Turn[];
   answered: boolean;
   /** Only built-in replies can be rendered again in a different language. */
@@ -69,7 +71,7 @@ class MicrophoneError extends Error {}
 
 /** Owns the current lesson and decides what happens next. No VS Code, no HTTP. */
 export class Session {
-  private readonly queue = new Map<string, Finding>();
+  private readonly queue: WaitingLessons;
   private active?: Active;
   private agent: AgentStatus = "off";
   private activity: Activity = "idle";
@@ -87,8 +89,11 @@ export class Session {
     private readonly mentor: Mentor,
     private readonly store: Store,
     private settings: Settings,
+    private readonly lessons: Pick<LiveLessons, "saved" | "prepare" | "ahead" | "retry" | "drop">,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    this.queue = new WaitingLessons(store);
+  }
 
   get waiting(): number {
     return this.queue.size;
@@ -101,22 +106,30 @@ export class Session {
   /** What not to teach again. */
   knownTitles(): string[] {
     const met = Object.values(this.store.progress()).map((p) => p.title);
-    return [...new Set([...met, ...[...this.queue.values()].map(titleOf)])];
+    return [...new Set([...met, ...this.queue.titles])];
   }
 
   /** While the agent is working its code is still changing, so new lessons wait. */
   agentIs(status: AgentStatus): void {
     this.agent = status;
+    // The code this question is about may be about to change. It goes back to waiting.
+    if (status === "working" && this.active?.preparing && !this.active.recall) this.start(undefined);
     this.startIfFree();
-    this.render();
+    this.changed();
   }
 
   /** A lesson written from an agent's work. */
   add(finding: Finding): void {
-    if (this.store.finished().includes(finding.id)) return;
-    this.queue.set(finding.id, finding);
+    this.queue.add(finding);
     this.startIfFree();
-    this.render();
+    this.changed();
+  }
+
+  /** Lessons that were waiting when the window closed. */
+  restore(waiting: { saved: SavedLesson; source?: string }[]): void {
+    this.queue.restore(waiting);
+    this.startIfFree();
+    this.changed();
   }
 
   couldNotRead(failure: SarvamFailure): void {
@@ -127,50 +140,59 @@ export class Session {
   configure(settings: Partial<Settings>): void {
     const languageChanged = settings.language !== undefined && settings.language !== this.settings.language;
     this.settings = { ...this.settings, ...settings };
+    // Already on screen: words saved in the new language, or the built-in ones. Nothing is written over an open question.
+    if (languageChanged && this.active) this.show(this.active, { words: this.lessons.saved(this.active.finding, this.settings.language) });
     if (languageChanged && this.active?.correction) {
       const { index, verdict } = this.active.correction;
       this.active.turns[index] = { who: "halo", text: builtIn(this.context(this.active), verdict).text };
     }
     if (languageChanged || settings.speakReplies === false) this.silence();
     if (settings.hasKey || languageChanged) this.notice = undefined;
-    this.render();
+    if (settings.hasKey) this.lessons.retry();
+    if (this.active?.preparing) void this.prepare(this.active);
+    this.changed();
   }
 
   /** A project file changed. `findings` is everything Halo sees in it now. */
   fileChanged(file: string, source: string, findings: Finding[], schema?: string): void {
-    const finished = new Set(this.store.finished());
-    for (const [id, finding] of this.queue) {
-      if (finding.file !== file) continue;
-      const moved = finding.written && relocate(finding, source);
-      if (moved) this.queue.set(id, moved);
-      else this.queue.delete(id);
-    }
-    for (const finding of findings) if (!finished.has(finding.id)) this.queue.set(finding.id, finding);
-
+    this.queue.fileChanged(file, source, findings);
     if (this.active?.finding.file === file) {
       const current = this.queue.get(this.active.finding.id);
+      if (this.active.preparing) {
+        // Nothing has been asked yet, so a problem that is gone needs no lesson.
+        this.active.finding = current ?? this.active.finding;
+        if (current) void this.prepare(this.active);
+        else this.start(undefined);
+      }
       // Fixing it in the real project counts just as much as fixing the copy.
-      if (current) this.active.finding = current;
+      else if (current) this.follow(current);
       else if (!this.active.finding.written) this.judge(source, schema);
-      this.active.lost = !current && !!this.active.finding.written;
+      if (this.active) this.active.lost = !current && !!this.active.finding.written;
     }
     this.startIfFree();
-    this.render();
+    this.changed();
+  }
+
+  /** The same problem after an edit. With other facts every answer and reply so far is about code that is gone, so the question starts over. */
+  private follow(current: Finding): void {
+    const facts = (finding: Finding) => lessonFor(finding, this.settings.language).facts.join("\n");
+    if (facts(current) === facts(this.active!.finding)) this.active!.finding = current;
+    else this.open(current);
   }
 
   /** Brings a file's lesson forward because the learner asked for it. */
   focusFile(file: string): boolean {
-    const next = [...this.queue.values()].find((f) => f.file === file);
+    const next = this.queue.inFile(file);
     if (!next) return false;
     if (this.active?.finding.id !== next.id) this.start(next);
-    this.render();
+    this.changed();
     return true;
   }
 
   async submit(text: string, seconds?: number): Promise<void> {
     const active = this.active;
     const learner = text.trim();
-    if (!active || !learner || this.activity === "thinking") return;
+    if (!active || active.preparing || !learner || this.activity === "thinking") return;
     this.silence();
     this.notice = undefined;
     active.turns.push({ who: "you", text: learner, seconds });
@@ -200,7 +222,8 @@ export class Session {
     }
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });
     this.notice = reply.notice;
-    this.setActivity("idle");
+    this.activity = "idle";
+    this.changed();
     if (reply.line && this.settings.speakReplies) await this.say(reply.line, false, audio);
   }
 
@@ -211,7 +234,7 @@ export class Session {
   }
 
   async hear(): Promise<void> {
-    if (!this.active || this.question === this.clip) return;
+    if (!this.active || this.active.preparing || this.question === this.clip) return;
     this.notice = undefined;
     this.render();
     const said = this.say(this.context(this.active).lesson.question, true);
@@ -227,7 +250,7 @@ export class Session {
       this.epoch++;
       return this.setActivity("idle");
     }
-    if (!this.active || this.activity !== "idle") return;
+    if (!this.active || this.active.preparing || this.activity !== "idle") return;
     this.silence();
     this.notice = undefined;
     if (!this.settings.hasKey) {
@@ -293,18 +316,14 @@ export class Session {
     if (this.active) return;
     const due = dueRecall(this.store.progress(), this.now());
     if (due) this.start(sampleFinding(due), true);
-    this.render();
+    this.changed();
   }
 
   next(): void {
-    if (this.active && !this.active.recall) {
-      const { id } = this.active.finding;
-      this.queue.delete(id);
-      this.store.saveFinished([...new Set([...this.store.finished(), id])]);
-    }
+    if (this.active && !this.active.recall) this.queue.finish(this.active.finding.id);
     this.active = undefined;
-    this.start(this.agent === "working" ? undefined : this.pick());
-    this.render();
+    this.start(this.agent === "working" ? undefined : this.queue.pick());
+    this.changed();
   }
 
   render(): void {
@@ -316,17 +335,24 @@ export class Session {
   dispose(): void {
     this.epoch++;
     this.clip++;
+    this.lessons.drop();
     discard(this.recording);
   }
 
   private startIfFree(): void {
     if (this.active || this.agent === "working") return;
-    const next = this.pick();
+    const next = this.queue.pick();
     // Starting clears the notice, so only start when there is a lesson to show instead.
     if (next) this.start(next);
   }
 
   private start(finding: Finding | undefined, recall = false): void {
+    this.open(finding, recall);
+    if (this.active && !finding!.written) void this.prepare(this.active);
+  }
+
+  /** Shows a lesson from its first question, in the built-in words. */
+  private open(finding: Finding | undefined, recall = false): void {
     this.epoch++;
     this.silence();
     discard(this.recording);
@@ -336,11 +362,32 @@ export class Session {
     this.active = finding && { finding, turns: [], answered: false, challenge: "ready", recall };
   }
 
-  /** Something new teaches more than something already practised. */
-  private pick(): Finding | undefined {
-    const progress = this.store.progress();
-    const waiting = [...this.queue.values()];
-    return waiting.find((f) => !progress[f.conceptId]) ?? waiting.find((f) => progress[f.conceptId]?.status !== "practised") ?? waiting[0];
+  /** Has the question written before it is shown. What was saved, or no key, needs no waiting. */
+  private async prepare(active: Active): Promise<void> {
+    const epoch = ++this.epoch;
+    const { ready, later } = this.lessons.prepare(active.finding, this.settings);
+    active.preparing = !ready;
+    if (ready) return this.show(active, ready);
+    const prepared = await later;
+    if (!prepared || epoch !== this.epoch) return;
+    active.preparing = false;
+    this.show(active, prepared);
+    this.changed();
+  }
+
+  private show(active: Active, { words, failure }: Prepared): void {
+    const { language } = this.settings;
+    const { facts } = lessonFor(active.finding, language);
+    active.words = words && { ...words, language, facts, snippet: active.finding.snippet };
+    if (failure && isKeyProblem(failure)) this.notice = sarvamNotice(language, failure);
+  }
+
+  /** Ends every event that can change which lesson is needed next. Drawing the panel alone never pays for anything. */
+  private changed(): void {
+    const { active } = this;
+    // Once a lesson is answered the next is written, so it opens at once. Never more than one: each costs the learner money.
+    if (!active?.preparing) this.lessons.ahead(active?.answered && this.agent !== "working" ? this.queue.pick(active.finding.id) : undefined, this.settings);
+    this.render();
   }
 
   private judge(source: string, schema?: string): void {
@@ -418,7 +465,8 @@ export class Session {
 
   private context(active: Active): Context {
     const { language } = this.settings;
-    return { finding: active.finding, language, lesson: lessonFor(active.finding, language) };
+    const { finding, words } = active;
+    return { finding, language, lesson: reworded(lessonFor(finding, language), finding, language, words) };
   }
 
   private setActivity(activity: Activity): void {
@@ -435,7 +483,7 @@ export class Session {
       hasKey,
       speakReplies,
       activity: this.activity,
-      waiting: Math.max(0, this.queue.size - (this.active && this.queue.has(this.active.finding.id) ? 1 : 0)),
+      waiting: Math.max(0, this.queue.size - (this.active && this.queue.get(this.active.finding.id) ? 1 : 0)),
       notice: this.notice?.text,
       noticeAboutKey: this.notice?.aboutKey,
       progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
@@ -460,8 +508,10 @@ export class Session {
       file: active.finding.file,
       line: active.finding.focus.line,
       written: !!active.finding.written,
+      live: !active.preparing && lesson.question.text !== lessonFor(active.finding, language).question.text,
       sample: active.recall ? active.finding.snippet : undefined,
-      question: lesson.question.text,
+      question: active.preparing ? NOTICES[language].preparing : lesson.question.text,
+      preparing: active.preparing,
       turns: active.turns,
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,

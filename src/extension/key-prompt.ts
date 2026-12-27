@@ -25,3 +25,33 @@ export function askForKey(): Promise<string | undefined> {
     box.show();
   });
 }
+
+/** A saved false is a decision too, including one made with the old disable command. */
+export class TopicConsent {
+  private asking = false;
+
+  constructor(private state: vscode.Memento) {}
+
+  get enabled() {
+    return this.state.get("dynamicTopics") === true && vscode.workspace.isTrusted;
+  }
+
+  async ask(hasKey: boolean, explicit = false) {
+    if (!vscode.workspace.isTrusted || this.asking ||
+        (!explicit && (!hasKey || this.state.get("dynamicTopics") !== undefined))) return false;
+    this.asking = true;
+    try {
+      const answer = await vscode.window.showInformationMessage("Use recent chat messages for Halo topics in this project?", {
+        modal: true,
+        detail: "While Halo is visible, Halo sends short, redacted pieces of the selected Codex or Claude chat to Sarvam to find topics and explain them. Up to 1,200 characters from recent messages go each time they change and when you ask for an explanation. Filtering can miss private text. This uses API credits. Choose No for local keywords and general explanations. Change this later with Halo: Enable Dynamic Topics or Halo: Disable Dynamic Topics.",
+      }, "Yes", "No");
+      const enable = answer === "Yes" && vscode.workspace.isTrusted;
+      await this.state.update("dynamicTopics", enable);
+      return enable;
+    } finally { this.asking = false; }
+  }
+
+  disable() {
+    return this.state.update("dynamicTopics", false);
+  }
+}
