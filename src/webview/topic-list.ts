@@ -1,6 +1,7 @@
 import { isKeyProblem, type AgentStatus, type Language } from "../shared/view";
 import { h, icon, iconButton, speech } from "./dom";
-import { keyPrivacy, STRINGS, type Strings } from "./strings";
+import { keyNote } from "./key-note";
+import { STRINGS, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 
 /*
@@ -116,7 +117,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // Refresh stays put while it works, so keyboard focus does too.
     const parts = kind === "loading" ? [renderSource(strings.topics.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
     if (kind === "empty" || kind === "failed") {
-      parts.push(h("div", { class: "choices" }, button(view.lessonOpen ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
+      parts.push(h("div", { class: "choices" }, button(view.lessonOpen || exampleFirst(kind) ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
     }
     return parts;
   }
@@ -211,17 +212,19 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     );
   }
 
+  /** With no chat to pick from, the example is the way in, so it gets the light. */
+  const exampleFirst = (kind: Screen["kind"]) => kind === "restricted" || kind === "empty";
+
   function renderFoot(kind: Screen["kind"]): HTMLElement[] {
     const working = strings.agent[view.agent];
-    // With no trusted workspace the example is the only thing to do, so it gets the light.
-    const example = button(kind === "restricted" ? "primary" : "link", "example", { type: "example" }, strings.example(view.hasKey));
+    const example = button(exampleFirst(kind) ? "primary" : "link", "example", { type: "example" }, strings.example(view.hasKey));
     return [
       h(
         "div",
         { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
         h("div", { class: "choices" }, example, view.agent === "off" && kind !== "restricted" && button("link", "connect", { type: "connect" }, strings.connect)),
-        !view.hasKey && h("p", { class: "label" }, keyPrivacy(strings, view.agent)),
+        !view.hasKey && keyNote(strings, view.agent),
       ),
       ...(view.extra ?? []),
     ];

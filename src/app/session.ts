@@ -6,7 +6,7 @@ import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
 import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, Verdict, ViewState } from "../shared/view";
-import { failureOf, type Context, type Mentor } from "./mentor";
+import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
 import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
 
 export interface Recording {
@@ -45,6 +45,8 @@ interface Active {
   finding: Finding;
   turns: Turn[];
   answered: boolean;
+  /** How the first answer was graded. Set once there is a reply to it. */
+  verdict?: Verdict;
   challenge: ChallengeStatus;
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
@@ -124,9 +126,11 @@ export class Session {
 
   configure(settings: Partial<Settings>): void {
     const languageChanged = settings.language !== undefined && settings.language !== this.settings.language;
+    const before = this.active && this.context(this.active);
     this.settings = { ...this.settings, ...settings };
+    if (languageChanged && before) this.translate(this.active!, before);
     if (languageChanged || settings.speakReplies === false) this.silence();
-    if (settings.hasKey) this.notice = undefined;
+    if (settings.hasKey || languageChanged) this.notice = undefined;
     this.render();
   }
 
@@ -178,12 +182,21 @@ export class Session {
 
     if (answer) {
       active.answered = true;
+      active.verdict = answer.verdict;
       this.credit(active, answer.verdict);
     }
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });
     this.notice = reply.notice;
     this.setActivity("idle");
     if (reply.line && this.settings.speakReplies) await this.say(reply.line);
+  }
+
+  /** Says a built-in explanation again in the new language. Words a model wrote stay as they are. */
+  private translate(active: Active, before: Context): void {
+    if (!active.verdict) return;
+    const old = builtIn(before, active.verdict).text;
+    const { text } = builtIn(this.context(active), active.verdict);
+    active.turns = active.turns.map((turn) => (turn.who === "halo" && turn.text === old ? { ...turn, text } : turn));
   }
 
   /** The learner would rather see the answer than guess. */
