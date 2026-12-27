@@ -68,6 +68,11 @@ export interface Lesson {
     sameAs?: Amount;
   };
   explanation: Line;
+  /**
+   * How to fix it, for a lesson with no challenge to teach that. `explanation` ends with it.
+   * Models put its steps in the wrong order and the check let them, so code says it. `words` give away a model that tried.
+   */
+  fix?: Line & { words: RegExp };
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */
   notes: { line: number; text: string; strong: boolean }[];

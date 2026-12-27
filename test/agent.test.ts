@@ -8,12 +8,14 @@ import { LessonWriter, parseDraft } from "../src/app/lesson-writer";
 import { Mentor } from "../src/app/mentor";
 import { Session, type Host, type Store } from "../src/app/session";
 import { regionsOf, textOf, type AgentTurn } from "../src/core/agent-turn";
+import type { Finding } from "../src/core/concept";
 import type { Progress } from "../src/core/progress";
 import { detect } from "../src/core/registry";
 import { addHooks, hasHooks, hookCommand, parseEvent, removeHooks } from "../src/extension/claude-hooks";
 import { SarvamClient } from "../src/sarvam/client";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
+import { savedLessons } from "./saved-lessons";
 
 const source = `import { redis } from "./redis";
 
@@ -52,16 +54,17 @@ function setup({ key = true } = {}) {
   let state!: ViewState;
   let progress: Progress = {};
   let finished: string[] = [];
+  let written: Finding[] = [];
   const host: Host = {
     render: (s) => void (state = structuredClone(s)),
     level: () => {}, play: () => {}, silence: () => {}, highlight: () => {},
     openSandbox: async () => { throw new Error("there is no sandbox for these"); },
     record: async () => { throw new Error("not used"); },
   };
-  const store: Store = { progress: () => progress, saveProgress: (p) => void (progress = p), finished: () => finished, saveFinished: (f) => void (finished = f) };
+  const store: Store = { progress: () => progress, saveProgress: (p) => void (progress = p), finished: () => finished, saveFinished: (f) => void (finished = f), written: () => written, saveWritten: (f) => void (written = f) };
   const client = new SarvamClient({ apiKey: "k", baseUrl: server.url, retryDelayMs: 1 });
   const sarvam = () => (key ? client : undefined);
-  const session = new Session(host, new Mentor(sarvam), store, { language: "english", speakReplies: false, hasKey: key });
+  const session = new Session(host, new Mentor(sarvam), store, { language: "english", speakReplies: false, hasKey: key, visible: true }, savedLessons);
   return { session, companion: new Companion(session, new LessonWriter(sarvam)), get state() { return state; }, get progress() { return progress; } };
 }
 

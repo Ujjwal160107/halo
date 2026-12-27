@@ -52,10 +52,13 @@ function render(before: ViewState | undefined): void {
   main.replaceChildren(...(state.lesson ? renderLesson(state.lesson) : renderEmpty()));
   if (focused) document.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
   renderNotice();
-  voice.update(state);
+  // There is nothing to answer yet.
+  voice.update(state.lesson?.preparing ? { ...state, lesson: undefined } : state);
   topics.update({ ...state, lessonOpen: !!state.lesson, extra: state.lesson ? [] : renderLearned() });
   // The lesson replaces the button that started it.
   if (state.lesson && (focused === "recall" || focused === "example" || focused === "chat-example")) voice.focus();
+  // The field was hidden while Halo wrote the question.
+  if (before?.lesson?.preparing && state.lesson && !state.lesson.preparing && document.hasFocus() && document.activeElement === document.body) voice.focus();
   if (focused === "key" || focused === "notice-key" || focused === "follow-up-key") keepPlaceAfterKey(focused);
 
   const lesson = state.lesson;
@@ -154,14 +157,14 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
   const parts: HTMLElement[] = [
     speech(
       mascotUrl,
-      h("h1", {}, lesson.question),
+      h("h1", { role: lesson.preparing && "status" }, lesson.question),
       h(
         "p",
         { class: "where label" },
         lesson.sample
           ? strings.recallSample
           : h("button", { class: "link", title: strings.showCode, "data-focus": "code", onclick: send({ type: "code" }) }, `${lesson.file.split("/").at(-1)}, line ${lesson.line}`),
-        state.hasKey && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
+        state.hasKey && !lesson.preparing && iconButton("sound", strings.hear, send({ type: "hear" }), { "data-focus": "hear" }),
       ),
       lesson.written && h("p", { class: "label" }, strings.written),
     ),
@@ -174,7 +177,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
         h(
           "div",
           { class: "choices" },
-          h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
+          !lesson.preparing && h("button", { class: "secondary", "data-focus": "reveal", onclick: send({ type: "reveal" }) }, strings.reveal),
           h("button", { class: "link", "data-focus": "next", onclick: send({ type: "next", id: lesson.id }) }, strings.skip),
         ),
       );

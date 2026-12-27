@@ -185,6 +185,7 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "lesson swallowed error": { ...base, chat: undefined, lesson: swallowed },
   "lesson, key rejected": { ...base, chat: undefined, lesson: answered, notice: "Sarvam did not accept the key. Add a new one.", noticeAboutKey: true },
   "lesson, no key": { ...base, chat: undefined, lesson, hasKey: false, notice: "Answering by voice needs a Sarvam key. You can type for now.", noticeAboutKey: true },
+  "lesson preparing": { ...base, chat: undefined, lesson: { ...lesson, preparing: true, question: "Looking at the code, then I'll ask you something…", turns: [] } },
   "recall due": { ...base, chat: undefined, recall, progress },
   "recall due, no key": { ...base, agent: "off", chat: undefined, hasKey: false, recall, progress },
   "recall due beside topics": { ...base, recall, progress },

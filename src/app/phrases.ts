@@ -68,6 +68,8 @@ export interface Notice {
 }
 
 interface Notices {
+  /** In place of the question while it is being written. */
+  preparing: string;
   followUpNeedsKey: string;
   voiceNeedsKey: string;
   heardNothing: string;
@@ -86,6 +88,7 @@ interface Notices {
 
 export const NOTICES: PerLanguage<Notices> = {
   hinglish: {
+    preparing: "Code dekh raha hoon, phir ek sawaal poochhunga…",
     followUpNeedsKey: "Aage ke sawaalon ke liye Sarvam key chahiye.",
     voiceNeedsKey: "Bolkar jawab dene ke liye Sarvam key chahiye. Tab tak type kar sakte ho.",
     heardNothing: "Kuch sunai nahi diya. Phir se bolo ya type karo.",
@@ -102,6 +105,7 @@ export const NOTICES: PerLanguage<Notices> = {
     challengeBody: "Sandbox is file ki safe copy hai. Asli code nahi badlega.",
   },
   hindi: {
+    preparing: "Code देख रहा हूँ, फिर एक सवाल पूछूँगा…",
     followUpNeedsKey: "आगे के सवालों के लिए Sarvam key चाहिए।",
     voiceNeedsKey: "बोलकर जवाब देने के लिए Sarvam key चाहिए। तब तक type कर सकते हो।",
     heardNothing: "कुछ सुनाई नहीं दिया। फिर से बोलो या type करो।",
@@ -118,6 +122,7 @@ export const NOTICES: PerLanguage<Notices> = {
     challengeBody: "Sandbox इस file की safe copy है। असली code नहीं बदलेगा।",
   },
   english: {
+    preparing: "Looking at the code, then I'll ask you something…",
     followUpNeedsKey: "Follow-up questions need a Sarvam key.",
     voiceNeedsKey: "Answering by voice needs a Sarvam key. You can type for now.",
     heardNothing: "I did not hear anything. Try again or type.",

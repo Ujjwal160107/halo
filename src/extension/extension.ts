@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { Companion } from "../app/companion";
 import { LessonWriter } from "../app/lesson-writer";
+import { LiveLessons, type SavedWords, type WordStore } from "../app/live-lessons";
+import { LiveWriter } from "../app/live-writer";
 import { Mentor } from "../app/mentor";
 import { Session, type Host, type Settings, type Store } from "../app/session";
 import { regionsOf, type AgentTurn } from "../core/agent-turn";
@@ -50,6 +52,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       language: config.get("language", "hinglish"),
       speakReplies: config.get("speakReplies", true),
       hasKey: !!apiKey,
+      visible: panel.visible,
     };
   };
 
@@ -88,17 +91,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     record: startRecording,
   };
 
-  const store: Store = {
+  const store: Store & WordStore = {
     progress: () => context.globalState.get<Progress>("progress", {}),
     saveProgress: (progress) => void context.globalState.update("progress", progress),
     finished: () => context.workspaceState.get<string[]>("finished", []),
     // Old lessons rarely come back; keep the list from growing for ever.
     saveFinished: (ids) => void context.workspaceState.update("finished", ids.slice(-500)),
+    written: () => context.workspaceState.get<Finding[]>("written", []),
+    saveWritten: (findings) => void context.workspaceState.update("written", findings),
+    words: () => context.workspaceState.get<SavedWords[]>("words", []),
+    saveWords: (words) => void context.workspaceState.update("words", words),
   };
 
   // An environment variable, not a setting: a cloned project must not be able to redirect the key.
   const sarvam = () => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined);
-  const session = new Session(host, new Mentor(sarvam), store, settings());
+  // Read before any event can save over it.
+  const leftOver = store.written();
+  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(sarvam), store));
   const companion = new Companion(session, new LessonWriter(sarvam));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   const picker = project?.scheme === "file"
@@ -112,9 +121,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     : undefined;
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
   function visibility() {
+    // Also draws the panel again: a recall can become due while it is closed.
+    session.configure({ visible: panel.visible });
     if (!panel.visible) return live?.dispose();
-    // A recall can become due while the panel is closed.
-    session.render();
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
     void refreshChats(requestedSource);
   }
@@ -442,6 +451,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }, settingsProblem);
   }
 
+  /** Lessons about an agent's work are paid for once, so they outlive the window. */
+  async function restoreWritten() {
+    const read = (uri: vscode.Uri) => vscode.workspace.fs.readFile(uri).then((bytes) => new TextDecoder().decode(bytes), () => undefined);
+    if (leftOver.length > 0) session.restore(await Promise.all(leftOver.map(async (finding) => ({ finding, source: await read(uriOf(finding)) }))));
+  }
+
   async function restoreConnections() {
     if (!vscode.workspace.isTrusted) return;
     claudeOn = !!await claude?.connected().catch(() => false);
@@ -454,6 +469,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   session.render();
   await restoreConnections();
+  await restoreWritten();
   if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
   return { state: () => latest, send: handle, connectClaude, connectCodex };
 }

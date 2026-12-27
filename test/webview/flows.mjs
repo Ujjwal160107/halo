@@ -109,6 +109,17 @@ export const FLOWS = {
       [...document.fonts].some((font) => font.family.includes("Anek") && font.unicodeRange.includes("U+900") && font.status === "loaded")));
   },
 
+  async "waits for a question that is being written"(page, check) {
+    await page.open({ scenario: "lesson preparing" });
+    check("it says what Halo is doing", await shows(page, "main h1", "Looking at the code"));
+    check("there is nothing to answer, hear or give up on", await page.run(() =>
+      document.querySelector(".dock").hidden && !document.querySelector("[data-focus=reveal], [data-focus=hear]")));
+    check("it can be skipped", await page.run(() => !!document.querySelector("[data-focus=next]")));
+    await page.run(() => preview.show({ lesson: preview.scenarios.lesson.lesson }));
+    check("the question arrives", await shows(page, "main h1", "How many queries"));
+    check("the learner can answer", await page.run(() => !document.querySelector(".dock").hidden));
+  },
+
   async "folds for a new lesson before the chats have loaded"(page, check) {
     await page.open({ scenario: "lesson" });
     await click(page, ".topics-toggle");
