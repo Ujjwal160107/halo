@@ -70,13 +70,7 @@ export interface LessonView {
   answered: boolean;
   /** Present only once the learner has answered: it gives the answer away. */
   picture?: Picture;
-  challenge?: {
-    title: string;
-    body: string;
-    goal: string;
-    status: ChallengeStatus;
-    message?: string;
-  };
+  challenge?: { title: string; body: string; goal: string; status: ChallengeStatus; message?: string };
 }
 
 export type Activity = "idle" | "listening" | "transcribing" | "thinking";
