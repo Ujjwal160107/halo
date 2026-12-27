@@ -1,14 +1,46 @@
-import { calleePath, enclosingLoop, enclosingScope, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
+import { calleePath, enclosingLoop, enclosingScope, isFunction, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
-import { isBatch, pluralName, singular } from "../names";
+import { isBatch, isConstantName, pluralName, singular } from "../names";
 
 const SAMPLE = 100;
 const REQUEST = /^(fetch|axios|got|ky)$/;
+const PAUSE = /^(setTimeout|sleep|delay|wait)$/;
 
 function isRequest(node: Node): boolean {
   if (node.type !== "CallExpression") return false;
   const path = calleePath(node);
   return !!path && REQUEST.test(path[0]!);
+}
+
+/** An awaited pause between requests is a choice, usually to respect a rate limit. A timer that aborts a slow request is not. */
+function pauses(loop: Node): boolean {
+  let found = false;
+  walk(loop, (node, parents) => {
+    if (node.type !== "AwaitExpression" || parents.slice(1).some(isFunction)) return;
+    const { argument } = node;
+    found ||= argument.type === "CallExpression" ? PAUSE.test(calleePath(argument)?.at(-1) ?? "") : resolvesOnTimer(argument);
+  });
+  return found;
+}
+
+/** `new Promise((done) => setTimeout(done, 200))`, or a timer callback that calls `done`. */
+function resolvesOnTimer(node: Node): boolean {
+  if (node.type !== "NewExpression" || node.callee.type !== "Identifier" || node.callee.name !== "Promise") return false;
+  const start = node.arguments[0];
+  if (start?.type !== "ArrowFunctionExpression" && start?.type !== "FunctionExpression") return false;
+  const done = start.params[0];
+  if (done?.type !== "Identifier") return false;
+  const isDone = (n: Node | undefined) => n?.type === "Identifier" && n.name === done.name;
+  let resolves = false;
+  walk(start.body, (call) => {
+    if (call.type !== "CallExpression" || calleePath(call)?.at(-1) !== "setTimeout") return;
+    const callback = call.arguments[0];
+    resolves ||= isDone(callback);
+    if (callback && isFunction(callback)) {
+      walk(callback, (inner) => void (resolves ||= inner.type === "CallExpression" && isDone(inner.callee)));
+    }
+  });
+  return resolves;
 }
 
 export const sequentialRequests: Concept = {
@@ -36,6 +68,7 @@ export const sequentialRequests: Concept = {
           calls: [{ line, label: "request", repeats: true }],
           terms: ["await", "fetch", "Promise.all", items, "parallel"],
           detail: { items },
+          quiet: isConstantName(loop.over) || pauses(loop.node),
         }),
       );
     });
@@ -60,7 +93,12 @@ export const sequentialRequests: Concept = {
         `Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.`,
         `For very long lists, send them in batches so the other server is not overloaded.`,
       ],
-      numeric: { units: ["second", "seconds", "sec", "s", "सेकंड", "सेकेंड"], answer: 20, close: [20000] },
+      numeric: {
+        units: ["second", "seconds", "sec", "s", "सेकंड", "सेकेंड"],
+        answer: 20,
+        close: [20000],
+        sameAs: { units: ["ms", "millisecond", "milliseconds", "मिलीसेकंड"], answer: 20000 },
+      },
       explanation: everyLanguage({
         hinglish: `Loop mein await har ${item} par rukta hai, isliye requests ek ke baad ek chalti hain: ${SAMPLE} x 200 ms, yaani 20 seconds. Ek saath bhejo toh lagbhag utna hi time lagega jitna sabse slow request leti hai.`,
         hindi: {

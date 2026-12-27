@@ -164,3 +164,36 @@ export function calleePath(call: t.CallExpression): string[] | undefined {
   if (node.type !== "Identifier") return undefined;
   return [node.name, ...path];
 }
+
+/**
+ * What `const name = ...` holds, seen from a node with these parents. Undefined when the functions around it
+ * bind that name more than once, so shadowing cannot mislead.
+ */
+export function constantValue(parents: readonly Node[], name: string): Node | undefined {
+  let bindings = 0;
+  let value: Node | undefined;
+  /** `owner` is the function a name belongs to. Another function's own names are not visible here. */
+  const bind = (pattern: Node | null | undefined, owner: Node | undefined, held?: Node | null) => {
+    if (!pattern || !mentions(pattern, name) || (owner && !parents.includes(owner))) return;
+    bindings++;
+    value = held ?? undefined;
+  };
+  walk(parents[0]!, (node, above) => {
+    const outer = above.findLast(isFunction);
+    if (isFunction(node)) for (const param of (node as t.Function).params) bind(param, node);
+    if (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration") bind(node.id, outer);
+    if (node.type === "FunctionExpression") bind(node.id, node);
+    if (node.type === "CatchClause") bind(node.param, outer);
+    if (/^Import\w*Specifier$/.test(node.type)) bind((node as t.ImportSpecifier).local, outer);
+    if (node.type !== "VariableDeclarator") return;
+    const declaration = above.at(-1) as t.VariableDeclaration;
+    bind(node.id, outer, declaration.kind === "const" && node.id.type === "Identifier" ? node.init : undefined);
+  });
+  return bindings === 1 ? value : undefined;
+}
+
+function mentions(pattern: Node, name: string): boolean {
+  let found = false;
+  walk(pattern, (node) => void (found ||= node.type === "Identifier" && node.name === name));
+  return found;
+}

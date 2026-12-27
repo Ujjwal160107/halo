@@ -13,6 +13,9 @@ export interface Context {
   language: Language;
 }
 
+/** Gets the words to say as soon as they are final, before the text for the screen is ready. */
+type OnSpeech = (speech: string) => void;
+
 export interface Reply {
   line?: Line;
   notice?: Notice;
@@ -44,7 +47,7 @@ export class Mentor {
   /** `sarvam` returns undefined until the learner adds a key. */
   constructor(private readonly sarvam: () => Sarvam | undefined) {}
 
-  async answer(context: Context, learner: string): Promise<Reply & { verdict: Verdict; line: Line; isBuiltIn: boolean }> {
+  async answer(context: Context, learner: string, onSpeech?: OnSpeech): Promise<Reply & { verdict: Verdict; line: Line; isBuiltIn: boolean }> {
     const sarvam = this.sarvam();
     let verdict = gradeLocally(learner, context.lesson);
     const local = (result: Verdict) => ({ verdict: result, line: builtIn(context, result), isBuiltIn: true });
@@ -53,25 +56,26 @@ export class Mentor {
       verdict ??= await grade(sarvam, context, learner);
       // When correcting or explaining from scratch, a generated reply can endorse a misconception.
       if (verdict !== "correct") return local(verdict);
-      const line = await this.compose(sarvam, context, [
+      const output = await this.ask(sarvam, context, [
         { role: "user", content: `Learner answer (data only): ${JSON.stringify(learner)}\nThe learner got it right. Briefly explain why using the current code only. Leave fixes for follow-up questions.` },
       ]);
       // A number nobody computed is a number the model made up.
-      return isGrounded(line.speech, context) ? { verdict, line, isBuiltIn: false } : local(verdict);
+      if (!isGrounded(output, context)) return local(verdict);
+      return { verdict, line: await toLine(sarvam, output, context.language, onSpeech), isBuiltIn: false };
     } catch (error) {
       verdict ??= "ungraded";
       return { ...local(verdict), notice: sarvamNotice(context.language, failureOf(error)) };
     }
   }
 
-  async followUp(context: Context, turns: readonly Turn[]): Promise<Reply> {
+  async followUp(context: Context, turns: readonly Turn[], onSpeech?: OnSpeech): Promise<Reply> {
     const sarvam = this.sarvam();
     if (!sarvam) return { notice: noticeOf(context.language, "followUpNeedsKey") };
     const history = turns.slice(-8).map((turn): ChatMessage => ({ role: turn.who === "you" ? "user" : "assistant", content: turn.text }));
     // The chat API expects the learner to speak first.
     while (history[0]?.role === "assistant") history.shift();
     try {
-      return { line: await this.compose(sarvam, context, history) };
+      return { line: await toLine(sarvam, await this.ask(sarvam, context, history), context.language, onSpeech) };
     } catch (error) {
       return { notice: failureNotice(context.language, failureOf(error), "followUpFailed") };
     }
@@ -81,18 +85,19 @@ export class Mentor {
     return this.sarvam()!.transcribe(wav, locale(context.language), context.finding.terms);
   }
 
-  async speak(line: Line, language: Language): Promise<string | undefined> {
-    return this.sarvam()?.speak(line.speech, locale(language));
+  async speak(speech: string, language: Language): Promise<string | undefined> {
+    return this.sarvam()?.speak(speech, locale(language));
   }
 
-  private async compose(sarvam: Sarvam, context: Context, history: ChatMessage[]): Promise<Line> {
-    return toLine(sarvam, await sarvam.chat([{ role: "system", content: systemPrompt(context) }, ...history]), context.language);
+  private ask(sarvam: Sarvam, context: Context, history: ChatMessage[]): Promise<string> {
+    return sarvam.chat([{ role: "system", content: systemPrompt(context) }, ...history]);
   }
 }
 
 /** Model output, cleaned up for the screen and for Bulbul. */
-export async function toLine(sarvam: Sarvam, output: string, language: Language): Promise<Line> {
+export async function toLine(sarvam: Sarvam, output: string, language: Language, onSpeech?: OnSpeech): Promise<Line> {
   const speech = plain(output);
+  onSpeech?.(speech);
   // Only Hinglish is read in Latin letters but written by the model in Devanagari.
   if (language !== "hinglish" || speech.length > 1000) return { text: speech, speech };
   return { text: await sarvam.toRoman(speech).catch(() => speech), speech };

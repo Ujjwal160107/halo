@@ -167,7 +167,10 @@ describe("with Sarvam", () => {
     ]);
     expect(t.log.played).toEqual(["UklGRg=="]);
     // 101 is settled in code, so Prism is not needed.
-    expect(server.calls.map((c) => c.path)).toEqual(["/speech-to-text", "/v2/chat/completions", "/transliterate", "/text-to-speech"]);
+    const paths = server.calls.map((c) => c.path);
+    expect(paths.slice(0, 2)).toEqual(["/speech-to-text", "/v2/chat/completions"]);
+    // These two run at the same time, so either can arrive first.
+    expect(paths.slice(2).sort()).toEqual(["/text-to-speech", "/transliterate"]);
     expect(server.calls.every((c) => c.key === "test-key")).toBe(true);
 
     const speech = server.calls[0]!;
@@ -181,6 +184,24 @@ describe("with Sarvam", () => {
     expect(bodyOf("/v2/chat/completions").messages[0].content).not.toMatch(/agent|learner's code/);
     // Hindi is spoken from Devanagari, with markdown removed.
     expect(bodyOf("/text-to-speech")).toMatchObject({ model: "bulbul:v4-flash", language_code: "hi-IN", text: expect.stringMatching(/^बिल्कुल सही। Loop में findUnique/) });
+  });
+
+  it("fetches the voice without waiting for the Roman text", async () => {
+    const t = setup();
+    t.change("orders.ts", orders);
+    let deliver!: (roman: string) => void;
+    vi.spyOn(SarvamClient.prototype, "toRoman").mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)));
+    const speak = vi.spyOn(t.mentor, "speak");
+    const said = t.session.submit("101");
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(t.state.lesson!.turns).toHaveLength(1);
+    expect(t.log.played).toEqual([]);
+
+    deliver("Bilkul sahi.");
+    await said;
+    expect(t.state.lesson!.turns[1]!.text).toBe("Bilkul sahi.");
+    expect(t.log.played).toHaveLength(1);
+    expect(speak).toHaveBeenCalledOnce();
   });
 
   it("teaches in Hindi without the Roman script step", async () => {

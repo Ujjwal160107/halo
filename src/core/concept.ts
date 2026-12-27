@@ -29,6 +29,10 @@ export interface Finding {
   terms: string[];
   /** Concept-specific words used to build the lesson. */
   detail: Record<string, string>;
+  /** The problem is there but probably on purpose, so Halo does not start a lesson. It still counts when checking a fix. */
+  quiet?: boolean;
+  /** How many quiet findings of this concept the function already had. A fix must not add one. */
+  quietBefore?: number;
   /** Set when a model wrote the lesson, instead of one of the concepts in the registry. */
   written?: Written;
 }
@@ -48,12 +52,21 @@ export const everyLanguage = ({ hinglish, ...rest }: Omit<Record<Language, Line>
   hinglish: { text: hinglish, speech: rest.hindi.speech },
 });
 
+interface Amount {
+  answer: number;
+  units: readonly string[];
+}
+
 export interface Lesson {
   question: Line;
   /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */
   facts: string[];
   /** Set when one number settles the question. `close` numbers show half the idea. */
-  numeric?: { answer: number; close: number[]; units: readonly string[] };
+  numeric?: Amount & {
+    close: number[];
+    /** The same answer in another unit, such as 20,000 ms for 20 seconds. */
+    sameAs?: Amount;
+  };
   explanation: Line;
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */
@@ -67,7 +80,7 @@ export type FixResult = "fixed" | "still-there" | "removed" | "syntax";
 export interface Concept {
   id: string;
   title: string;
-  /** `schema` is the project's Prisma schema, when there is exactly one. */
+  /** Everything present, quiet findings included. `schema` is the project's Prisma schema, when there is exactly one. */
   detect(file: ParsedFile, fileName: string, schema?: string): Finding[];
   lesson(finding: Finding, language: Language): Lesson;
   /** Called only once `detect` no longer reports the problem: did they solve it, or delete it? */
@@ -85,7 +98,7 @@ export function buildFinding(
   file: ParsedFile,
   fileName: string,
   scope: Scope,
-  part: Pick<Finding, "conceptId" | "calls" | "errorPath" | "terms" | "detail"> & { key: string; focus: Node; block: Node },
+  part: Pick<Finding, "conceptId" | "calls" | "errorPath" | "terms" | "detail" | "quiet"> & { key: string; focus: Node; block: Node },
 ): Finding {
   const { key, focus, block, ...rest } = part;
   // At the top level the scope is the whole file, so send only the block.
