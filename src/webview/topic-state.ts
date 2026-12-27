@@ -1,7 +1,7 @@
 import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure } from "../shared/view";
 
 export type { ChatSummary, ChatState };
-export type TopicAction = Extract<FromView, { type: "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "connect" | "example" }>;
+export type TopicAction = Extract<FromView, { type: "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "connect" | "connectCodex" | "example" | "raceExample" }>;
 
 type Ready = Extract<ChatState, { status: "ready" }>;
 

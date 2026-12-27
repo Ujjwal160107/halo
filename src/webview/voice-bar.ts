@@ -9,8 +9,8 @@ export interface VoiceBar {
   showLevel(level: number): void;
   play(audio: string): void;
   stop(): void;
-  /** Puts the learner in the text field. */
-  focus(): void;
+  /** Where the learner carries on: the text field, or the way to unlock it. */
+  field(): HTMLElement;
 }
 
 /** The mic, the text field and Halo's voice. `resize` wraps a change that takes space from the lesson above. */
@@ -19,8 +19,6 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   let lessonId: string | undefined;
   let playing: HTMLAudioElement | undefined;
   let clock: number | undefined;
-  /** The learner sent an answer from the keyboard, so typing should carry on where it was. */
-  let typing = false;
 
   const mic = h("button", { type: "button", class: "mic", onclick: () => !isBusy() && send({ type: "mic" }) });
   const bars = Array.from({ length: 18 }, () => h("i"));
@@ -28,7 +26,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const time = h("span", { class: "time label", "aria-hidden": true });
   const credit = () => h("span", { class: "credit" }, "Voice by Sarvam");
   const voice = h("div", { class: "voice" }, h("div", { class: "meter", "aria-hidden": true }, ...bars), doing, time, credit());
-  const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000 }) as HTMLInputElement;
+  const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000, "data-focus": "answer" }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "send" }, icon("send"));
   const followUpKey = h("button", { class: "link", "data-focus": "follow-up-key", onclick: () => send({ type: "addKey" }) });
   const dock = h("form", { class: "dock", onsubmit: answer }, mic, voice, input, submit);
@@ -43,12 +41,14 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   function answer(event: Event): void {
     event.preventDefault();
     if (dock.hidden || !input.value.trim() || activity !== "idle") return;
-    send({ type: "answer", text: input.value });
+    // From the Send button too: typing carries on here once Halo has replied.
+    input.focus();
+    const text = input.value;
     input.value = "";
-    typing = true;
+    send({ type: "answer", text });
   }
 
-  function update({ activity: next, language, lesson, hasKey }: ViewState): void {
+  function update({ activity: next, language, lesson, hasKey, recordingSupported }: ViewState): void {
     const strings = STRINGS[language];
     const previous = activity;
     activity = next;
@@ -59,7 +59,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     followUpKey.hidden = !needsKey;
     followUpKey.textContent = strings.followUpKey;
     dock.hidden = !lesson || needsKey;
-    mic.hidden = !hasKey && !listening;
+    mic.hidden = !listening && (!hasKey || recordingSupported === false);
     dock.dataset.activity = activity;
     mic.replaceChildren(icon(listening ? "stop" : "mic"));
     label(mic, listening ? strings.stop : strings.speak);
@@ -74,14 +74,11 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
     if (listening && previous !== "listening") startClock();
     if (!listening) clearInterval(clock);
-    if (typing && activity === "idle" && previous !== "idle") {
-      typing = false;
-      // Only if the learner has not moved somewhere else in the meantime.
-      if (document.activeElement === document.body) (dock.hidden ? followUpKey : input).focus({ preventScroll: true });
-    }
     if (lesson?.id !== lessonId) input.value = "";
     lessonId = lesson?.id;
   }
+
+  const field = () => (dock.hidden ? followUpKey : input);
 
   function label(control: HTMLElement, text: string): void {
     control.setAttribute("aria-label", text);
@@ -111,7 +108,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     const show = (on: boolean) => () => {
       if (playing !== next) return;
       // The stop button is about to go, whether it was pressed or the audio ran out.
-      if (!on && speaking.contains(document.activeElement)) mic.focus();
+      if (!on && speaking.contains(document.activeElement)) (dock.hidden || mic.hidden ? field() : mic).focus();
       resize(() => (speaking.hidden = !on));
     };
     next.addEventListener("playing", show(true));
@@ -124,5 +121,5 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     playing?.pause();
   }
 
-  return { elements: [speaking, dock, followUpKey], update, showLevel, play, stop, focus: () => input.focus({ preventScroll: true }) };
+  return { elements: [speaking, dock, followUpKey], update, showLevel, play, stop, field };
 }

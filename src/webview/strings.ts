@@ -11,8 +11,13 @@ export interface Strings {
   agent: Partial<Record<AgentStatus, string>>;
   connectedHint: string;
   connect: string;
+  connectCodex: string;
   written: string;
   example: (hasKey: boolean) => string;
+  raceExample: string;
+  /** Where Halo cannot record. */
+  typeOnly: string;
+  language: string;
   addKey: string;
   /** What works without a key, and what one adds. */
   keyGives: string;
@@ -97,8 +102,12 @@ export const STRINGS: Record<Language, Strings> = {
     agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
     connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
+    connectCodex: "Connect Codex",
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Key ke bina Chai Store try karo",
+    raceExample: "Try the last item race",
+    typeOnly: "Is computer par Halo record nahi kar sakta. Jawab type karo.",
+    language: "Bhasha",
     addKey: "Add Sarvam key",
     keyGives: "Lessons, sandbox aur fix ka check bina key ke chalte hain. Sarvam key se voice, apne shabdon mein diye jawab ka check aur aage ke sawaal bhi milte hain.",
     keySharesTitle: "Key ke saath kya share hota hai?",
@@ -177,8 +186,12 @@ export const STRINGS: Record<Language, Strings> = {
     agent: { working: "Agent काम कर रहा है। खत्म होते ही पूछूँगा।", reading: "देख रहा हूँ agent ने क्या बनाया…" },
     connectedHint: "Coding agent से जुड़ा हूँ।",
     connect: "Claude Code से जोड़ो",
+    connectCodex: "Codex से जोड़ो",
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
     example: (hasKey) => hasKey ? "Chai Store का example try करो" : "बिना key के Chai Store try करो",
+    raceExample: "Last item race try करो",
+    typeOnly: "इस computer पर Halo record नहीं कर सकता। जवाब type करो।",
+    language: "भाषा",
     addKey: "Sarvam key डालो",
     keyGives: "Lessons, sandbox और fix का check बिना key के चलते हैं। Sarvam key से voice, अपने शब्दों में दिए जवाब का check और आगे के सवाल भी मिलते हैं।",
     keySharesTitle: "Key के साथ क्या share होता है?",
@@ -257,8 +270,12 @@ export const STRINGS: Record<Language, Strings> = {
     agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
     connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
+    connectCodex: "Connect Codex",
     written: "Written by AI from your agent's work. It can be wrong.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Try Chai Store without a key",
+    raceExample: "Try the last item race",
+    typeOnly: "Halo cannot record on this computer. Type your answer.",
+    language: "Language",
     addKey: "Add Sarvam key",
     keyGives: "Lessons, the sandbox and fix checks work without a key. A Sarvam key adds voice, feedback on answers in your own words, and follow-up questions.",
     keySharesTitle: "What is shared with a key?",

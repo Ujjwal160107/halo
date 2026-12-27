@@ -458,7 +458,7 @@ export class Session {
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
       challenge: challenge && active.answered && !active.recall
-        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
+        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, checks: active.save, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
         : undefined,
     };
     return state;

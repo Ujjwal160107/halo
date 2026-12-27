@@ -20,10 +20,13 @@ they must be the same idea in two places, such as line 14 and its hundred ticks.
 | `--soft` | `#cfc6b5` | `#4c463b` | Learner's words, secondary text |
 | `--muted` | `#a29a8b` | `#6b6353` | Labels |
 | `--butter` | `#f6d277` | `#7d5600` | The one thing to look at |
-| `--butter-fill` | `#f6d277` | `#f6d277` | Primary button, ticks |
+| `--butter-fill` | `#f6d277` | `#f6d277` | Primary button, mic while listening |
+| `--mark` | `#f6d277` | `#a8760c` | Ticks and waveform: the same light, dark enough to see on a light panel |
 | `--ink` | `#2a210c` | `#2a210c` | Text on butter fill |
 
 The panel follows VS Code's light or dark theme. In high contrast it uses VS Code's own colours.
+`--mark` on the panel is 10.7:1 in dark, 3.7:1 in light and, with VS Code's link colour, 9:1 in high contrast light.
+Marks that carry meaning need at least 3:1.
 Right and wrong are never shown by colour alone; the words say it.
 
 ## Type
@@ -46,6 +49,8 @@ Sentence case everywhere. No all-caps labels.
 - One column, 20px gutters (34px when the panel is wider than 480px). No cards: sections are separated by space or one line.
 - Order never changes: **question, conversation, picture, challenge, dock.**
 - The dock (mic and text input) is always visible at the bottom.
+- In a short panel the topics scroll inside themselves first, so the question and the dock can always be seen. Under 560px
+  tall the mascot is 40px and sits beside the question.
 - Must work from 260px wide. The total moves below the ticks under 420px.
 
 ## Components
@@ -58,7 +63,7 @@ summarised in words, so a tick always equals exactly one trip.
 
 **Topic buttons.** Outlined, and they wrap. The picked topic turns butter and gains a tick mark, so colour is never the
 only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
-one row above it.
+one row above it. An explanation being read stays open when a lesson arrives by itself, at the same line.
 
 **Error path.** For a swallowed error: what fails, where the error is lost, and the line that runs anyway, in that order and
 in the learner's own code. Only the line that loses the error is butter.
@@ -72,9 +77,12 @@ in the learner's own code. Only the line that loses the error is butter.
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 
-**Voice bar.** The mic is an outline when idle, filled when listening. The waveform shows real input level, never a fake
+**Voice bar.** The mic is an outline when idle, filled when listening, and absent where Halo cannot record. The waveform shows real input level, never a fake
 animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
 While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
+
+**Ways in.** The Chai Store example is the one lit button on an empty screen. The last item race is outlined beside it.
+Connect Claude Code and Connect Codex are equal links, only in a trusted project.
 
 **Primary button.** One per screen, butter fill, says what happens: "Try a fix in sandbox".
 
@@ -100,5 +108,6 @@ Both are off under `prefers-reduced-motion`.
 
 ## Accessibility
 
-Text contrast at least 4.5:1. Every control has a visible focus ring and a label. New Halo turns are announced
-through a polite live region. Everything voice can do, the keyboard can do.
+Text contrast at least 4.5:1. Every control has a visible focus ring and a label. Each new reply and fix result
+is announced once, through one polite live region that is never redrawn. When the control in focus goes away, focus moves to
+what the learner does next, never away from where they have moved and never out of the editor. Everything voice can do, the keyboard can do.

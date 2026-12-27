@@ -1,13 +1,17 @@
 /** Synthetic extension host for the production sidebar. */
 import type { FromView as Message, ToView } from "../../src/shared/view";
 import { LANGUAGES } from "../../src/webview/strings";
-import { ANSWERS, SCENARIOS, answered, fixed, ready, recalling, type PreviewState } from "./fixtures";
+import { ANSWERS, LESSONS, SCENARIOS, answered, fixed, ready, recalling, type PreviewState } from "./fixtures";
 
 
 const query = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, fallback: T) => (query.get(name) ?? fallback) as T;
 const log: Message[] = [];
-let state: PreviewState = { ...SCENARIOS[pick("scenario", "ready")]!, language: pick("language", "english") };
+const language = pick("language", "english");
+const scenario = pick("scenario", "ready");
+let state: PreviewState = { ...(LESSONS[scenario]?.(language) ?? SCENARIOS[scenario]!), language };
+/** Set by a test to answer the native confirmation with Cancel. */
+const answers = { cancel: false };
 
 const app = document.getElementById("app")!;
 document.body.className = pick("theme", "vscode-dark");
@@ -72,7 +76,14 @@ function receive(message: Message): void {
     case "addKey":
       return show({ hasKey: true, notice: undefined, noticeAboutKey: false });
     case "connect":
-      return show({ agent: "ready" });
+    case "connectCodex":
+      return answers.cancel ? undefined : show({ agent: "ready" });
+    case "raceExample":
+      return show({ lesson: SCENARIOS["last item"]!.lesson && { ...SCENARIOS["last item"]!.lesson, answered: false, turns: [], picture: undefined, challenge: undefined } });
+    case "next":
+      return show({ lesson: undefined, waiting: 0 });
+    case "reveal":
+      return reply("I don't know");
     case "example":
       return show({ lesson: SCENARIOS.lesson!.lesson });
     case "recall":
@@ -110,7 +121,7 @@ function receive(message: Message): void {
   }
 }
 
-Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, scenarios: SCENARIOS } });
+Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
 
 const bar = document.getElementById("controls")!;
 const control = (name: string, values: string[], fallback: string) => {
@@ -123,9 +134,9 @@ const control = (name: string, values: string[], fallback: string) => {
   };
   bar.append(select);
 };
-control("scenario", Object.keys(SCENARIOS), "ready");
-control("theme", ["vscode-dark", "vscode-light", "vscode-high-contrast"], "vscode-dark");
-control("width", ["240", "320", "460"], "320");
+control("scenario", [...Object.keys(SCENARIOS), ...Object.keys(LESSONS)], "ready");
+control("theme", ["vscode-dark", "vscode-light", "vscode-high-contrast", "vscode-high-contrast-light"], "vscode-dark");
+control("width", ["240", "260", "320", "460"], "320");
 control("language", Object.keys(LANGUAGES), "english");
 
 // main.ts starts as soon as it loads, so it comes last.

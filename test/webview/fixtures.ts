@@ -1,5 +1,7 @@
 import type { Language, LessonView, SarvamFailure, ViewState } from "../../src/shared/view";
 import type { ChatState } from "../../src/webview/topic-state";
+import { sampleFinding } from "../../src/core/recall-samples";
+import { CONCEPTS, lessonFor, titleOf } from "../../src/core/registry";
 
 /** Synthetic data only. Never paste a real chat here. */
 export type PreviewState = ViewState & { chat?: ChatState };
@@ -135,6 +137,32 @@ const inHindi: LessonView = {
   },
 };
 
+/** Every built-in lesson in its own words, before and after the answer. */
+function conceptLesson(id: string, language: Language, isAnswered: boolean): LessonView {
+  const finding = sampleFinding(id);
+  const { question, picture, challenge } = lessonFor(finding, language);
+  return {
+    ...(isAnswered ? answered : lesson),
+    id: `demo-${id}`,
+    title: titleOf(finding),
+    file: `src/${id}.ts`,
+    line: finding.focus.line,
+    question: question.text,
+    picture: isAnswered ? picture : undefined,
+    challenge: isAnswered && challenge ? { ...answered.challenge!, title: challenge.title, goal: challenge.goal } : undefined,
+  };
+}
+
+/** Scenarios whose words come from the lessons, so they depend on the language. */
+export const LESSONS: Record<string, (language: Language) => PreviewState> = Object.fromEntries(
+  CONCEPTS.flatMap(({ id }) =>
+    [false, true].map((isAnswered) => [
+      `concept: ${id}${isAnswered ? ", answered" : ""}`,
+      (language: Language) => ({ ...base, language, chat: undefined, lesson: conceptLesson(id, language, isAnswered) }),
+    ]),
+  ),
+);
+
 const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 
 export const SCENARIOS: Record<string, PreviewState> = {
@@ -159,6 +187,7 @@ export const SCENARIOS: Record<string, PreviewState> = {
     },
   },
   "no key": { ...base, hasKey: false },
+  "no recording": { ...base, recordingSupported: false, chat: undefined, lesson },
   explaining: { ...base, chat: { ...ready, topic: "Redis" } },
   answer: { ...base, chat: { ...ready, topic: "Redis", answer: ANSWERS.english } },
   "long answer": { ...base, chat: { ...ready, topic: "Redis", answer: Array(5).fill(ANSWERS.english).join("\n\n") } },
