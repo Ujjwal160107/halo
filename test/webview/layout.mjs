@@ -19,6 +19,7 @@ export function findLayoutProblems() {
     return [0, 0, 0];
   };
 
+  for (const element of app.querySelectorAll("[hidden]")) if (visible(element)) problems.push(`${element.className} is hidden but takes up space`);
   for (const element of app.querySelectorAll("*")) {
     if (!visible(element) || element.tagName === "OPTION" || element.classList.contains("sr-only")) continue;
     const name = `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`;
@@ -33,10 +34,33 @@ export function findLayoutProblems() {
       if (contrast < 4.5) problems.push(`${name} has contrast ${contrast.toFixed(2)}`);
     }
   }
+  // Marks that carry meaning. Ticks before the fix, and the level of the learner's voice.
+  for (const mark of app.querySelectorAll(".ticks i, .meter i")) {
+    if (!visible(mark)) continue;
+    const [low, high] = [luminance(numbers(getComputedStyle(mark).backgroundColor)), luminance(background(mark.parentElement))].sort((a, b) => a - b);
+    const contrast = (high + 0.05) / (low + 0.05);
+    if (contrast < 3) { problems.push(`${mark.parentElement.className} marks have contrast ${contrast.toFixed(2)}`); break; }
+  }
   if (app.scrollWidth > innerWidth) problems.push("the page scrolls sideways");
   for (const [selector, what] of [[".mascot", "mascots"], [".primary", "primary buttons"]]) {
     if ([...document.querySelectorAll(selector)].filter(visible).length > 1) problems.push(`more than one of: ${what}`);
   }
   if (document.querySelector('img[src="x"]')) problems.push("a topic name became markup");
+  return problems;
+}
+
+/** Runs inside the page. In a short panel the learner can still read some of the lesson and type. */
+export function findShortPanelProblems() {
+  const problems = [];
+  const lesson = document.querySelector("#app > main").getBoundingClientRect();
+  const topics = document.querySelector(".topics-body");
+  const question = document.querySelector("#app > main h1").getBoundingClientRect();
+  const field = [...document.querySelectorAll(".dock, [data-focus=follow-up-key]")].find((element) => element.offsetParent).getBoundingClientRect();
+  if (topics.hidden) problems.push("topics are not open");
+  if (topics.scrollHeight > topics.clientHeight && getComputedStyle(topics).overflowY !== "auto") problems.push("topics cannot scroll");
+  if (field.bottom > innerHeight + 0.5) problems.push(`the answer box ends at ${Math.round(field.bottom)} of ${innerHeight}`);
+  const readable = Math.min(lesson.bottom, question.bottom) - Math.max(lesson.top, question.top);
+  if (readable < 50) problems.push(`only ${Math.round(readable)}px of the question shows`);
+  if (document.querySelector("#app").scrollHeight > innerHeight) problems.push("the panel is taller than the window");
   return problems;
 }

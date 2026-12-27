@@ -6,7 +6,7 @@ import { Mentor, type Sarvam } from "../src/app/mentor";
 import { Session, type Host, type Store } from "../src/app/session";
 import type { Progress } from "../src/core/progress";
 import { detect, lessonFor } from "../src/core/registry";
-import type { SavedLesson } from "../src/core/written";
+import type { SavedLesson } from "../src/core/saved-lesson";
 import type { Language, ViewState } from "../src/shared/view";
 
 export const read = (name: string) => readFileSync(new URL(`../examples/chai-store/src/services/${name}`, import.meta.url), "utf8");

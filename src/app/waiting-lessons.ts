@@ -1,7 +1,8 @@
 import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { titleOf } from "../core/registry";
-import { keep, rebuild, relocate, type SavedLesson } from "../core/written";
+import { keep, rebuild, type SavedLesson } from "../core/saved-lesson";
+import { relocate } from "../core/written";
 
 /** An agent rarely leaves more lessons than this. The oldest go first. */
 const MAX_SAVED = 20;

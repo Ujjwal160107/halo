@@ -11,6 +11,7 @@
   --muted: #a29a8b;
   --butter: #f6d277;
   --butter-fill: #f6d277;
+  --mark: #f6d277;
   --ink: #2a210c;
   --gutter: 20px;
 }
@@ -22,8 +23,9 @@ body.vscode-light {
   --soft: #4c463b;
   --muted: #6b6353;
   --butter: #7d5600;
+  --mark: #a8760c;
 }
-body.vscode-high-contrast {
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
   --panel: var(--vscode-editor-background);
   --raise: var(--vscode-editor-background);
   --line: var(--vscode-contrastBorder);
@@ -32,6 +34,7 @@ body.vscode-high-contrast {
   --muted: var(--vscode-foreground);
   --butter: var(--vscode-textLink-foreground);
 }
+body.vscode-high-contrast-light { --mark: var(--butter); }
 
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
@@ -53,7 +56,9 @@ select option { background: var(--raise); color: var(--ivory); }
 .quiet:hover, .link:hover { color: var(--ivory); }
 .link { padding: 6px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--muted); }
 
-main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
+/* The topics above and the notice below give way first, so some of the lesson can always be read. */
+main { flex: 1 0 0; min-height: 96px; overflow-y: auto; padding: 28px var(--gutter); }
+header, .notice, .speaking, .dock { flex: none; }
 
 .mascot { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; flex: none; animation: float 4s steps(6) infinite alternate; }
 @keyframes float { to { transform: translateY(-6px); } }
@@ -79,7 +84,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .repeats .row { color: var(--butter); font-weight: 500; }
 .ticks { display: grid; grid-template-columns: repeat(25, 1fr); gap: 4px clamp(2px, 1cqi, 6px); margin-top: 6px; }
 .ticks i { height: 15px; border-radius: 2px; background: var(--ivory); }
-.repeats .ticks i { background: var(--butter-fill); }
+.repeats .ticks i { background: var(--mark); }
 .fresh .ticks i { animation: fill .2s ease-out backwards; }
 @keyframes fill { from { opacity: 0; } }
 .total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -146,22 +151,24 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .topic-answer { overflow-wrap: anywhere; white-space: pre-line; }
 .topic-more { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .topic-more .choices { margin: 0 0 0 -6px; gap: 4px 16px; }
-.topic-more .primary { margin: 0 0 0 6px; }
+.topic-more .choices + .choices { margin-top: 4px; }
+.topic-more :is(.primary, .secondary) { margin: 4px 0 4px 6px; }
 .key-note { margin-top: 10px; }
 .key-note summary { width: fit-content; margin-top: 6px; border-radius: 4px; color: var(--soft); cursor: pointer; }
 .topic-more.bare { margin-top: 14px; padding-top: 0; border: 0; }
 
-.topics.compact { flex: none; padding: 0; overflow: visible; border-bottom: 1px solid var(--line); }
-.topics-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px var(--gutter) 4px calc(var(--gutter) - 6px); font-size: 15px; text-align: left; border-radius: 0; }
+.topics.compact:not([hidden]) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 41px; padding: 0; overflow: visible; border-bottom: 1px solid var(--line); }
+.topics-toggle { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px var(--gutter) 4px calc(var(--gutter) - 6px); font-size: 15px; text-align: left; border-radius: 0; }
 .topics-toggle:hover { background: var(--raise); }
 .topics-toggle:focus-visible { outline-offset: -2px; }
 .topics-toggle span { white-space: nowrap; }
 .topics-toggle .label { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; }
 .topics-toggle .icon { width: 16px; height: 16px; color: var(--muted); }
 .topics-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
-.compact .topics-body { max-height: 45vh; padding: 0 var(--gutter) 18px; overflow-y: auto; }
+.compact .topics-body { min-height: 0; max-height: 45vh; padding: 0 var(--gutter) 18px; overflow-y: auto; }
 .compact .topic-choices { margin-top: 14px; }
-.compact h2 { margin-top: 10px; }
+/* Not in the explanation, which must not move when a lesson arrives. */
+.compact :not(.topic-result) > h2 { margin-top: 10px; }
 
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 10px var(--gutter); border-top: 1px solid var(--line); font-size: 15px; color: var(--soft); }
 .notice[hidden], .notice [hidden] { display: none; }
@@ -186,7 +193,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
 .dock:is([data-activity="listening"], [data-activity="transcribing"]) .credit { display: block; }
 .dock:not([data-activity="listening"]) .doing { grid-column: 1 / -1; }
 .meter { grid-area: meter; align-items: center; gap: 3px; height: 20px; max-width: 120px; overflow: hidden; }
-.meter i { flex: 1; min-width: 2px; height: 12%; border-radius: 2px; background: var(--butter-fill); }
+.meter i { flex: 1; min-width: 2px; height: 12%; border-radius: 2px; background: var(--mark); }
 .doing { grid-area: doing; }
 /* While Halo is listening or thinking, say so in place of the text field. */
 .dock:not([data-activity="idle"]) :is(input, .send) { display: none; }
@@ -216,6 +223,14 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 28px var(--gutter); }
   .total { flex-direction: column; align-items: flex-end; justify-content: flex-end; }
   .total .was { order: 2; }
   .total b { font-size: clamp(52px, 13cqi, 76px); }
+}
+/* A short panel spends its height on words. */
+@media (max-height: 560px) {
+  main { padding-block: 12px; }
+  .notice { padding-block: 4px; line-height: 1.3; }
+  .dock { padding-block: 8px; }
+  main .ask { flex-direction: row; align-items: flex-start; gap: 12px; }
+  main .ask .mascot { width: 40px; height: 40px; }
 }
 @media (min-width: 480px) { :root { --gutter: 34px; } }
 @media (prefers-reduced-motion: reduce) { *, .fresh .ticks i { animation: none !important; } }

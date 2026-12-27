@@ -20,6 +20,8 @@ export interface TopicView {
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
   lessonOpen: boolean;
+  /** The learner asked for that lesson. One that arrives by itself does not close what they are reading. */
+  lessonAsked: boolean;
   /** Shown last when no lesson is open, such as the learner's progress. */
   extra?: HTMLElement[];
 }
@@ -62,16 +64,19 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     strings = STRINGS[view.language];
     const { chat, lessonOpen } = view;
     const focused = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
+    const layoutChanged = element.classList.contains("compact") !== lessonOpen;
     const scroller = lessonOpen ? body : element;
     const scrollTop = scroller.scrollTop;
+    const readingAt = resultOffset(lessonOpen ? element : body);
 
     element.hidden = !chat;
     element.classList.toggle("compact", lessonOpen);
     element.setAttribute("aria-label", strings.topics.title);
-    if (lessonJustOpened) open = false;
-    if (!chat) return;
+    const screen = chat && screenFor(chat);
+    const reading = screen?.kind === "topics" && !!screen.request && screen.request.status !== "failed";
+    if (lessonJustOpened) open = reading && !view.lessonAsked;
+    if (!screen) return;
 
-    const screen = screenFor(chat);
     const topics = screen.kind === "topics" ? screen : undefined;
     const request = topics?.request;
     toggle.replaceChildren(icon("chevron"), h("span", {}, strings.topics.title), h("span", { class: "label" }, request?.topic ?? topics?.chat.labels.join(", ")));
@@ -84,14 +89,23 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     const resultKey = JSON.stringify([topics?.chat.id, request]);
     const resultChanged = resultKey !== shownResult;
     shownResult = resultKey;
-    if (resultChanged || languageChanged) {
+    if (languageChanged && !resultChanged && request?.status === "answered") {
+      // Only the label is translated. Replacing the answer would have it read out again.
+      result.lastElementChild!.textContent = strings.topics.generated;
+    } else if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
     }
 
-    scroller.scrollTop = scrollTop;
-    if (focused) restoreFocus(focused);
+    // Folding above a lesson changes what scrolls, and leaves less room. Keep the line they were reading, or start at the top.
+    if (layoutChanged && reading && !body.hidden) scroller.scrollTop += resultOffset(scroller) - Math.min(readingAt, 8);
+    else scroller.scrollTop = scrollTop;
+    // An example or a recall question moves the learner to the lesson, and main.ts takes them there.
+    if (focused && document.hasFocus() && !(lessonJustOpened && view.lessonAsked)) restoreFocus(focused);
     if (resultChanged && result.hasChildNodes() && !body.hidden) result.scrollIntoView({ block: "nearest" });
   }
+
+  /** How far below the top of what scrolls the explanation starts. */
+  const resultOffset = (scroller: HTMLElement) => result.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
   /** The focused control may be gone, for example "Try again" once a retry starts. Stay nearby instead of losing the place. */
   function restoreFocus(name: string): void {
@@ -217,13 +231,21 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
 
   function renderFoot(kind: Screen["kind"]): HTMLElement[] {
     const working = strings.agent[view.agent];
+    const canConnect = view.agent === "off" && kind !== "restricted";
     const example = button(exampleFirst(kind) ? "primary" : "link", "example", { type: "example" }, strings.example(view.hasKey));
     return [
       h(
         "div",
         { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
-        h("div", { class: "choices" }, example, view.agent === "off" && kind !== "restricted" && button("link", "connect", { type: "connect" }, strings.connect)),
+        h("div", { class: "choices" }, example, exampleFirst(kind) && button("secondary", "race", { type: "raceExample" }, strings.raceExample)),
+        canConnect &&
+          h(
+            "div",
+            { class: "choices" },
+            button("link", "connect", { type: "connect" }, strings.connect),
+            button("link", "connect-codex", { type: "connectCodex" }, strings.connectCodex),
+          ),
         !view.hasKey && keyNote(strings, view.agent),
       ),
       ...(view.extra ?? []),

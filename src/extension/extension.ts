@@ -10,7 +10,7 @@ import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
-import type { SavedLesson } from "../core/written";
+import type { SavedLesson } from "../core/saved-lesson";
 import { guarded, SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";

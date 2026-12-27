@@ -12,7 +12,7 @@ import type { Progress } from "../src/core/progress";
 import { detect } from "../src/core/registry";
 import { addHooks, hasHooks, hookCommand, parseEvent, removeHooks } from "../src/extension/claude-hooks";
 import { SarvamClient } from "../src/sarvam/client";
-import type { SavedLesson } from "../src/core/written";
+import type { SavedLesson } from "../src/core/saved-lesson";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
 import { savedLessons } from "./saved-lessons";

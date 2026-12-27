@@ -11,6 +11,16 @@ const speaking = (page, on) => page.until((v) => document.querySelector(".speaki
 const onMic = (page) => page.run(() => document.activeElement.matches(".mic"));
 const shows = (page, selector, text) => page.until((s, t) => document.querySelector(s)?.textContent.includes(t), selector, text);
 
+/** Counts what the announcer says from now on. */
+const listen = (page) =>
+  page.run(() => {
+    window.said = [];
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) said.push(node.textContent);
+    }).observe(document.querySelector("#app > p[role=status]") ?? document.body, { childList: true });
+  });
+const said = async (page) => (await sleep(30), page.run(() => window.said));
+
 export const FLOWS = {
   async "compares both checkout schedules"(page, check) {
     await page.open({ scenario: "last item" });
@@ -85,8 +95,10 @@ export const FLOWS = {
   async "keeps its place when the language changes"(page, check) {
     await page.open({ scenario: "long answer", height: 420 });
     const place = await page.run(() => (document.querySelector(".topics").scrollTop = 0));
+    await page.run(() => (window.answer = document.querySelector(".topic-answer")));
     await page.run(() => preview.show({ language: "hinglish" }));
     check("the words change", await shows(page, ".topic-result", "AI"));
+    check("the answer is not replaced, so it is not read out again", await page.run(() => answer.isConnected));
     check("the panel does not jump", (await page.run(() => document.querySelector(".topics").scrollTop)) === place);
   },
 
@@ -117,7 +129,19 @@ export const FLOWS = {
     check("it can be skipped", await page.run(() => !!document.querySelector("[data-focus=next]")));
     await page.run(() => preview.show({ lesson: preview.scenarios.lesson.lesson }));
     check("the question arrives", await shows(page, "main h1", "How many queries"));
+    check("a screen reader hears it", await shows(page, "#app > p[role=status]", "How many queries"));
     check("the learner can answer", await page.run(() => !document.querySelector(".dock").hidden));
+
+    await page.open({ scenario: "empty" });
+    await page.run(() => {
+      window.question = preview.scenarios.lesson.lesson;
+      preview.scenarios.lesson.lesson = preview.scenarios["lesson preparing"].lesson;
+    });
+    await focus(page, "[data-focus=chat-example]");
+    await page.press("Enter");
+    check("a screen reader hears that Halo is writing", await shows(page, "#app > p[role=status]", "Looking at the code"));
+    await page.run(() => preview.show({ lesson: window.question }));
+    check("focus goes to the answer once there is a question", await page.run(() => document.activeElement?.dataset.focus === "answer"));
   },
 
   async "says which words a model wrote"(page, check) {
@@ -263,6 +287,12 @@ export const FLOWS = {
     check("the answer is sent", await page.run(() => preview.log.some((message) => message.type === "answer" && message.text === "101")));
     await activity(page, "idle");
     check("typing carries on", await page.until(() => document.activeElement.matches(".dock input")));
+    await page.open({ scenario: "lesson" });
+    await page.run(() => (document.querySelector(".dock input").value = "101"));
+    await focus(page, ".send");
+    await page.press("Enter");
+    await activity(page, "idle");
+    check("also after the Send button", await page.run(() => document.activeElement.matches(".dock input")));
     await answer();
     await focus(page, "header select");
     await activity(page, "idle");
@@ -390,5 +420,198 @@ export const FLOWS = {
     await focus(page, ".notice button");
     await page.press("Enter");
     check("from a notice", (await focused(page)) === "sound");
+  },
+
+  async "keeps focus when the pressed button goes"(page, check) {
+    const inField = () => page.run(() => document.activeElement.matches(".dock input"));
+    await page.open({ scenario: "lesson" });
+    await focus(page, "[data-focus=reveal]");
+    await page.press("Enter");
+    await activity(page, "idle");
+    check("I don't know leads to the text field", await inField());
+    await page.open({ scenario: "lesson, no key" });
+    await focus(page, "[data-focus=reveal]");
+    await page.press("Enter");
+    await activity(page, "idle");
+    check("or to the key when that is needed next", (await focused(page)) === "follow-up-key");
+    await page.open({ scenario: "lesson" });
+    await focus(page, "[data-focus=reveal]");
+    await page.press("Enter");
+    await focus(page, "[data-focus=language]");
+    await activity(page, "idle");
+    check("not if they moved elsewhere", (await focused(page)) === "language");
+    await page.open({ scenario: "lesson sandbox open" });
+    await focus(page, "[data-focus=sandbox]");
+    await page.run(() => preview.show({ lesson: preview.scenarios["lesson fixed"].lesson }));
+    check("a fix leads to Finish", (await focused(page)) === "next");
+    await page.press("Enter");
+    check("finishing leads to the example", (await focused(page)) === "example");
+    await page.open({ scenario: "lesson fixed" });
+    await page.run(() => preview.show({ chat: preview.scenarios.ready.chat }));
+    await focus(page, "[data-focus=next]");
+    await page.press("Enter");
+    check("or to the first topic", (await focused(page)) === "chat-topic-0");
+    await page.open({ scenario: "lesson fixed" });
+    await focus(page, "[data-focus=next]");
+    await page.run(() => preview.show({ lesson: { ...preview.scenarios.lesson.lesson, id: "another" } }));
+    check("a new lesson starts at the text field, not on Skip", await inField());
+    await page.run(() => (document.activeElement.blur(), document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), preview.show()));
+    check("clicking away is respected", await page.run(() => document.activeElement === document.body));
+  },
+
+  async "waits for the learner to come back from the editor"(page, check) {
+    await page.open({ scenario: "lesson sandbox open" });
+    await focus(page, "[data-focus=sandbox]");
+    await page.run(() => {
+      document.hasFocus = () => false;
+      preview.show({ lesson: preview.scenarios["lesson fixed"].lesson });
+    });
+    check("focus is not taken from the editor", await page.run(() => document.activeElement === document.body));
+    await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
+    check("it is there on return", (await focused(page)) === "next");
+
+    await page.open({ scenario: "lesson" });
+    await click(page, "[data-focus=hear]");
+    await speaking(page, true);
+    await focus(page, ".speaking button");
+    await page.run(() => {
+      document.hasFocus = () => false;
+      document.querySelector(".speaking button").click();
+    });
+    await speaking(page, false);
+    check("nor when Halo stops talking", await page.run(() => document.activeElement === document.body));
+    await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
+    check("the mic is there on return", await onMic(page));
+
+    await page.open({ scenario: "long answer" });
+    await focus(page, "[data-focus=chat-topic-0]");
+    await page.run(() => {
+      document.querySelector(".topics").scrollTop = 420;
+      document.hasFocus = () => false;
+      preview.show({ lesson: preview.scenarios.lesson.lesson });
+    });
+    const scrolled = () => page.run(() => document.querySelector(".compact .topics-body").scrollTop);
+    const before = await scrolled();
+    await page.run(() => (delete document.hasFocus, window.dispatchEvent(new Event("focus"))));
+    check("they are back on the topic", (await focused(page)) === "chat-topic-0");
+    check("and at the line they were reading", before > 0 && (await scrolled()) === before);
+  },
+
+  async "keeps an explanation open when a lesson arrives"(page, check) {
+    const top = () => page.run(() => Math.round(document.querySelector(".topic-answer").getBoundingClientRect().top - (document.querySelector(".compact .topics-body") ?? document.querySelector(".topics")).getBoundingClientRect().top));
+    const arrive = () => page.run(() => preview.show({ lesson: preview.scenarios.lesson.lesson }));
+    const isOpen = () => page.run(() => !document.querySelector(".topics-body").hidden);
+    await page.open({ scenario: "long answer" });
+    await focus(page, "[data-focus=chat-topic-0]");
+    await page.run(() => (document.querySelector(".topics").scrollTop = 420));
+    const before = await top();
+    await arrive();
+    check("the answer stays open", await isOpen());
+    check(`at the same line (${before}, ${await top()})`, Math.abs((await top()) - before) <= 1);
+    check("focus stays on the topic", (await focused(page)) === "chat-topic-0");
+    await page.open({ scenario: "answer" });
+    await arrive();
+    check("one that was further down moves up into view", (await top()) < 60);
+    await page.open({ scenario: "explaining" });
+    await arrive();
+    check("so does one still being prepared", await isOpen());
+    await page.open();
+    await arrive();
+    check("topics fold when nothing is being read", !(await isOpen()));
+    for (const start of ["chat-example", "recall"]) {
+      await page.open({ scenario: "recall due beside topics" });
+      await page.run(() => preview.show({ chat: preview.scenarios.answer.chat }));
+      await focus(page, `.topics [data-focus=${start}]`);
+      await page.press("Enter");
+      check(`${start}: topics fold for a lesson they asked for`, !(await isOpen()));
+      check(`${start}: the learner can type`, await page.run(() => document.activeElement.matches(".dock input")));
+    }
+  },
+
+  async "announces each reply and result once"(page, check) {
+    await page.open({ scenario: "lesson" });
+    check("the announcer is outside what is redrawn", await page.run(() => !!document.querySelector("#app > p[role=status]")));
+    await listen(page);
+    await click(page, "[data-focus=reveal]");
+    await activity(page, "idle");
+    check("a reply, once", (await said(page)).length === 1 && (await said(page))[0].startsWith("Exactly right"));
+    await page.run(() => (preview.show(), preview.show({ language: "hindi" }), preview.show({ language: "english" })));
+    check("not again on a redraw or a new language", (await said(page)).length === 1);
+    const result = (checks) =>
+      page.run((n) => {
+        const { lesson } = preview.scenarios["lesson sandbox open"];
+        preview.show({ lesson: { ...lesson, turns: [], challenge: { ...lesson.challenge, status: "still-there", message: "The query is still in the loop.", checks: n } } });
+      }, checks);
+    await result(1);
+    await result(1);
+    check("a failed fix, once", (await said(page)).filter((text) => text.includes("still in the loop")).length === 1);
+    await result(2);
+    check("and again after another save", (await said(page)).filter((text) => text.includes("still in the loop")).length === 2);
+    await page.run(() => preview.show({ lesson: preview.scenarios["lesson fixed"].lesson }));
+    check("a fix that works", (await said(page)).at(-1).includes("That works"));
+    await page.open({ scenario: "welcome, no key" });
+    check("the welcome heading is a heading", await page.run(() => !document.querySelector("main h1").hasAttribute("role")));
+    await listen(page);
+    await page.run(() => preview.show({ agent: "working" }));
+    check("says the agent is working", (await said(page)).join().includes("Your agent is working"));
+  },
+
+  async "starts the race from the sidebar"(page, check) {
+    for (const [scenario, name] of [["welcome, no key", "race"], ["empty", "chat-race"]])
+      for (const language of ["english", "hinglish", "hindi"]) {
+        await page.open({ scenario, language, width: 260 });
+        await focus(page, `[data-focus=${name}]`);
+        await page.press("Enter");
+        check(`${scenario}, ${language}: asks for the race`, await page.run(() => preview.log.some((message) => message.type === "raceExample")));
+        check(`${scenario}, ${language}: opens stock.ts, ready to type`, (await shows(page, ".where", "stock.ts")) && (await page.run(() => document.activeElement.matches(".dock input"))));
+      }
+  },
+
+  async "connects either agent"(page, check) {
+    const offers = () => page.run(() => [...document.querySelectorAll("[data-focus^=chat-connect]")].filter((b) => b.offsetParent).map((b) => b.dataset.focus).join());
+    for (const language of ["english", "hinglish", "hindi"])
+      for (const [name, type] of [["chat-connect", "connect"], ["chat-connect-codex", "connectCodex"]]) {
+        await page.open({ scenario: "empty", language, width: 240 });
+        await focus(page, `[data-focus=${name}]`);
+        await page.run(() => (preview.answers.cancel = true));
+        await page.press("Enter");
+        check(`${language}: sends ${type}`, (await lastSent(page)).type === type);
+        check(`${language}: cancelling ${type} keeps the place`, (await focused(page)) === name && (await offers()) === "chat-connect,chat-connect-codex");
+        await page.run(() => (preview.answers.cancel = false));
+        await page.press("Enter");
+        check(`${language}: both go once ${type} is done, and focus stays in the panel`, (await offers()) === "" && !!(await focused(page)));
+      }
+    for (const scenario of ["restricted", "welcome, no key"]) {
+      await page.open({ scenario });
+      check(`${scenario}: nothing to connect`, (await offers()) === "" && !(await page.run(() => document.querySelector("#app > main").innerText.includes("Codex"))));
+    }
+  },
+
+  async "hides the mic where it cannot record"(page, check) {
+    const state = () => page.run(() => ({ mic: !!document.querySelector(".mic").offsetParent, hint: document.querySelector("#app > main").innerText.includes("cannot record") }));
+    for (const recordingSupported of [true, false])
+      for (const hasKey of [true, false]) {
+        await page.open({ scenario: "lesson" });
+        await page.run((change) => preview.show(change), { recordingSupported, hasKey });
+        const { mic, hint } = await state();
+        check(`supported ${recordingSupported}, key ${hasKey}`, mic === (recordingSupported && hasKey) && hint === (!recordingSupported && hasKey));
+      }
+    await page.open({ scenario: "no recording" });
+    await click(page, "[data-focus=hear]");
+    check("the question can still be heard", await speaking(page, true));
+    await focus(page, ".speaking button");
+    await page.press("Enter");
+    await speaking(page, false);
+    check("stopping it leads to the text field", await page.run(() => document.activeElement.matches(".dock input")));
+    await page.run(() => preview.show({ activity: "listening" }));
+    check("a recording can always be stopped", (await state()).mic);
+    await page.open({ scenario: "lesson answered" });
+    await page.run(() => (preview.show({ activity: "listening" }), preview.show({ hasKey: false })));
+    check("even when the key is removed meanwhile", (await state()).mic);
+    await page.run(() => preview.show({ activity: "idle" }));
+    check("then it asks for a key", await page.run(() => !!document.querySelector("[data-focus=follow-up-key]").offsetParent));
+    await page.open({ scenario: "lesson" });
+    await page.run(() => preview.show({ recordingSupported: true, notice: "Halo needs sox or ffmpeg to record." }));
+    check("a missing recorder still says so beside the mic", (await state()).mic && (await shows(page, ".notice", "needs sox")));
   },
 };

@@ -8,7 +8,7 @@ import { exerciseFor, type Simulation } from "../src/core/exercises";
 import { detect } from "../src/core/registry";
 import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
-import type { SavedLesson } from "../src/core/written";
+import type { SavedLesson } from "../src/core/saved-lesson";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
 import { savedLessons } from "./saved-lessons";
@@ -76,6 +76,10 @@ describe("without a key", () => {
     const id = t.state.lesson!.id;
     t.session.sandboxSaved(id, orders);
     expect(t.state.lesson!.challenge!.status).toBe("still-there");
+    const { checks, ...result } = t.state.lesson!.challenge!;
+    t.session.sandboxSaved(id, orders);
+    // The same result again, but a new check, so the panel can announce it again.
+    expect(t.state.lesson!.challenge).toEqual({ ...result, checks: checks! + 1 });
     t.session.sandboxSaved(id, orders.replace(/ {2}for \([\s\S]*? {2}}\n/, "  await db.customer.findMany({ where: {} });\n"));
     expect(t.state.lesson!.challenge!.status).toBe("fixed");
     expect(t.state.lesson!.picture).toMatchObject({

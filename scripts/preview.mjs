@@ -32,6 +32,7 @@ const PAGE = `<!doctype html>
 <style>
   /* VS Code supplies these in high contrast. */
   body.vscode-high-contrast { --vscode-editor-background: #000; --vscode-foreground: #fff; --vscode-contrastBorder: #6fc3df; --vscode-textLink-foreground: #21a6ff; }
+  body.vscode-high-contrast-light { --vscode-editor-background: #fff; --vscode-foreground: #292929; --vscode-contrastBorder: #0f4a85; --vscode-textLink-foreground: #0f4a85; }
   body { display: flex; flex-direction: column; }
   #controls { display: flex; flex: none; flex-wrap: wrap; font: 13px system-ui; border-bottom: 1px dashed; }
   #app { flex: 1; min-height: 0; border-right: 1px dashed var(--line); }

@@ -5,7 +5,7 @@ import { advance, type Progress } from "../core/progress";
 import { dueRecall, recalled } from "../core/recall";
 import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
-import type { SavedLesson } from "../core/written";
+import type { SavedLesson } from "../core/saved-lesson";
 import { isKeyProblem, type Activity, type AgentStatus, type CallRow, type ChallengeStatus, type ConceptStatus, type Language, type SarvamFailure, type Turn, type Verdict, type ViewState } from "../shared/view";
 import type { Conditions, LiveLessons, Prepared } from "./live-lessons";
 import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
@@ -516,7 +516,7 @@ export class Session {
       answered: active.answered,
       picture: active.answered ? pictureNow(lesson.picture, active) : undefined,
       challenge: challenge && active.answered && !active.recall
-        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
+        ? { title: challenge.title, body: NOTICES[language].challengeBody, goal: challenge.goal, status: active.challenge, checks: active.save, message: active.simulation ? EXERCISES[active.simulation.exercise].messages[language][active.simulation.status] : messages[active.challenge] }
         : undefined,
     };
     return state;
