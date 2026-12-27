@@ -1,24 +1,19 @@
 /**
- * Live, paid check of the lessons, replies and hints a model writes, on Halo's own examples only.
+ * Live, paid check of the lessons and replies a model writes, on Halo's own examples only.
  * Every request is counted in a file, so the cap holds across runs. Read each accepted text against its code.
- * `replay` costs nothing: it runs today's rules over every saved lesson draft.
+ * `replay` costs nothing: it runs today's rules over every saved lesson draft, from other logs too when they are named.
  *
  *   npm run build && node --env-file=.env dist/live-check.js lessons n-plus-one:hindi:chai swallowed-error:english:sample
  *   npm run build && node --env-file=.env dist/live-check.js replies 0 1 2
- *   npm run build && node --env-file=.env dist/live-check.js hints 0 1 2
- *   npm run build && node dist/live-check.js replay
+ *   npm run build && node dist/live-check.js replay out/live-teaching.jsonl
  */
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { FixFeedback, type Outcome } from "../src/app/fix-feedback";
-import { LiveWriter, parse } from "../src/app/live-writer";
+import { LiveWriter, readDraft } from "../src/app/live-writer";
 import { Mentor } from "../src/app/mentor";
 import type { Finding } from "../src/core/concept";
-import { EXERCISES, type ExerciseId } from "../src/core/exercises";
-import { flawIn } from "../src/core/live";
 import { sampleFinding } from "../src/core/recall-samples";
-import { checkFix, conceptById, detect, lessonFor } from "../src/core/registry";
+import { detect, lessonFor } from "../src/core/registry";
 import { saysTheSame } from "../src/core/roman";
-import { verifyExercise } from "../src/extension/simulator";
 import { SarvamClient } from "../src/sarvam/client";
 import type { Language } from "../src/shared/view";
 
@@ -116,54 +111,21 @@ async function replies(numbers: string[]) {
   });
 }
 
-/** Edits a learner might save that do not solve it: concept, language, file, what they changed, and the simulator to run. */
-const EDITS: [string, Language, string, [string | RegExp, string], ExerciseId?][] = [
-  ["n-plus-one", "english", "orders", [/for \(const order of orders\) \{([\s\S]*?)\n  \}/, "await Promise.all(orders.map(async (order) => {$1\n  }));"], "orders"],
-  ["swallowed-error", "hindi", "payments", ["catch (error) {}", "catch {}"]],
-  ["n-plus-one", "hinglish", "orders", [/    const customer = await[\s\S]*?\}\);\n    rows.push\(.*\n/, "    rows.push({ ...order, customer: order.customerId });\n"], "orders"],
-  ["race-condition", "english", "stock", [/await db.product.update\(.*\n/, "await db.product.updateMany({ where: { id }, data: { stock: { decrement: 1 } } });\n"], "stock"],
-  ["sequential-requests", "hinglish", "delivery", ["for (const shop of shops) {", "for (let i = 0; i < shops.length; i++) {\n    const shop = shops[i];"]],
-  ["sql-injection", "hindi", "customers", ["'${email}'", "'${email.trim()}'"]],
-  ["race-condition", "hinglish", "stock", ["product.stock <= 0", "product.stock < 1"], "stock"],
-];
-
-/** DRY=1 only says what Halo's own check finds. */
-async function hints(numbers: string[]) {
-  await inParallel(numbers.map((n) => EDITS[Number(n)]!), async ([id, language, file, [from, to], exercise]) => {
-    const finding = example(id)!;
-    const source = readFileSync(`examples/chai-store/src/services/${file}.ts`, "utf8").replace(from, to);
-    const checked = checkFix(source, finding);
-    const outcome: Outcome = exercise && (checked === "fixed" || checked === "removed") ? await verifyExercise(exercise, source) : checked;
-    const { challenge } = lessonFor(finding, language);
-    const message =
-      outcome === "still-there" ? challenge!.stillThere
-      : outcome === "removed" ? challenge!.removed
-      : exercise && (outcome === "incorrect" || outcome === "unsupported") ? EXERCISES[exercise].messages[language][outcome]
-      : "";
-    console.log(`${id} ${language}: ${outcome}, built-in: ${message}`);
-    if (process.env.DRY) return;
-    const start = performance.now();
-    const hint = await new FixFeedback(() => counted({ id, language, outcome })).on({ finding, source, outcome, message, language }, () => true);
-    const ms = Math.round(performance.now() - start);
-    appendFileSync(LOG, JSON.stringify({ id, language, outcome, step: "hint", ms, result: hint ?? null }) + "\n");
-    console.log(`${id} ${language} ${outcome} => ${ms} ms`, hint ?? "REJECTED");
-  });
-}
-
-/** Lessons only: a hint is judged against an edit, which the log does not keep. */
-async function replay() {
-  for (const line of readFileSync(LOG, "utf8").trim().split("\n")) {
+async function replay(logs: string[]) {
+  for (const line of (logs.length > 0 ? logs : [LOG]).flatMap((log) => readFileSync(log, "utf8").trim().split("\n"))) {
     const { id, language, file, step, result } = JSON.parse(line);
-    if (step !== "chat" || !file || typeof result !== "string") continue;
+    if (!["chat", "write"].includes(step) || !file || typeof result !== "string") continue;
     const finding = file === "recall.js" ? sampleFinding(id) : example(id)!;
-    const draft = parse(result);
-    const flaw = draft ? flawIn(draft, lessonFor(finding, language), finding, conceptById(id), language) : "unreadable";
-    const same = (speech = "", roman = "") => saysTheSame(roman, speech);
-    const roman = language === "hinglish" ? `, Roman matches: ${same(draft?.question, draft?.questionRoman)} ${same(draft?.explanation, draft?.explanationRoman)}` : "";
-    console.log(`${id} ${language} ${file}: ${flaw ?? "passes"}${roman}\n  `, draft);
+    const { draft, flaw } = readDraft(result, finding, language);
+    console.log(`\n${id} ${language} ${file}: ${flaw ?? "passes"}`);
+    if (!draft) continue;
+    console.log(`  ${draft.question}\n  ${draft.explanation}`);
+    if (language !== "hinglish") continue;
+    const same = (speech: string, roman?: string) => (speech === "" ? "nothing to spell" : roman && saysTheSame(roman, speech) ? roman : "Transliterate");
+    console.log(`  Roman scene or question: ${same(draft.scene ?? draft.question, draft.questionRoman)}\n  Roman explanation: ${same(draft.explanation, draft.explanationRoman)}`);
   }
 }
 
 const [mode, ...cases] = process.argv.slice(2);
-const MODES: Record<string, (cases: string[]) => Promise<void>> = { lessons, replies, hints, replay };
+const MODES: Record<string, (cases: string[]) => Promise<void>> = { lessons, replies, replay };
 void MODES[mode!]!(cases).then(() => console.log(`\n${spent()} of ${CAP} requests used`));

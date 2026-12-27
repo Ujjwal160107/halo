@@ -1,6 +1,6 @@
 import type { Language } from "../shared/view";
 import type { Concept, Finding, Lesson, Line } from "./concept";
-import { numbersIn, onlyKnownNumbers } from "./grade";
+import { latinDigits, numbersIn, onlyKnownNumbers } from "./grade";
 import { redact } from "./redact";
 
 /** The part of a known problem's lesson that a model writes. Facts, grading, pictures and notes are still computed. */
@@ -69,6 +69,29 @@ const OPEN = /\b(?:what|how|which|who|where)\b|क्या|कैसे|कौ�
 const YES_OR_NO = /^क्या\s/u;
 const WHY = /\bwhy\b|क्यों/iu;
 const TROUBLE = /\b(?:wrong|problem|bug|issue|mistake|danger\w*|unsafe)\b|ग़?लत|दिक्कत|समस्या|गड़बड़/iu;
+
+const sentencesIn = (text: string): string[] => text.split(/(?<=[.।!?])\s+/);
+const AMOUNT = /\d|\b(?:hundred|thousand|dozen|half|quarter)\b|(?<![\p{L}\p{M}])(?:सौ|हज़ार|हजार|आध[ाेी]|डेढ़|ढाई)(?![\p{L}\p{M}])/iu;
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{M}\d]+/gu));
+
+/** Most of its words are in the question that follows it, so the learner would read the same thing twice. */
+function repeats(sentence: string, question: string): boolean {
+  const known = wordsOf(question);
+  const words = [...wordsOf(sentence)];
+  return words.filter((word) => known.has(word)).length >= words.length / 2;
+}
+
+/**
+ * The part of a model's question that can stand before the built-in one: its scene, without amounts, questions or
+ * anything the built-in question says itself. `roman` is the same text in Roman letters, and gets the same cut.
+ */
+export function sceneOf(question: string, builtInQuestion: string, roman?: string): { scene: string; roman?: string } {
+  const sentences = sentencesIn(question);
+  const keep = sentences.map((sentence, i) => i < sentences.length - 1 && !sentence.endsWith("?") && !AMOUNT.test(latinDigits(sentence)) && !repeats(sentence, builtInQuestion));
+  const kept = (parts: string[]) => parts.filter((_, i) => keep[i]).join(" ");
+  const inRoman = roman === undefined ? [] : sentencesIn(roman);
+  return { scene: kept(sentences), roman: inRoman.length === sentences.length ? kept(inRoman) : undefined };
+}
 
 /** What a question must repeat for the grading and the picture to stay true. */
 export function mustKeep({ question, numeric, picture }: Lesson): { exact: string[]; unit?: string } {

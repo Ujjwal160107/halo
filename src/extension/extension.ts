@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import { Companion } from "../app/companion";
 import { LessonWriter } from "../app/lesson-writer";
-import { FixFeedback } from "../app/fix-feedback";
 import { LiveLessons, type SavedWords, type WordStore } from "../app/live-lessons";
 import { LiveWriter } from "../app/live-writer";
 import { Mentor } from "../app/mentor";
@@ -11,7 +10,8 @@ import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
-import { SarvamClient } from "../sarvam/client";
+import type { SavedLesson } from "../core/written";
+import { guarded, SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
@@ -53,6 +53,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       language: config.get("language", "hinglish"),
       speakReplies: config.get("speakReplies", true),
       hasKey: !!apiKey,
+      trusted: vscode.workspace.isTrusted,
       visible: panel.visible,
     };
   };
@@ -98,21 +99,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     finished: () => context.workspaceState.get<string[]>("finished", []),
     // Old lessons rarely come back; keep the list from growing for ever.
     saveFinished: (ids) => void context.workspaceState.update("finished", ids.slice(-500)),
-    written: () => context.workspaceState.get<Finding[]>("written", []),
-    saveWritten: (findings) => void context.workspaceState.update("written", findings),
+    written: () => context.workspaceState.get<SavedLesson[]>("written", []),
+    saveWritten: (lessons) => void context.workspaceState.update("written", lessons),
     words: () => context.workspaceState.get<SavedWords[]>("words", []),
     saveWords: (words) => void context.workspaceState.update("words", words),
   };
 
   // An environment variable, not a setting: a cloned project must not be able to redirect the key.
-  const sarvam = () => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined);
+  const connect = (allowed?: () => boolean) =>
+    apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL, fetch: allowed && guarded(allowed) }) : undefined;
+  /** For what the learner asks for. */
+  const sarvam = () => connect();
+  /** For what Halo starts by itself. */
+  const automatic = () => (vscode.workspace.isTrusted ? connect() : undefined);
   // Read before any event can save over it.
   const leftOver = store.written();
-  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(sarvam), store), new FixFeedback(sarvam));
-  const companion = new Companion(session, new LessonWriter(sarvam));
+  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(automatic), store));
+  const companion = new Companion(session, new LessonWriter(automatic));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   const picker = project?.scheme === "file"
-    ? new TopicPicker(project.fsPath, () => claudeOn, sarvam, () => session.language, state => {
+    ? new TopicPicker(project.fsPath, () => claudeOn, connect, () => session.language, state => {
         chat = state;
         if (latest) {
           latest = { ...latest, chat };
@@ -336,7 +342,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.workspace.onDidGrantWorkspaceTrust(() => void restoreConnections()),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      session.configure({ trusted: true });
+      void restoreConnections();
+    }),
     vscode.window.onDidChangeActiveTerminal(() => { activeTerminal = true; live?.changed(); }),
     vscode.window.onDidCloseTerminal(t => void t.processId.then(pid => { if (pid) terminals.forget(pid); })),
     vscode.window.tabGroups.onDidChangeTabs(event => {
@@ -456,7 +465,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   /** Lessons about an agent's work are paid for once, so they outlive the window. */
   async function restoreWritten() {
     const read = (uri: vscode.Uri) => vscode.workspace.fs.readFile(uri).then((bytes) => new TextDecoder().decode(bytes), () => undefined);
-    if (leftOver.length > 0) session.restore(await Promise.all(leftOver.map(async (finding) => ({ finding, source: await read(uriOf(finding)) }))));
+    if (leftOver.length > 0) session.restore(await Promise.all(leftOver.map(async (saved) => ({ saved, source: await read(uriOf(saved)) }))));
   }
 
   async function restoreConnections() {
@@ -481,4 +490,4 @@ const settingsProblem = (error: Error) =>
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();
-const uriOf = (finding: Finding) => vscode.Uri.parse(finding.file);
+const uriOf = (finding: Pick<Finding, "file">) => vscode.Uri.parse(finding.file);

@@ -136,17 +136,6 @@ export function enclosingScope(parents: readonly Node[]): Scope {
   return { node: parents[0]! };
 }
 
-/** The one function with this name. Undefined when there is none, or more than one to choose from. */
-export function functionNamed(file: ParsedFile, name: string): Node | undefined {
-  const found: Node[] = [];
-  walk(file.root, (node, parents) => {
-    if (!isFunction(node)) return;
-    const scope = enclosingScope([...parents, node]);
-    if (scope.node === node && scope.name === name) found.push(node);
-  });
-  return found.length === 1 ? found[0] : undefined;
-}
-
 /** A value in an object literal. Dynamic keys or spreads could replace it, so those objects return undefined. */
 export function propertyOf(object: Node | undefined, name: string): Node | undefined {
   if (object?.type !== "ObjectExpression") return;

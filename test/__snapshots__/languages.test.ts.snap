@@ -765,8 +765,8 @@ exports[`stock > still teaches the same lesson in english 1`] = `
     "kind": "race",
   },
   "question": {
-    "speech": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
-    "text": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+    "speech": "Both buyers read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+    "text": "Both buyers read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
   },
 }
 `;

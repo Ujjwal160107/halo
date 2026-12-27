@@ -1,90 +1,16 @@
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FixFeedback } from "../src/app/fix-feedback";
-import { LiveLessons, type SavedWords, type WordStore } from "../src/app/live-lessons";
-import { LiveWriter } from "../src/app/live-writer";
-import { Mentor, type Sarvam } from "../src/app/mentor";
-import { Session, type Host, type Store } from "../src/app/session";
-import type { Finding } from "../src/core/concept";
+import { LiveLessons } from "../src/app/live-lessons";
+import { Mentor } from "../src/app/mentor";
 import { flawIn, sourceOf } from "../src/core/live";
-import type { Progress } from "../src/core/progress";
 import { sampleFinding } from "../src/core/recall-samples";
 import { conceptById, CONCEPTS, detect, lessonFor } from "../src/core/registry";
 import { saysTheSame } from "../src/core/roman";
 import { writtenFinding } from "../src/core/written";
 import { SarvamError } from "../src/sarvam/client";
-import type { Language, ViewState } from "../src/shared/view";
-
-const read = (name: string) => readFileSync(new URL(`../examples/chai-store/src/services/${name}`, import.meta.url), "utf8");
-const orders = read("orders.ts");
-const payments = read("payments.ts");
-const delivery = read("delivery.ts");
-const payFixed = payments.replace("catch (error) {}", "catch (error) { throw error }");
-
-const DRAFTS: Record<string, { question: string; explanation: string }> = {
-  getRecentOrders: { question: "Say getRecentOrders loads 100 orders. How many queries run?", explanation: "101 queries run. findUnique runs again for every order." },
-  chargeCustomer: { question: "Say gateway.charge fails. How does whoever called chargeCustomer find out?", explanation: "They never do. The empty catch drops the error." },
-  getDeliveryTimes: { question: "Each request takes 200 ms. How many seconds does getDeliveryTimes need for 100 shops?", explanation: "20 seconds. The loop awaits every shop in turn." },
-};
-const HINDI = { question: "getRecentOrders 100 orders load करे, तो कितनी queries चलेंगी?", explanation: "101 queries चलेंगी। findUnique हर order के लिए चलता है।" };
+import type { Language } from "../src/shared/view";
+import { builtInQuestion, delivery, disk, DRAFTS, HINDI, HINDI_QUESTION, later, orders, ORDERS_QUESTION, payFixed, payments, settle, setup } from "./live-setup";
 
 afterEach(() => vi.useRealTimers());
-
-/** Everything a workspace keeps, so a second session can stand in for a reloaded window. */
-function disk() {
-  let finished: string[] = [], written: Finding[] = [], words: SavedWords[] = [], progress: Progress = {};
-  const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-  const store: Store & WordStore = {
-    progress: () => progress, saveProgress: (p) => void (progress = p),
-    finished: () => finished, saveFinished: (f) => void (finished = f),
-    written: () => written, saveWritten: (w) => void (written = copy(w)),
-    words: () => words, saveWords: (w) => void (words = copy(w)),
-  };
-  return store;
-}
-
-function setup({ store = disk(), key = true, language = "english" as Language, visible = true } = {}) {
-  let state!: ViewState;
-  const shown: string[] = [];
-  const isDraft = (messages: { content: string }[]) => messages[0]!.content.includes("Reply with one JSON object");
-  /** Which function each draft was about. */
-  const asked: string[] = [];
-  const model = {
-    draft: async (code: string): Promise<string> => JSON.stringify(DRAFTS[Object.keys(DRAFTS).find((name) => code.includes(name))!]),
-    reply: async () => "Not quite. 101 queries run, because findUnique runs for every order.",
-    check: async (_state: any, options: string[]) => ({ choice: options[0]!, confidence: 0.95 }),
-  };
-  const sarvam = {
-    chat: vi.fn(async (messages: { content: string }[]) => {
-      if (!isDraft(messages)) return model.reply();
-      asked.push(/(?:async )?function (\w+)/.exec(messages[1]!.content)?.[1] ?? "?");
-      return model.draft(messages[1]!.content);
-    }),
-    choose: vi.fn(async (value: unknown, _: string, criteria: Record<string, string>) => model.check(value, Object.keys(criteria))),
-    toRoman: vi.fn(async (text: string) => `Roman: ${text}`),
-    speak: vi.fn(async () => "clip"),
-  } as unknown as Sarvam;
-  const host: Host = {
-    render: (s) => { state = structuredClone(s); if (s.lesson && shown.at(-1) !== s.lesson.question) shown.push(s.lesson.question); },
-    level: () => {}, play: () => {}, silence: () => {}, highlight: () => {},
-    openSandbox: async () => {}, record: async () => { throw new Error("not used"); },
-  };
-  const connected = () => (key ? sarvam : undefined);
-  const session = new Session(host, new Mentor(connected), store, { language, speakReplies: false, hasKey: key, visible }, new LiveLessons(new LiveWriter(connected), store), new FixFeedback(connected));
-  const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
-  const ready = () => vi.waitFor(() => expect(state.lesson && !state.lesson.preparing).toBe(true));
-  return { session, store, sarvam, model, asked, shown, change, ready, get state() { return state; } };
-}
-
-/** A promise the test settles when it likes. */
-function later<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => (resolve = done));
-  return { promise, resolve };
-}
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
-
-const builtInQuestion = (source: string, file: string, language: Language = "english") => lessonFor(detect(source, file)![0]!, language).question.text;
 
 describe("a live lesson", () => {
   it("shows that Halo is looking, then asks about this code", async () => {
@@ -92,7 +18,7 @@ describe("a live lesson", () => {
     t.change("orders.ts", orders);
     expect(t.state.lesson).toMatchObject({ preparing: true, question: expect.stringMatching(/^Looking at the code/), answered: false });
     await t.ready();
-    expect(t.state.lesson!.question).toBe(DRAFTS.getRecentOrders!.question);
+    expect(t.state.lesson!.question).toBe(ORDERS_QUESTION);
     // Grading, the picture and the fix are still computed.
     await t.session.submit("1");
     expect(t.state.lesson).toMatchObject({ picture: { kind: "calls" }, challenge: { status: "ready" }, status: "met" });
@@ -113,27 +39,27 @@ describe("a live lesson", () => {
     t.model.draft = async () => JSON.stringify(HINDI);
     t.change("orders.ts", orders);
     await t.ready();
-    expect(t.state.lesson!.question).toBe(`Roman: ${HINDI.question}`);
+    expect(t.state.lesson!.question).toBe("Roman: कोई app में getRecentOrders चलाता है। 100 orders load karne par kitni queries chalengi?");
     await t.session.hear();
-    expect(t.sarvam.speak).toHaveBeenCalledWith(HINDI.question, "hi-IN");
+    expect(t.sarvam.speak).toHaveBeenCalledWith(HINDI_QUESTION, "hi-IN");
   });
 
   it("shows the Roman text the model wrote itself, when it says the same", async () => {
     const t = setup({ language: "hinglish" });
-    const roman = { question_roman: "getRecentOrders 100 orders load kare, toh kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." };
+    const roman = { question_roman: "Koi app mein getRecentOrders chalata hai. 100 orders par kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." };
     t.model.draft = async () => JSON.stringify({ ...HINDI, ...roman });
     t.change("orders.ts", orders);
     await t.ready();
-    expect(t.store.words()[0]).toMatchObject({ question: { text: roman.question_roman, speech: HINDI.question }, explanation: { text: roman.explanation_roman } });
+    expect(t.store.words()[0]).toMatchObject({ question: { text: "Koi app mein getRecentOrders chalata hai. 100 orders load karne par kitni queries chalengi?", speech: HINDI_QUESTION }, explanation: { text: roman.explanation_roman } });
     expect(t.sarvam.toRoman).not.toHaveBeenCalled();
   });
 
   it("uses Transliterate for only the part whose Roman text differs", async () => {
     const t = setup({ language: "hinglish" });
-    t.model.draft = async () => JSON.stringify({ ...HINDI, question_roman: "getRecentOrders 1000 orders load kare, toh kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." });
+    t.model.draft = async () => JSON.stringify({ ...HINDI, question_roman: "Koi app mein getRecentOrders chalati hai. 100 orders par kitni queries chalengi?", explanation_roman: "101 queries chalengi. findUnique har order ke liye chalta hai." });
     t.change("orders.ts", orders);
     await t.ready();
-    expect(t.state.lesson!.question).toBe(`Roman: ${HINDI.question}`);
+    expect(t.state.lesson!.question).toMatch(/^Roman: कोई app में getRecentOrders चलाता है। 100 orders load karne/);
     expect(t.sarvam.toRoman).toHaveBeenCalledOnce();
   });
 
@@ -201,7 +127,7 @@ describe("a live lesson", () => {
   it("writes a recall question the same way", async () => {
     const t = setup();
     t.store.saveProgress({ "n-plus-one": { status: "understood", at: "2020-01-01T00:00:00Z", title: "N+1 query" } });
-    t.model.draft = async () => JSON.stringify({ question: "Say listPosts loads 100 posts. How many queries run?", explanation: "101 queries run." });
+    t.model.draft = async () => JSON.stringify({ question: "A reader opens the blog and listPosts runs. How many queries run?", explanation: "101 queries run." });
     t.session.startRecall();
     await t.ready();
     expect(t.state.lesson).toMatchObject({ question: expect.stringContaining("listPosts"), sample: expect.any(String) });
@@ -245,7 +171,7 @@ describe("work that is no longer wanted", () => {
     expect(t.state.lesson!.preparing).toBe(true);
     t.drafts[2]!.resolve(JSON.stringify(HINDI));
     await t.ready();
-    expect(t.state.lesson!.question).toBe(HINDI.question);
+    expect(t.state.lesson!.question).toBe(HINDI_QUESTION);
   });
 
   it("is dropped with the lesson when the problem is fixed first", async () => {
@@ -279,7 +205,7 @@ describe("work that is no longer wanted", () => {
     expect(t.asked).toEqual([]);
     t.session.configure({ visible: true });
     await t.ready();
-    expect(t.state.lesson!.question).toBe(DRAFTS.getRecentOrders!.question);
+    expect(t.state.lesson!.question).toBe(ORDERS_QUESTION);
   });
 });
 
@@ -289,7 +215,7 @@ describe("a question on screen", () => {
     t.change("orders.ts", orders);
     await t.ready();
     t.change("orders.ts", orders.replace("rows.push", "rows.unshift"));
-    expect(t.state.lesson!.question).toBe(DRAFTS.getRecentOrders!.question);
+    expect(t.state.lesson!.question).toBe(ORDERS_QUESTION);
     // Now there are two queries per order, so 101 would be graded as right for the wrong code.
     t.change("orders.ts", orders.replace("    rows.push", "    await db.shop.findUnique({ where: { id: order.shopId } });\n    rows.push"));
     expect(t.state.lesson!.question).toBe("How many queries run when this loads 100 orders?");
@@ -315,7 +241,7 @@ describe("a question on screen", () => {
     await t.session.submit("१०१");
     expect(t.state.lesson!.status).toBe("understood");
     t.session.configure({ language: "english" });
-    expect(t.state.lesson!.question).toBe(DRAFTS.getRecentOrders!.question);
+    expect(t.state.lesson!.question).toBe(ORDERS_QUESTION);
     expect(t.asked).toHaveLength(1);
   });
 });
@@ -377,7 +303,7 @@ describe("after the window reloads", () => {
 
     const second = setup({ store });
     second.change("orders.ts", orders);
-    expect(second.state.lesson).toMatchObject({ preparing: false, question: DRAFTS.getRecentOrders!.question });
+    expect(second.state.lesson).toMatchObject({ preparing: false, question: ORDERS_QUESTION });
     expect(second.asked).toEqual([]);
 
     const edited = setup({ store });
@@ -390,7 +316,7 @@ describe("after the window reloads", () => {
   it("keeps a bounded number of lessons", async () => {
     const store = disk();
     const lessons = new LiveLessons({ write: async (finding) => lessonFor(finding, "english") }, store);
-    for (let i = 0; i < 70; i++) await lessons.write({ ...sampleFinding("n-plus-one"), id: String(i) }, "english");
+    for (let i = 0; i < 70; i++) await lessons.prepare({ ...sampleFinding("n-plus-one"), id: String(i) }, { language: "english", hasKey: true, trusted: true, visible: true }).later;
     expect(store.words()).toHaveLength(60);
     expect(lessons.saved({ ...sampleFinding("n-plus-one"), id: "69" }, "english")).toBeDefined();
   });
@@ -407,7 +333,7 @@ describe("after the window reloads", () => {
     setup({ store }).session.add(written);
     const reloaded = (now?: string) => {
       const t = setup({ store });
-      t.session.restore(store.written().map((finding) => ({ finding, source: now })));
+      t.session.restore(store.written().map((saved) => ({ saved, source: now })));
       return t;
     };
     const moved = reloaded("// moved\n" + source);
@@ -418,9 +344,9 @@ describe("after the window reloads", () => {
 
     for (const now of [source.replace("get(id)", "get(key)"), undefined]) {
       const other = disk();
-      other.saveWritten([written]);
+      setup({ store: other }).session.add(written);
       const t = setup({ store: other });
-      t.session.restore([{ finding: written, source: now }]);
+      t.session.restore([{ saved: other.written()[0]!, source: now }]);
       expect(t.state.lesson).toBeUndefined();
       expect(other.written()).toEqual([]);
     }

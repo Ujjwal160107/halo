@@ -8,9 +8,10 @@ import { exerciseFor, type Simulation } from "../src/core/exercises";
 import { detect } from "../src/core/registry";
 import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
+import type { SavedLesson } from "../src/core/written";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
-import { noFeedback, savedLessons } from "./saved-lessons";
+import { savedLessons } from "./saved-lessons";
 
 const read = (name: string) => readFileSync(new URL(`../examples/chai-store/src/services/${name}`, import.meta.url), "utf8");
 const orders = read("orders.ts");
@@ -36,7 +37,7 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
     openSandbox: async (f) => void log.sandboxes.push(f),
     record: async () => ({ stop: async () => ({ wav: new Uint8Array([1, 2, 3]), seconds: 6 }) }),
   };
-  let written: Finding[] = [];
+  let written: SavedLesson[] = [];
   const store: Store = {
     progress: () => progress,
     saveProgress: (p) => void (progress = p),
@@ -47,7 +48,7 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
   };
   const client = new SarvamClient({ apiKey: "test-key", baseUrl: server.url, retryDelayMs: 1 });
   const mentor = new Mentor(() => (key ? client : undefined));
-  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key, visible: true }, savedLessons, noFeedback, now);
+  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key, visible: true, trusted: true }, savedLessons, now);
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
   return { session, host, store, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
 }

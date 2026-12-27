@@ -32,7 +32,7 @@ export function selectDefault({ chats, suggested }: Awaited<ReturnType<typeof di
 export class TopicPicker {
   private revision = 0;
   private state?: ChatView;
-  private cache = new Map<string, Promise<string[]>>();
+  private cache = new Map<string, { allowed: () => boolean; labels: Promise<string[]> }>();
   private samples?: Map<string, string>;
   private scans = 0;
   private queued?: () => void;
@@ -57,7 +57,8 @@ export class TopicPicker {
   constructor(
     private project: string,
     private connected: () => boolean,
-    private client: () => Sarvam | undefined,
+    /** The client must ask `allowed` before every request, retries included. */
+    private client: (allowed: () => boolean) => Sarvam | undefined,
     private language: () => Language,
     private publish: (state: ChatView) => void,
     private scan = discover,
@@ -87,8 +88,8 @@ export class TopicPicker {
     this.scans++;
     if (!live) this.set({ status: "loading" });
     try {
-      const client = this.remote() ? this.client() : undefined;
-      const samples = client ? new Map<string, string>() : undefined;
+      const allowed = () => rev === this.revision && this.remote();
+      const samples = this.remote() && this.client(allowed) ? new Map<string, string>() : undefined;
       const result = await this.scan(this.project, this.connected(), focus, this.filter, samples);
       if (rev !== this.revision) return;
       const choose = () => {
@@ -100,9 +101,9 @@ export class TopicPicker {
       };
       const candidate = choose();
       const text = candidate.status === "ready" && samples?.get(candidate.selected);
-      if (text && client && this.remote()) {
-        const labels = await this.labelsFor(client, text);
-        if (rev !== this.revision || !this.remote()) return;
+      if (text && this.remote()) {
+        const labels = await this.labelsFor(text, allowed);
+        if (!allowed()) return;
         if (labels.length) {
           result.chats = result.chats.map(c => c.id === candidate.selected ? { ...c, labels } : c);
         }
@@ -123,15 +124,25 @@ export class TopicPicker {
     } finally { this.scans--; this.drain(); }
   }
 
-  private labelsFor(client: Sarvam, text: string) {
+  private labelsFor(text: string, allowed: () => boolean): Promise<string[]> {
     const key = createHash("sha256").update(text).digest("hex");
-    let request = this.cache.get(key);
-    if (!request) {
-      request = extractTopics(client, text).catch(() => []);
-      if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value!);
-      this.cache.set(key, request);
+    const known = this.cache.get(key);
+    if (known) {
+      // The newer scan wants the same text, so it decides from now on whether a retry may be sent.
+      known.allowed = allowed;
+      return known.labels;
     }
-    return request;
+    const search = { allowed, labels: Promise.resolve<string[]>([]) };
+    const client = this.client(() => search.allowed());
+    if (!client) return search.labels;
+    search.labels = extractTopics(client, text).catch(() => {
+      // Stopped, not failed: a later scan may still ask.
+      if (!search.allowed() && this.cache.get(key) === search) this.cache.delete(key);
+      return [];
+    });
+    if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(key, search);
+    return search.labels;
   }
 
   select(id: string) {
@@ -147,14 +158,15 @@ export class TopicPicker {
     if (state?.status !== "ready" || state.selected !== id || (state.topic && !state.answer && !state.error)) return;
     const chat = state.chats.find(c => c.id === id);
     if (!chat?.labels.includes(topic) || (chat.source === "claude" && !this.connected())) return;
-    const client = this.client();
+    const conversation = this.remote() ? this.samples?.get(id) : undefined;
+    const rev = this.revision + 1;
+    const wanted = () => rev === this.revision && (!conversation || this.remote());
+    const client = this.client(wanted);
     if (!client) return this.set({ ...state, topic, answer: undefined, error: "key" });
-    const rev = ++this.revision;
+    this.revision = rev;
     const pending = { ...state, topic, answer: undefined, error: undefined };
     this.set(pending);
     try {
-      const conversation = this.remote() ? this.samples?.get(id) : undefined;
-      const wanted = () => rev === this.revision && (!conversation || this.remote());
       const answer = await explainTopic(client, this.language(), topic, chat.labels, conversation, wanted);
       if (!answer.trim()) throw new Error("Empty topic explanation");
       if (rev === this.revision) this.set({ ...pending, answer });

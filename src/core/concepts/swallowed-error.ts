@@ -12,26 +12,28 @@ export const swallowedError: Concept = {
 
   detect(file, fileName) {
     const findings: Finding[] = [];
+    let explained = 0;
     walk(file.root, (node, parents) => {
       if (node.type !== "CatchClause" || node.body.body.length > 0) return;
-      // A comment means someone decided this on purpose.
-      if (/\/[/*]/.test(file.text(node.body))) return;
       const tryNode = parents.at(-1)!;
       if (tryNode.type !== "TryStatement") return;
       const fate = fateOfFailure(tryNode, parents.slice(0, -1));
       if (fate === "seen") return;
-      const nth = findings.length;
+      // A comment means someone decided this on purpose. It does not handle the error, so it is not a fix either.
+      const comment = /\/[/*]/.test(file.text(node.body));
+      // Numbered apart, so a comment elsewhere does not change the id of another catch.
+      const key = comment ? `comment-${explained++}` : String(findings.length - explained);
       findings.push(
         buildFinding(file, fileName, enclosingScope(parents), {
           conceptId: this.id,
-          key: String(nth),
+          key,
           focus: node,
           block: tryNode,
           calls: [],
           terms: ["try", "catch", "error", "throw", "log"],
           errorPath: pathOf(file, tryNode, node, parents.at(-2)),
           detail: {},
-          quiet: fate === "minor",
+          quiet: comment || fate === "minor",
         }),
       );
     });

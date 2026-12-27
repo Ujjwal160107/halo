@@ -26,6 +26,12 @@ export interface SarvamOptions {
 
 const RETRY = new Set([429, 502, 503]);
 
+/** A `fetch` that asks for permission before every attempt, so a retry cannot send what is no longer allowed. */
+export const guarded = (allowed: () => boolean, send: typeof fetch = fetch): typeof fetch => async (url, init) => {
+  if (!allowed()) throw new Error("No longer allowed");
+  return send(url, init);
+};
+
 /** Thin wrapper over the documented HTTP contracts. Knows nothing about lessons. */
 export class SarvamClient {
   constructor(private readonly options: SarvamOptions) {}

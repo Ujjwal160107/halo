@@ -76,8 +76,6 @@ export interface LessonView {
     goal: string;
     status: ChallengeStatus;
     message?: string;
-    /** A model wrote the message. The status is still worked out by code. */
-    live?: boolean;
   };
 }
 

@@ -6,6 +6,8 @@ With permission, Halo uses at most 1,200 characters from the last four messages 
 
 Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again for a draft and a Prism check. Halo tries once more if a draft fails the checks. Hinglish adds a request to switch to Roman letters. An empty excerpt gets a general explanation.
 
+Halo checks the permission again before every request, including a retry after Sarvam was busy. If you turned topics off, hid the sidebar or picked something else meanwhile, nothing more is sent.
+
 ## Live check on 27 December 2026
 
 The coding agent read every result. No person has reviewed them. A separate counter stopped spending at 30 requests. All six chats were made up for this check. No saved chats were used.

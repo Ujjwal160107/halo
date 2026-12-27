@@ -123,11 +123,11 @@ export const FLOWS = {
   async "says which words a model wrote"(page, check) {
     const labels = () => page.run(() => [...document.querySelectorAll("main .label")].filter((label) => /AI/.test(label.textContent)).map((label) => label.textContent));
     await page.open({ scenario: "lesson live" });
-    check("the question and the hint are labelled", (await labels()).join("|") === "Written by AI. It can be wrong.|Written by AI. It can be wrong.");
+    check("the question is labelled", (await labels()).join("|") === "Written by AI. It can be wrong.");
     await page.run(() => preview.show({ language: "hinglish" }));
-    check("in Hinglish too", await shows(page, ".challenge", "AI ne likha. Galti ho sakti hai."));
+    check("in Hinglish too", await shows(page, ".ask", "AI ne likha. Galti ho sakti hai."));
     await page.run(() => preview.show({ language: "hindi" }));
-    check("in Hindi too", await shows(page, ".challenge", "AI ने लिखा। गलती हो सकती है।"));
+    check("in Hindi too", await shows(page, ".ask", "AI ने लिखा। गलती हो सकती है।"));
     await page.open({ scenario: "lesson answered" });
     check("built-in words are not", (await labels()).length === 0);
   },

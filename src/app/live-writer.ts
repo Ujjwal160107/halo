@@ -1,5 +1,5 @@
 import type { Concept, Finding, Lesson, Line } from "../core/concept";
-import { flawIn, mustKeep, sourceOf, type Words } from "../core/live";
+import { flawIn, mustKeep, sceneOf, sourceOf, type Words } from "../core/live";
 import { conceptById, lessonFor } from "../core/registry";
 import type { ChatMessage } from "../sarvam/client";
 import type { Language } from "../shared/view";
@@ -10,11 +10,14 @@ const MAX_QUESTION = 400;
 const MAX_EXPLANATION = 700;
 
 interface Draft {
+  /** The whole question, as the learner will read it. For Hinglish it is still in Devanagari. */
   question: string;
   explanation: string;
   /** Only for Hinglish: the same words in Roman letters. */
   questionRoman?: string;
   explanationRoman?: string;
+  /** Set when one number settles the question. Then only this part of it is the model's, and it may be empty. */
+  scene?: string;
 }
 
 /** Writes the question and explanation for a problem Halo found itself, from the learner's own code. */
@@ -36,8 +39,8 @@ export class LiveWriter {
       // The facts are given, so a quick model is enough. The one that thinks first took 11 to over 20 seconds.
       write: () => sarvam.chat(messages),
       read: (reply) => {
-        const parsed = parse(reply);
-        return parsed && !flawIn(parsed, lesson, finding, concept, language) ? parsed : undefined;
+        const { draft, flaw } = readDraft(reply, finding, language);
+        return flaw ? undefined : draft;
       },
       trust: (parsed) => trust(sarvam, parsed, lesson, code),
       drafts: 1,
@@ -46,16 +49,36 @@ export class LiveWriter {
     });
     if (!draft) return undefined;
     const line = (speech: string, roman?: string) => toLine(sarvam, speech, language, undefined, async () => roman);
-    const [question, explanation] = await Promise.all([line(draft.question, draft.questionRoman), line(draft.explanation, draft.explanationRoman)]);
+    const [question, explanation] = await Promise.all([
+      draft.scene === "" ? undefined : line(draft.scene ?? draft.question, draft.questionRoman),
+      line(draft.explanation, draft.explanationRoman),
+    ]);
     const { fix } = lesson;
     return {
-      question: keepInput(question, lesson, language),
-      explanation: fix ? { text: `${explanation.text} ${fix.text}`, speech: `${explanation.speech} ${fix.speech}` } : explanation,
+      question: draft.scene === undefined ? keepInput(question!, lesson, language) : question ? joined(question, lesson.question) : lesson.question,
+      explanation: fix ? joined(explanation, fix) : explanation,
     };
   }
 }
 
-export function parse(reply: string): Draft | undefined {
+const joined = (first: Line, second: Line): Line => ({ text: `${first.text} ${second.text}`, speech: `${first.speech} ${second.speech}` });
+
+/** One reply as the learner would get it, and the rule it breaks, if any. */
+export function readDraft(reply: string, finding: Finding, language: Language): { draft?: Draft; flaw?: string } {
+  const parsed = parse(reply);
+  if (!parsed) return { flaw: "unreadable" };
+  const lesson = lessonFor(finding, language);
+  // Code grades the number, so code asks for it. A model could ask for another one, or change the unit.
+  const draft = lesson.numeric ? withBuiltInQuestion(parsed, lessonFor(finding, language === "hinglish" ? "hindi" : language).question.text) : parsed;
+  return { draft, flaw: flawIn(draft, lesson, finding, conceptById(finding.conceptId), language) };
+}
+
+function withBuiltInQuestion(draft: Draft, builtInQuestion: string): Draft {
+  const { scene, roman } = sceneOf(draft.question, builtInQuestion, draft.questionRoman);
+  return { ...draft, question: scene ? `${scene} ${builtInQuestion}` : builtInQuestion, scene, questionRoman: roman };
+}
+
+function parse(reply: string): Draft | undefined {
   const { question, explanation, question_roman, explanation_roman } = jsonIn(reply) ?? {};
   const fits = (text: unknown, max: number): text is string => typeof text === "string" && text.trim() !== "" && text.length <= max;
   if (!fits(question, MAX_QUESTION) || !fits(explanation, MAX_EXPLANATION)) return undefined;

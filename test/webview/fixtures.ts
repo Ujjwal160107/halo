@@ -98,12 +98,11 @@ const swallowed: LessonView = {
   challenge: { ...answered.challenge!, title: "Your turn: make the failure visible.", goal: "Goal: failure is visible" },
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
-/** Live words, with a hint about a fix that did not pass. */
+/** A question with a scene a model wrote. */
 const live: LessonView = {
   ...answered,
   live: true,
-  question: "Someone opens the recent orders and 100 of them load. How many queries does getRecentOrders run?",
-  challenge: { ...answered.challenge!, status: "still-there", message: "You moved the query into Promise.all, but it still runs for every order. What do all those calls have in common?", live: true },
+  question: "A shop owner opens the dashboard to see the latest orders. How many queries run when this loads 100 orders?",
 };
 
 const progress: ViewState["progress"] = [{ title: "Waiting one by one", status: "practised" }, { title: "N+1 queries", status: "understood" }];

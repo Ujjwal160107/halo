@@ -236,7 +236,6 @@ function renderChallenge(challenge: NonNullable<LessonView["challenge"]>): HTMLE
     { class: "challenge" },
     h("h2", {}, challenge.title),
     h("p", { class: "label", role: "status" }, challenge.message ?? hint),
-    challenge.live && h("p", { class: "label" }, strings.live),
     h(
       "div",
       { class: "choices" },

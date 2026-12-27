@@ -71,7 +71,7 @@ export const raceCondition: Concept = {
           text: "दोनों buyers ने stock 1 पढ़ा। दोनों पुरानी value से 1 घटाएँ, तो कितनी writes हो सकती हैं?",
           speech: "दोनों buyers ने stock एक पढ़ा। दोनों पुरानी value से एक घटाएँ, तो कितनी writes हो सकती हैं?",
         },
-        english: same("Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
+        english: same("Both buyers read one item in stock. If both subtract one from that snapshot, how many writes can succeed?"),
       })[language],
       picture: { kind: "race" },
       numeric: { units: ["write", "writes"], answer: 2, close: [] },
