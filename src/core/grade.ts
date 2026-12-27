@@ -5,7 +5,7 @@ import type { Lesson } from "./concept";
 const DONT_KNOW =
   /^\s*((mujhe|मुझे)\s+)?(pata\s+nahi|nahi\s+pata|no idea|(i )?don'?t know|idk|not sure|पता\s+नही[ं]?|नही[ं]?\s+पता)(\s+(yaar|bhai|hai|है|यार|भाई))*[\s.!?।]*$/iu;
 
-function latinDigits(text: string): string {
+export function latinDigits(text: string): string {
   return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
 }
 

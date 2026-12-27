@@ -109,6 +109,29 @@ export const FLOWS = {
       [...document.fonts].some((font) => font.family.includes("Anek") && font.unicodeRange.includes("U+900") && font.status === "loaded")));
   },
 
+  async "waits for a question that is being written"(page, check) {
+    await page.open({ scenario: "lesson preparing" });
+    check("it says what Halo is doing", await shows(page, "main h1", "Looking at the code"));
+    check("there is nothing to answer, hear or give up on", await page.run(() =>
+      document.querySelector(".dock").hidden && !document.querySelector("[data-focus=reveal], [data-focus=hear]")));
+    check("it can be skipped", await page.run(() => !!document.querySelector("[data-focus=next]")));
+    await page.run(() => preview.show({ lesson: preview.scenarios.lesson.lesson }));
+    check("the question arrives", await shows(page, "main h1", "How many queries"));
+    check("the learner can answer", await page.run(() => !document.querySelector(".dock").hidden));
+  },
+
+  async "says which words a model wrote"(page, check) {
+    const labels = () => page.run(() => [...document.querySelectorAll("main .label")].filter((label) => /AI/.test(label.textContent)).map((label) => label.textContent));
+    await page.open({ scenario: "lesson live" });
+    check("the question is labelled", (await labels()).join("|") === "Written by AI. It can be wrong.");
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("in Hinglish too", await shows(page, ".ask", "AI ne likha. Galti ho sakti hai."));
+    await page.run(() => preview.show({ language: "hindi" }));
+    check("in Hindi too", await shows(page, ".ask", "AI ने लिखा। गलती हो सकती है।"));
+    await page.open({ scenario: "lesson answered" });
+    check("built-in words are not", (await labels()).length === 0);
+  },
+
   async "folds for a new lesson before the chats have loaded"(page, check) {
     await page.open({ scenario: "lesson" });
     await click(page, ".topics-toggle");

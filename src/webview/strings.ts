@@ -12,6 +12,7 @@ export interface Strings {
   connectedHint: string;
   connect: string;
   written: string;
+  live: string;
   example: (hasKey: boolean) => string;
   addKey: string;
   /** What works without a key, and what one adds. */
@@ -98,6 +99,7 @@ export const STRINGS: Record<Language, Strings> = {
     connectedHint: "Coding agent se juda hoon.",
     connect: "Connect Claude Code",
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
+    live: "AI ne likha. Galti ho sakti hai.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Key ke bina Chai Store try karo",
     addKey: "Add Sarvam key",
     keyGives: "Lessons, sandbox aur fix ka check bina key ke chalte hain. Sarvam key se voice, apne shabdon mein diye jawab ka check aur aage ke sawaal bhi milte hain.",
@@ -178,6 +180,7 @@ export const STRINGS: Record<Language, Strings> = {
     connectedHint: "Coding agent से जुड़ा हूँ।",
     connect: "Claude Code से जोड़ो",
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
+    live: "AI ने लिखा। गलती हो सकती है।",
     example: (hasKey) => hasKey ? "Chai Store का example try करो" : "बिना key के Chai Store try करो",
     addKey: "Sarvam key डालो",
     keyGives: "Lessons, sandbox और fix का check बिना key के चलते हैं। Sarvam key से voice, अपने शब्दों में दिए जवाब का check और आगे के सवाल भी मिलते हैं।",
@@ -258,6 +261,7 @@ export const STRINGS: Record<Language, Strings> = {
     connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
     written: "Written by AI from your agent's work. It can be wrong.",
+    live: "Written by AI. It can be wrong.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Try Chai Store without a key",
     addKey: "Add Sarvam key",
     keyGives: "Lessons, the sandbox and fix checks work without a key. A Sarvam key adds voice, feedback on answers in your own words, and follow-up questions.",

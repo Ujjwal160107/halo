@@ -46,6 +46,8 @@ function resolvesOnTimer(node: Node): boolean {
 export const sequentialRequests: Concept = {
   id: "sequential-requests",
   title: "Waiting one by one",
+  scene: "Someone waits for this result, for the number of items in their question. Say how long one request takes. Ask how many seconds they wait.",
+  giveaway: /one by one|one after|one at a time|in turn|एक के बाद एक|एक[- ]एक|बारी|\bawait\b|\bloop|लूप|together|at once|एक साथ|parallel|sequential/iu,
 
   detect(file, fileName) {
     const findings: Finding[] = [];
