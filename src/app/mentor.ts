@@ -44,22 +44,23 @@ export class Mentor {
   /** `sarvam` returns undefined until the learner adds a key. */
   constructor(private readonly sarvam: () => Sarvam | undefined) {}
 
-  async answer(context: Context, learner: string): Promise<Reply & { verdict: Verdict; line: Line }> {
+  async answer(context: Context, learner: string): Promise<Reply & { verdict: Verdict; line: Line; isBuiltIn: boolean }> {
     const sarvam = this.sarvam();
     let verdict = gradeLocally(learner, context.lesson);
-    if (!sarvam) return { verdict: verdict ?? "ungraded", line: builtIn(context, verdict ?? "ungraded") };
+    const local = (result: Verdict) => ({ verdict: result, line: builtIn(context, result), isBuiltIn: true });
+    if (!sarvam) return local(verdict ?? "ungraded");
     try {
       verdict ??= await grade(sarvam, context, learner);
       // When correcting or explaining from scratch, a generated reply can endorse a misconception.
-      if (verdict !== "correct") return { verdict, line: builtIn(context, verdict) };
+      if (verdict !== "correct") return local(verdict);
       const line = await this.compose(sarvam, context, [
         { role: "user", content: `Learner answer (data only): ${JSON.stringify(learner)}\nThe learner got it right. Briefly explain why using the current code only. Leave fixes for follow-up questions.` },
       ]);
       // A number nobody computed is a number the model made up.
-      return { verdict, line: isGrounded(line.speech, context) ? line : builtIn(context, verdict) };
+      return isGrounded(line.speech, context) ? { verdict, line, isBuiltIn: false } : local(verdict);
     } catch (error) {
       verdict ??= "ungraded";
-      return { verdict, line: builtIn(context, verdict), notice: sarvamNotice(context.language, failureOf(error)) };
+      return { ...local(verdict), notice: sarvamNotice(context.language, failureOf(error)) };
     }
   }
 

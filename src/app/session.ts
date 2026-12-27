@@ -6,7 +6,7 @@ import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import { relocate } from "../core/written";
 import type { Activity, AgentStatus, CallRow, ChallengeStatus, ConceptStatus, Language, SarvamFailure, Turn, Verdict, ViewState } from "../shared/view";
-import { failureOf, type Context, type Mentor } from "./mentor";
+import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
 import { failureNotice, NOTICES, noticeOf, type Notice } from "./phrases";
 
 export interface Recording {
@@ -45,6 +45,8 @@ interface Active {
   finding: Finding;
   turns: Turn[];
   answered: boolean;
+  /** Only built-in replies can be rendered again in a different language. */
+  correction?: { index: number; verdict: Verdict };
   challenge: ChallengeStatus;
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
@@ -125,8 +127,12 @@ export class Session {
   configure(settings: Partial<Settings>): void {
     const languageChanged = settings.language !== undefined && settings.language !== this.settings.language;
     this.settings = { ...this.settings, ...settings };
+    if (languageChanged && this.active?.correction) {
+      const { index, verdict } = this.active.correction;
+      this.active.turns[index] = { who: "halo", text: builtIn(this.context(this.active), verdict).text };
+    }
     if (languageChanged || settings.speakReplies === false) this.silence();
-    if (settings.hasKey) this.notice = undefined;
+    if (settings.hasKey || languageChanged) this.notice = undefined;
     this.render();
   }
 
@@ -178,6 +184,10 @@ export class Session {
 
     if (answer) {
       active.answered = true;
+      if (answer.isBuiltIn) {
+        active.correction = { index: active.turns.length, verdict: answer.verdict };
+        if (context.language !== this.settings.language) reply.line = builtIn(this.context(active), answer.verdict);
+      }
       this.credit(active, answer.verdict);
     }
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });

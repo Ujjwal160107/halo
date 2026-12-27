@@ -13,6 +13,7 @@ import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
+import { askForKey } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
@@ -53,6 +54,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   };
 
   const highlights = new Highlights();
+  const exampleDir = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services");
   const sandbox = new Sandbox(vscode.Uri.joinPath(context.globalStorageUri, "sandbox"));
   let chat: ChatView | undefined;
   let requestedSource: ChatSource | undefined;
@@ -80,7 +82,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
     openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
     verifyPractice: (finding, source) => {
-      const exercise = exerciseFor(finding, (file) => nameOf(vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services", file)));
+      const exercise = exerciseFor(finding, (file) => nameOf(vscode.Uri.joinPath(exampleDir, file)));
       return exercise && { exercise, result: verifyExercise(exercise, source) };
     },
     record: startRecording,
@@ -187,7 +189,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   async function look(uri: vscode.Uri): Promise<boolean> {
     if (!SOURCE.test(uri.path) || sandbox.contains(uri)) return false;
-    if (IGNORED.test(vscode.workspace.asRelativePath(uri))) return false;
+    // The bundled example lives under ~/.config on Linux. Keep ignoring hidden folders elsewhere.
+    if (!isProjectFile(uri) && !inside(exampleDir.fsPath, uri.fsPath)) return false;
     try {
       const bytes = await vscode.workspace.fs.readFile(uri);
       if (bytes.byteLength > MAX_BYTES) return false;
@@ -284,7 +287,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const folders = vscode.workspace.createFileSystemWatcher("**/*", false, true, true);
   async function openExample(first: string, related: string[] = []) {
     const source = vscode.Uri.joinPath(context.extensionUri, "examples/chai-store/src/services");
-    const target = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services");
+    const target = exampleDir;
     await vscode.workspace.fs.createDirectory(target);
     const files = await Promise.all([first, ...related].map(async name => {
       const file = vscode.Uri.joinPath(target, name);
@@ -351,7 +354,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       const read = await look(uri);
       if (session.focusFile(nameOf(uri))) return vscode.commands.executeCommand(`${Panel.id}.focus`);
       void vscode.window.showInformationMessage(
-        read ? "Halo: nothing new to teach in this file." : "Halo: I can only read JavaScript and TypeScript files that parse.",
+        read ? "Halo: nothing new to teach in this file." : "Halo: I can read JavaScript and TypeScript for now. If this is one, look for unfinished code. New here? Run Halo: Try the Chai Store Example.",
       );
     }),
     command("halo.openExample", () => openExample("orders.ts", ["customers.ts", "payments.ts", "delivery.ts"])),
@@ -415,14 +418,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       }, settingsProblem);
     }),
     command("halo.setApiKey", async () => {
-      const key = await vscode.window.showInputBox({
-        title: "Sarvam API key",
-        prompt: "Create one at indus.sarvam.ai/key-management. Halo keeps it in your system's secure storage.",
-        password: true,
-        ignoreFocusOut: true,
-        validateInput: (value) => (value.trim() ? undefined : "Paste your key here."),
-      });
-      if (key) await context.secrets.store(SECRET, key.trim());
+      const key = await askForKey();
+      if (key) await context.secrets.store(SECRET, key);
     }),
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );
