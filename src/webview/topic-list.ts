@@ -112,7 +112,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     return body.hidden ? toggle : (body.querySelector<HTMLElement>('[aria-pressed="true"]') ?? body.querySelector<HTMLElement>("button, select") ?? undefined);
   };
 
-  const button = (style: string, name: string, action: TopicAction, label: string) =>
+  const button = (style: string, name: "refresh" | "key" | "connect" | "connect-codex", action: TopicAction, label: string) =>
     h("button", { type: "button", class: style, "data-focus": `chat-${name}`, onclick: () => send(action) }, label);
 
   function renderHeading(text: string, hint?: string): HTMLElement {

@@ -121,7 +121,7 @@ function receive(message: Message): void {
   }
 }
 
-Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
+Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, state: () => state, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
 
 const bar = document.getElementById("controls")!;
 const control = (name: string, values: string[], fallback: string) => {

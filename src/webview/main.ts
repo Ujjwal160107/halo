@@ -1,9 +1,9 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
-import { createAnnouncer, newsIn, resultOf, type Challenge } from "./announcer";
+import { createAnnouncer, resultOf, type Challenge } from "./announcer";
 import { clockTime, h, icon, iconButton, mascot, setText, speech } from "./dom";
 import { exampleButtons } from "./examples";
-import { createFocusKeeper, find } from "./focus";
-import { renderPicture } from "./picture";
+import { createFocusKeeper, find, type FocusName } from "./focus";
+import { createPicture } from "./picture";
 import { keyNote } from "./key-note";
 import { LANGUAGES, STRINGS } from "./strings";
 import { createTopicList } from "./topic-list";
@@ -27,6 +27,7 @@ const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar(post, keepReplyInView);
 const topics = createTopicList(mascotUrl, post);
 const announcer = createAnnouncer();
+const picture = createPicture(announcer.say);
 const focus = createFocusKeeper(nextControl);
 app.append(top, topics.element, main, notice, ...voice.elements, announcer.element);
 
@@ -60,8 +61,7 @@ function render(before: ViewState | undefined): void {
     voice.update(state);
     topics.update({ ...state, extra: lesson ? [] : renderLearned() });
   });
-  if (lesson?.id !== before?.lesson?.id) announcer.clear();
-  if (before) announcer.say(newsIn(before, state));
+  announcer.update(state);
 
   if (lesson?.id !== before?.lesson?.id) {
     main.scrollTop = 0;
@@ -72,14 +72,19 @@ function render(before: ViewState | undefined): void {
   }
 }
 
-/** Where the learner goes on once the control they were on is gone. */
-function nextControl(gone: string, sameLesson: boolean): HTMLElement | undefined {
-  // These open a lesson, and it is there.
-  if (state.lesson && ["example", "race", "recall"].includes(gone)) return voice.field();
-  if (gone.startsWith("chat-")) return topics.nearest();
+const OPENS_A_LESSON: FocusName[] = ["example", "race", "recall"];
+const ADDS_A_KEY: FocusName[] = ["key", "notice-key", "follow-up-key"];
+
+/** Where the learner goes from the control they were on: back to it, or on to what comes next once it is gone. */
+function nextControl(name: FocusName, sameLesson: boolean): HTMLElement | undefined {
+  const control = find(name);
+  // "Skip" on a new lesson is not the button they pressed on the last one.
+  if (control && (sameLesson || name !== "next")) return control;
+  if (state.lesson && OPENS_A_LESSON.includes(name)) return voice.field();
+  if (name.startsWith("chat-")) return topics.nearest();
   if (state.activity !== "idle") return undefined;
-  if (state.lesson) return gone === "sandbox" && sameLesson ? find("next") : voice.field();
-  if (["key", "notice-key", "follow-up-key"].includes(gone)) return find("sound");
+  if (state.lesson) return name === "sandbox" && sameLesson ? find("next") : voice.field();
+  if (ADDS_A_KEY.includes(name)) return find("sound");
   return find("chat-topic-0") ?? find("example") ?? find("chat-refresh");
 }
 
@@ -188,7 +193,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
     }
     return parts;
   }
-  if (lesson.picture) parts.push(renderPicture(lesson.picture, state.language, lesson.id, announcer.say));
+  if (lesson.picture) parts.push(picture.render(lesson.picture, state.language, lesson.id));
   parts.push(lesson.challenge ? renderChallenge(lesson.challenge) : h("div", { class: "choices" }, nextButton(), waitingNote()));
   parts.push(...renderSteps(lesson));
   return parts;

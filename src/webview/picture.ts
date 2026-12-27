@@ -1,6 +1,7 @@
 import { simulateLastItem } from "../core/simulate-last-item";
 import { totalCalls, type Language, type Picture } from "../shared/view";
 import { h } from "./dom";
+import type { FocusName } from "./focus";
 import { STRINGS } from "./strings";
 
 const SIZES = [10, 100, 1000];
@@ -8,40 +9,81 @@ const SIZES = [10, 100, 1000];
 const MAX_TICKS = 200;
 const format = (n: number) => n.toLocaleString("en-IN");
 
-/** Remembers the size the learner chose, for as long as they stay on one lesson. */
-let chosen: { lesson: string; size: number } | undefined;
-let drawn: string | undefined;
+type CallsPicture = Extract<Picture, { kind: "calls" }>;
 
-export function renderPicture(picture: Picture, language: Language, lesson: string, say: (text: string) => void): HTMLElement {
-  if (picture.kind === "race") return renderRace(language, lesson, say);
-  if (picture.kind === "query") return renderQuery(picture, language);
-  if (picture.kind === "path") return renderPath(picture, language);
-  const box = h("section", { class: "picture" });
-  const draw = () => box.replaceChildren(...renderCalls(picture, language, lesson, draw, say));
-  draw();
-  return box;
+const MODES = ["unsafe", "atomic"] as const;
+
+/** What the learner has chosen in the picture of one lesson. */
+interface Choices {
+  lesson: string;
+  size?: number;
+  mode: (typeof MODES)[number];
+  /** What the ticks last filled in for, so that they do it once per change and not on every redraw. */
+  drawn?: string;
 }
 
-function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Language, lesson: string, redraw: () => void, say: (text: string) => void): HTMLElement[] {
+/** Shows how the code behaves. Remembers what the learner chose for as long as they stay on one lesson. */
+export function createPicture(say: (text: string) => void) {
+  let choices: Choices | undefined;
+
+  function render(picture: Picture, language: Language, lesson: string): HTMLElement {
+    if (choices?.lesson !== lesson) choices = { lesson, mode: "unsafe" };
+    switch (picture.kind) {
+      case "calls":
+        return renderCalls(picture, language, choices, say);
+      case "race":
+        return renderRace(language, choices, say);
+      case "query":
+        return renderQuery(picture, language);
+      case "path":
+        return renderPath(picture, language);
+    }
+  }
+
+  return { render };
+}
+
+/** A few buttons with one pressed. They stay in place when it changes, so keyboard focus does too. */
+function renderChoice<T>(options: readonly T[], chosen: T, name: (option: T) => FocusName, text: (option: T) => string, choose: (option: T) => void): HTMLElement[] {
+  const press = (option: T) => buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(options[i] === option)));
+  const buttons = options.map((option) => h("button", { "data-focus": name(option), onclick: () => (press(option), choose(option)) }, text(option)));
+  press(chosen);
+  return buttons;
+}
+
+function renderCalls(picture: CallsPicture, language: Language, choices: Choices, say: (text: string) => void): HTMLElement {
+  const label = STRINGS[language].each(picture.items);
+  const figures = h("div");
+  const draw = (size: number) => {
+    const key = `${size}|${picture.rows.map((row) => row.repeats)}`;
+    figures.replaceChildren(...renderFigures(picture, language, size, choices.drawn !== key));
+    choices.drawn = key;
+  };
+  const size = choices.size ?? picture.sampleSize;
+  draw(size);
+  const sizes = renderChoice(SIZES, size, (n) => `size-${n}`, format, (n) => {
+    choices.size = n;
+    draw(n);
+    say(inWords(picture, language, n));
+  });
+  return h("section", { class: "picture" }, figures, h("div", { class: "sizes", role: "group", "aria-label": label }, h("span", { class: "label" }, label), ...sizes));
+}
+
+/** One connection serving queries in sequence. No wall-clock timing or real DB calls. */
+const waitFor = (calls: number, delay: number) => `${format(calls * delay)} ms`;
+
+/** The figures for a size, as a screen reader should say them. */
+function inWords({ rows, unit, simulatedQueryMs: delay }: CallsPicture, language: Language, size: number): string {
+  const total = totalCalls(rows, size);
+  const words = `${format(total)} ${unit}`;
+  return delay === undefined ? words : `${words}. ${STRINGS[language].simulatedWait(delay)} ${waitFor(total, delay)}`;
+}
+
+function renderFigures({ rows, originalRows, unit, simulatedQueryMs: delay }: CallsPicture, language: Language, size: number, fresh: boolean): HTMLElement[] {
   const strings = STRINGS[language];
-  const size = chosen?.lesson === lesson ? chosen.size : picture.sampleSize;
-  const key = `${lesson}|${size}|${picture.rows.map((r) => r.repeats)}`;
-  // Fill in once per change, not on every redraw.
-  const fresh = drawn !== key;
-  drawn = key;
-  const total = totalCalls(picture.rows, size);
-  const before = totalCalls(picture.originalRows ?? picture.rows, size);
-
-  // One connection serving queries in sequence. No wall-clock timing or real DB calls.
-  const delay = picture.simulatedQueryMs;
-  const wait = (calls: number) => format(calls * (delay ?? 0)) + " ms";
-  const estimate = delay === undefined ? undefined : h(
-    "p", { class: "label db-wait" },
-    `${strings.simulatedWait(delay)} `,
-    h("strong", {}, picture.originalRows ? `${wait(before)} → ${wait(total)}` : wait(total)),
-  );
-
-  const rows = picture.rows.map((row) => {
+  const total = totalCalls(rows, size);
+  const before = totalCalls(originalRows ?? rows, size);
+  const lines = rows.map((row) => {
     const count = row.repeats ? size : 1;
     const ticks = h("div", { class: "ticks", "aria-hidden": true });
     for (let i = 0; i < Math.min(count, MAX_TICKS); i++) {
@@ -57,39 +99,15 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
       count > MAX_TICKS && h("p", { class: "label" }, strings.more(format(count - MAX_TICKS))),
     );
   });
-
-  const sizes = h(
+  const count = h(
     "div",
-    { class: "sizes", role: "group", "aria-label": strings.each(picture.items) },
-    h("span", { class: "label" }, strings.each(picture.items)),
-    ...SIZES.map((n) =>
-      h(
-        "button",
-        {
-          "aria-pressed": String(n === size),
-          "data-focus": `size-${n}`,
-          onclick: () => {
-            chosen = { lesson, size: n };
-            redraw();
-            say(`${format(totalCalls(picture.rows, n))} ${picture.unit}`);
-            document.querySelector<HTMLElement>(`[data-focus="size-${n}"]`)?.focus();
-          },
-        },
-        format(n),
-      ),
-    ),
+    { class: "count" },
+    h("div", {}, ...lines),
+    h("p", { class: "total" }, h("span", {}, unit), h("b", {}, format(total)), before !== total && h("span", { class: "was" }, strings.before(format(before)))),
   );
-
-  return [
-    h(
-      "div",
-      { class: "count" },
-      h("div", {}, ...rows),
-      h("p", { class: "total" }, h("span", {}, picture.unit), h("b", {}, format(total)), before !== total && h("span", { class: "was" }, strings.before(format(before)))),
-    ),
-    ...(estimate ? [estimate] : []),
-    sizes,
-  ];
+  if (delay === undefined) return [count];
+  const wait = waitFor(total, delay);
+  return [count, h("p", { class: "label db-wait" }, `${strings.simulatedWait(delay)} `, h("strong", {}, originalRows ? `${waitFor(before, delay)} → ${wait}` : wait))];
 }
 
 function renderQuery(picture: Extract<Picture, { kind: "query" }>, language: Language): HTMLElement {
@@ -115,32 +133,20 @@ function renderPath(picture: Extract<Picture, { kind: "path" }>, language: Langu
   return h("ol", { class: "picture path" }, step("fails"), step("lost"), step("next"));
 }
 
-let atomicLesson: string | undefined;
-
-function renderRace(language: Language, lesson: string, say: (text: string) => void): HTMLElement {
+function renderRace(language: Language, choices: Choices, say: (text: string) => void): HTMLElement {
   const copy = STRINGS[language].race;
   const events = h("ol");
   const total = h("strong");
-  const modes = ["unsafe", "atomic"] as const;
-  const buttons = modes.map(mode => h("button", {
-    "data-focus": `race-${mode}`,
-    onclick: () => {
-      atomicLesson = mode === "atomic" ? lesson : undefined;
-      draw();
-      say(total.textContent!);
-    },
-  }, copy[mode]));
-
-  function draw() {
-    const mode = atomicLesson === lesson ? "atomic" : "unsafe";
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(modes[i] === mode)));
-    const run = simulateLastItem(1, ["A", "B"], mode);
-    events.replaceChildren(...run.events.map(event =>
-      h("li", {}, event.buyer + " " + (event.type === "confirm" ? copy.confirm : copy[event.type](event.stock))),
-    ));
+  const draw = () => {
+    const run = simulateLastItem(1, ["A", "B"], choices.mode);
+    events.replaceChildren(...run.events.map((event) => h("li", {}, `${event.buyer} ${event.type === "confirm" ? copy.confirm : copy[event.type](event.stock)}`)));
     total.textContent = copy.summary(run.stock, run.confirmed.length);
-  }
+  };
   draw();
-  return h("section", { class: "picture race" }, h("h2", {}, copy.title),
-    h("div", { class: "sizes", role: "group", "aria-label": copy.title }, ...buttons), events, total);
+  const modes = renderChoice(MODES, choices.mode, (mode) => `race-${mode}`, (mode) => copy[mode], (mode) => {
+    choices.mode = mode;
+    draw();
+    say(total.textContent!);
+  });
+  return h("section", { class: "picture race" }, h("h2", {}, copy.title), h("div", { class: "sizes", role: "group", "aria-label": copy.title }, ...modes), events, total);
 }

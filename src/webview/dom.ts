@@ -1,5 +1,7 @@
+import type { FocusName } from "./focus";
+
 type Child = Node | string | false | undefined;
-type Props = Record<string, string | number | boolean | undefined | ((event: Event) => void)>;
+type Props = Record<string, string | number | boolean | undefined | ((event: Event) => void)> & { "data-focus"?: FocusName };
 
 /** Text always goes in as text, so nothing from code or a model can become markup. */
 export function h(tag: string, props: Props = {}, ...children: Child[]): HTMLElement {

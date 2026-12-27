@@ -167,7 +167,12 @@ export const FLOWS = {
     await page.press("Enter");
     check("the old total stays beside the new one", await shows(page, ".was", "was 101"));
     check("batching reduces estimated wait", await shows(page, ".db-wait", "1,010 ms → 20 ms"));
-    await click(page, "[data-focus=size-10]");
+    await page.run(() => {
+      window.sizeButton = document.querySelector("[data-focus=size-10]");
+      sizeButton.focus();
+    });
+    await page.press("Enter");
+    check("choosing a size leaves its button in place", await page.run(() => document.activeElement === sizeButton && sizeButton.getAttribute("aria-pressed") === "true"));
     check("ten orders use eleven original queries", await shows(page, ".db-wait", "110 ms → 20 ms"));
     check("the new total is 2", await page.run(() => document.querySelector(".total b").textContent === "2"));
     check("the concept is practised", await shows(page, ".steps [aria-current]", "practised"));
@@ -493,10 +498,16 @@ export const FLOWS = {
     check("that it is on its way, then the answer", heard.length === 2 && heard[1].startsWith("Redis can keep"));
     await page.run(() => (preview.show({ language: "hinglish" }), preview.show()));
     check("not again in a new language", (await said(page)).length === 2);
+    await page.run(() => {
+      const { chat } = preview.state();
+      preview.show({ chat: { status: "loading" } });
+      preview.show({ chat });
+    });
+    check("not again after a refresh", (await said(page)).length === 2);
     await page.open({ scenario: "lesson answered" });
     await listen(page);
     await click(page, "[data-focus=size-1000]");
-    check("a new total", (await said(page)).join() === "1,001 queries");
+    check("a new total and its wait", (await said(page)).join() === "1,001 queries. Simulated DB wait at 10 ms per query, one at a time. 10,010 ms");
     await page.run(() => preview.show());
     check("not on a redraw", (await said(page)).length === 1);
     await page.run(() => preview.show({ lesson: undefined }));

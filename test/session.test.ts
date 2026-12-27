@@ -54,13 +54,13 @@ describe("asking for a lesson", () => {
   it("tells the panel which lessons the learner asked for", () => {
     const t = setup();
     t.change("orders.ts", orders);
-    expect(t.state.lesson!.asked).toBeFalsy();
+    expect(t.state.lesson!.asked).toBe(false);
     t.session.focusFile("orders.ts");
     expect(t.state.lesson!.asked).toBe(true);
     t.change("payments.ts", read("payments.ts"));
     t.session.next();
     expect(t.state.lesson!.file).toBe("payments.ts");
-    expect(t.state.lesson!.asked).toBeFalsy();
+    expect(t.state.lesson!.asked).toBe(false);
   });
 });
 
@@ -88,7 +88,7 @@ describe("without a key", () => {
     const { checks, ...result } = t.state.lesson!.challenge!;
     t.session.sandboxSaved(id, orders);
     // The same result again, but a new check, so the panel can announce it again.
-    expect(t.state.lesson!.challenge).toEqual({ ...result, checks: checks! + 1 });
+    expect(t.state.lesson!.challenge).toEqual({ ...result, checks: checks + 1 });
     t.session.sandboxSaved(id, orders.replace(/ {2}for \([\s\S]*? {2}}\n/, "  await db.customer.findMany({ where: {} });\n"));
     expect(t.state.lesson!.challenge!.status).toBe("fixed");
     expect(t.state.lesson!.picture).toMatchObject({

@@ -49,13 +49,20 @@ function wordsFor(request: Request, language: ViewState["language"]): string {
 /** One live region that is never redrawn, so each thing is said once. */
 export function createAnnouncer() {
   const element = h("p", { class: "sr-only", role: "status" });
-  return {
-    element,
-    say(text: string): void {
-      // A new element each time, because the same words again would otherwise change nothing.
-      if (text) element.replaceChildren(h("span", {}, text));
-    },
-    /** Old words must not be found on the next screen. Removing them is not announced. */
-    clear: () => element.replaceChildren(),
-  };
+  let heard: ViewState | undefined;
+
+  function say(text: string): void {
+    // A new element each time, because the same words again would otherwise change nothing.
+    if (text) element.replaceChildren(h("span", {}, text));
+  }
+
+  function update(state: ViewState): void {
+    // Old words must not be found on the next screen. Removing them is not announced.
+    if (state.lesson?.id !== heard?.lesson?.id) element.replaceChildren();
+    if (heard) say(newsIn(heard, state));
+    // A refresh takes the chats away and brings them back, so what follows is compared with the chats before it.
+    heard = state.chat?.status === "loading" ? { ...state, chat: heard?.chat } : state;
+  }
+
+  return { element, say, update };
 }

@@ -46,14 +46,14 @@ interface Active {
   turns: Turn[];
   answered: boolean;
   /** The learner asked for it, rather than it arriving by itself. */
-  asked?: boolean;
+  asked: boolean;
   /** Only built-in replies can be rendered again in a different language. */
   correction?: { index: number; verdict: Verdict };
   challenge: ChallengeStatus;
   /** Counted from the learner's own fix. */
   fixedCalls?: CallRow[];
   simulation?: { exercise: ExerciseId; status: "running" | Simulation };
-  save?: number;
+  save: number;
   /** The line it points at was edited away, so there is nothing to highlight. */
   lost?: boolean;
   /** A recall question about Halo's own sample. There is no file to highlight, practise on or finish. */
@@ -269,7 +269,7 @@ export class Session {
   sandboxSaved(findingId: string, source: string): void {
     const active = this.active;
     if (!active || active.finding.id !== findingId) return;
-    const save = active.save = (active.save ?? 0) + 1;
+    const save = ++active.save;
     active.simulation = undefined;
     active.fixedCalls = undefined;
     active.challenge = "open";
@@ -336,7 +336,7 @@ export class Session {
     this.recording = undefined;
     this.activity = "idle";
     this.notice = undefined;
-    this.active = finding && { finding, turns: [], answered: false, challenge: "ready", recall, asked: recall };
+    this.active = finding && { finding, turns: [], answered: false, challenge: "ready", save: 0, recall, asked: recall };
   }
 
   /** Something new teaches more than something already practised. */
@@ -351,7 +351,7 @@ export class Session {
     if (active.challenge === "fixed") return;
     // The original is newer than the practice copy, so drop that copy's result and any run in progress.
     active.simulation = undefined;
-    active.save = (active.save ?? 0) + 1;
+    active.save++;
     this.settle(active, checkFix(source, active.finding, schema), source);
   }
 

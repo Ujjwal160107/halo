@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import type { LessonView, ViewState } from "../src/shared/view";
+import { newsIn } from "../src/webview/announcer";
+import { answered, ready } from "./webview/fixtures";
+
+const base: ViewState = { language: "english", hasKey: true, speakReplies: true, agent: "ready", activity: "idle", progress: [], waiting: 0, chat: ready };
+const inLesson = (change: Partial<LessonView> = {}): ViewState => ({ ...base, lesson: { ...answered, ...change } });
+const asking: ViewState = { ...base, chat: { ...ready, topic: "Redis" } };
+const explained: ViewState = { ...base, chat: { ...ready, topic: "Redis", answer: "It keeps data in memory." } };
+
+describe("what a screen reader is told", () => {
+  it("is nothing for a redraw or a new language", () => {
+    for (const state of [explained, inLesson()]) {
+      expect(newsIn(state, { ...state })).toBe("");
+      expect(newsIn(state, { ...state, language: "hindi" })).toBe("");
+    }
+  });
+
+  it("follows a topic from the request to the answer or the error", () => {
+    expect(newsIn(base, asking)).toContain("Redis");
+    expect(newsIn(asking, explained)).toMatch(/^It keeps data in memory\./);
+    expect(newsIn(asking, { ...base, chat: { ...ready, topic: "Redis", error: "offline" } })).not.toBe("");
+  });
+
+  it("is only Halo's side of a lesson", () => {
+    const before = inLesson({ turns: [] });
+    expect(newsIn(before, inLesson({ turns: [{ who: "you", text: "101?" }] }))).toBe("");
+    expect(newsIn(before, inLesson({ turns: [{ who: "you", text: "101?" }, { who: "halo", text: "Right." }] }))).toBe("Right.");
+  });
+
+  it("repeats a result only when the fix was checked again", () => {
+    const checked = (checks: number) => inLesson({ challenge: { ...answered.challenge!, status: "still-there", message: "Still in the loop.", checks } });
+    expect(newsIn(checked(1), checked(1))).toBe("");
+    expect(newsIn(checked(1), checked(2))).toBe("Still in the loop.");
+  });
+
+  it("does not read a new lesson over the learner", () => {
+    expect(newsIn(base, inLesson())).toBe("");
+  });
+});
