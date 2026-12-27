@@ -10,7 +10,7 @@ const log: Message[] = [];
 const language = pick("language", "english");
 const scenario = pick("scenario", "ready");
 let state: PreviewState = { ...(LESSONS[scenario]?.(language) ?? SCENARIOS[scenario]!), language };
-/** Set by a test to answer the native confirmation with Cancel. */
+/** Set by a test: the host does nothing, as when a confirmation is cancelled or an example cannot be opened. */
 const answers = { cancel: false };
 
 const app = document.getElementById("app")!;
@@ -79,15 +79,15 @@ function receive(message: Message): void {
     case "connectCodex":
       return answers.cancel ? undefined : show({ agent: "ready" });
     case "raceExample":
-      return show({ lesson: SCENARIOS["last item"]!.lesson && { ...SCENARIOS["last item"]!.lesson, answered: false, turns: [], picture: undefined, challenge: undefined } });
+      return show({ lesson: { ...SCENARIOS["last item"]!.lesson!, asked: true, answered: false, turns: [], picture: undefined, challenge: undefined } });
     case "next":
       return show({ lesson: undefined, waiting: 0 });
     case "reveal":
       return reply("I don't know");
     case "example":
-      return show({ lesson: SCENARIOS.lesson!.lesson });
+      return answers.cancel ? undefined : show({ lesson: { ...SCENARIOS.lesson!.lesson!, asked: true } });
     case "recall":
-      return show({ lesson: recalling, recall: undefined });
+      return show({ lesson: { ...recalling, asked: true }, recall: undefined });
     case "hear":
       return post({ type: "play", audio: tone() });
     case "answer":

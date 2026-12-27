@@ -51,3 +51,8 @@ export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt
 
 /** Recordings are always under a minute. */
 export const clockTime = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
+
+/** Leaves the same words alone: writing them again makes a screen reader repeat them. */
+export function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}

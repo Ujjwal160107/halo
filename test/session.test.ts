@@ -50,6 +50,20 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
 
 const bodyOf = (path: string) => JSON.parse(server.calls.find((c) => c.path === path)!.body);
 
+describe("asking for a lesson", () => {
+  it("tells the panel which lessons the learner asked for", () => {
+    const t = setup();
+    t.change("orders.ts", orders);
+    expect(t.state.lesson!.asked).toBeFalsy();
+    t.session.focusFile("orders.ts");
+    expect(t.state.lesson!.asked).toBe(true);
+    t.change("payments.ts", read("payments.ts"));
+    t.session.next();
+    expect(t.state.lesson!.file).toBe("payments.ts");
+    expect(t.state.lesson!.asked).toBeFalsy();
+  });
+});
+
 describe("without a key", () => {
   it("teaches the whole loop offline", async () => {
     const t = setup({ key: false });

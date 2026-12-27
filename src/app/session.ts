@@ -45,6 +45,8 @@ interface Active {
   finding: Finding;
   turns: Turn[];
   answered: boolean;
+  /** The learner asked for it, rather than it arriving by itself. */
+  asked?: boolean;
   /** Only built-in replies can be rendered again in a different language. */
   correction?: { index: number; verdict: Verdict };
   challenge: ChallengeStatus;
@@ -163,6 +165,7 @@ export class Session {
     const next = [...this.queue.values()].find((f) => f.file === file);
     if (!next) return false;
     if (this.active?.finding.id !== next.id) this.start(next);
+    this.active!.asked = true;
     this.render();
     return true;
   }
@@ -333,7 +336,7 @@ export class Session {
     this.recording = undefined;
     this.activity = "idle";
     this.notice = undefined;
-    this.active = finding && { finding, turns: [], answered: false, challenge: "ready", recall };
+    this.active = finding && { finding, turns: [], answered: false, challenge: "ready", recall, asked: recall };
   }
 
   /** Something new teaches more than something already practised. */
@@ -455,6 +458,7 @@ export class Session {
     };
     state.lesson = {
       id: active.finding.id,
+      asked: active.asked,
       title: titleOf(active.finding),
       status: progress[active.finding.conceptId]?.status,
       file: active.finding.file,

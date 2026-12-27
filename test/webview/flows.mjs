@@ -333,7 +333,7 @@ export const FLOWS = {
   },
 
   async "starts Chai Store offline and unlocks follow-ups with a key"(page, check) {
-    for (const [scenario, start] of [["welcome, no key", "example"], ["no key", "chat-example"]]) {
+    for (const [scenario, start] of [["welcome, no key", "example"], ["no key", "example"]]) {
       await page.open({ scenario });
       const button = `[data-focus=${start}]`;
       check("offers Chai Store without a key", await shows(page, button, "Chai Store without a key"));
@@ -455,7 +455,7 @@ export const FLOWS = {
     await page.open();
     await arrive();
     check("topics fold when nothing is being read", !(await isOpen()));
-    for (const start of ["chat-example", "recall"]) {
+    for (const start of ["example", "recall"]) {
       await page.open({ scenario: "recall due beside topics" });
       await page.run(() => preview.show({ chat: preview.scenarios.answer.chat }));
       await focus(page, `.topics [data-focus=${start}]`);
@@ -463,6 +463,58 @@ export const FLOWS = {
       check(`${start}: topics fold for a lesson they asked for`, !(await isOpen()));
       check(`${start}: the learner can type`, await page.run(() => document.activeElement.matches(".dock input")));
     }
+  },
+
+  async "folds only for a lesson the learner asked for"(page, check) {
+    const isOpen = () => page.run(() => !document.querySelector(".topics-body").hidden);
+    const show = (lesson) => page.run((change) => preview.show({ lesson: change && { ...preview.scenarios.lesson.lesson, ...change } }), lesson);
+    await page.open({ scenario: "answer" });
+    await page.run(() => {
+      preview.answers.cancel = true;
+      document.querySelector(".topics [data-focus=example]").click();
+    });
+    await show({});
+    check("an example that did not open changes nothing later", await isOpen());
+    await show({ asked: true });
+    check("asking for the lesson that is open folds them", !(await isOpen()));
+    await click(page, ".topics-toggle");
+    await show({ asked: true });
+    check("only once", await isOpen());
+    await show({ id: "race", asked: true });
+    check("and again for another one", !(await isOpen()));
+  },
+
+  async "says each topic and total once"(page, check) {
+    await page.open({ scenario: "ready" });
+    await listen(page);
+    await click(page, "[data-focus=chat-topic-0]");
+    await shows(page, ".topic-answer", "Redis");
+    const heard = await said(page);
+    check("that it is on its way, then the answer", heard.length === 2 && heard[1].startsWith("Redis can keep"));
+    await page.run(() => (preview.show({ language: "hinglish" }), preview.show()));
+    check("not again in a new language", (await said(page)).length === 2);
+    await page.open({ scenario: "lesson answered" });
+    await listen(page);
+    await click(page, "[data-focus=size-1000]");
+    check("a new total", (await said(page)).join() === "1,001 queries");
+    await page.run(() => preview.show());
+    check("not on a redraw", (await said(page)).length === 1);
+    await page.run(() => preview.show({ lesson: undefined }));
+    check("nothing is left for the next screen", await page.run(() => document.querySelector("#app > p[role=status]").textContent === ""));
+    await page.open({ scenario: "last item" });
+    await listen(page);
+    await click(page, "[data-focus=race-atomic]");
+    check("who gets the last item", (await said(page)).join().startsWith("1 order confirmed"));
+    check("no live region inside what is redrawn", await page.run(() => !document.querySelector("main [aria-live], main [role=status], .topic-result[aria-live]")));
+    await page.open({ scenario: "listening" });
+    const writes = await page.run(async () => {
+      let count = 0;
+      new MutationObserver(() => count++).observe(document.querySelector(".doing"), { childList: true, characterData: true, subtree: true });
+      preview.show();
+      await new Promise((done) => setTimeout(done, 20));
+      return count;
+    });
+    check("the voice status is not written again on a redraw", writes === 0);
   },
 
   async "announces each reply and result once"(page, check) {
@@ -494,7 +546,7 @@ export const FLOWS = {
   },
 
   async "starts the race from the sidebar"(page, check) {
-    for (const [scenario, name] of [["welcome, no key", "race"], ["empty", "chat-race"]])
+    for (const [scenario, name] of [["welcome, no key", "race"], ["empty", "race"]])
       for (const language of ["english", "hinglish", "hindi"]) {
         await page.open({ scenario, language, width: 260 });
         await focus(page, `[data-focus=${name}]`);

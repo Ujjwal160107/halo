@@ -12,17 +12,17 @@ const format = (n: number) => n.toLocaleString("en-IN");
 let chosen: { lesson: string; size: number } | undefined;
 let drawn: string | undefined;
 
-export function renderPicture(picture: Picture, language: Language, lesson: string): HTMLElement {
-  if (picture.kind === "race") return renderRace(language, lesson);
+export function renderPicture(picture: Picture, language: Language, lesson: string, say: (text: string) => void): HTMLElement {
+  if (picture.kind === "race") return renderRace(language, lesson, say);
   if (picture.kind === "query") return renderQuery(picture, language);
   if (picture.kind === "path") return renderPath(picture, language);
   const box = h("section", { class: "picture" });
-  const draw = () => box.replaceChildren(...renderCalls(picture, language, lesson, draw));
+  const draw = () => box.replaceChildren(...renderCalls(picture, language, lesson, draw, say));
   draw();
   return box;
 }
 
-function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Language, lesson: string, redraw: () => void): HTMLElement[] {
+function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Language, lesson: string, redraw: () => void, say: (text: string) => void): HTMLElement[] {
   const strings = STRINGS[language];
   const size = chosen?.lesson === lesson ? chosen.size : picture.sampleSize;
   const key = `${lesson}|${size}|${picture.rows.map((r) => r.repeats)}`;
@@ -36,7 +36,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
   const delay = picture.simulatedQueryMs;
   const wait = (calls: number) => format(calls * (delay ?? 0)) + " ms";
   const estimate = delay === undefined ? undefined : h(
-    "p", { class: "label db-wait", "aria-live": "polite" },
+    "p", { class: "label db-wait" },
     `${strings.simulatedWait(delay)} `,
     h("strong", {}, picture.originalRows ? `${wait(before)} → ${wait(total)}` : wait(total)),
   );
@@ -71,6 +71,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
           onclick: () => {
             chosen = { lesson, size: n };
             redraw();
+            say(`${format(totalCalls(picture.rows, n))} ${picture.unit}`);
             document.querySelector<HTMLElement>(`[data-focus="size-${n}"]`)?.focus();
           },
         },
@@ -84,7 +85,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
       "div",
       { class: "count" },
       h("div", {}, ...rows),
-      h("p", { class: "total", "aria-live": "polite" }, h("span", {}, picture.unit), h("b", {}, format(total)), before !== total && h("span", { class: "was" }, strings.before(format(before)))),
+      h("p", { class: "total" }, h("span", {}, picture.unit), h("b", {}, format(total)), before !== total && h("span", { class: "was" }, strings.before(format(before)))),
     ),
     ...(estimate ? [estimate] : []),
     sizes,
@@ -116,16 +117,17 @@ function renderPath(picture: Extract<Picture, { kind: "path" }>, language: Langu
 
 let atomicLesson: string | undefined;
 
-function renderRace(language: Language, lesson: string): HTMLElement {
+function renderRace(language: Language, lesson: string, say: (text: string) => void): HTMLElement {
   const copy = STRINGS[language].race;
   const events = h("ol");
-  const total = h("strong", { role: "status" });
+  const total = h("strong");
   const modes = ["unsafe", "atomic"] as const;
   const buttons = modes.map(mode => h("button", {
     "data-focus": `race-${mode}`,
     onclick: () => {
       atomicLesson = mode === "atomic" ? lesson : undefined;
       draw();
+      say(total.textContent!);
     },
   }, copy[mode]));
 

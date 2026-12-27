@@ -1,5 +1,5 @@
 import { RECORDING_LIMIT_SECONDS, type Activity, type FromView, type ViewState } from "../shared/view";
-import { clockTime, h, icon, iconButton } from "./dom";
+import { clockTime, h, icon, iconButton, setText } from "./dom";
 import { STRINGS } from "./strings";
 
 export interface VoiceBar {
@@ -65,7 +65,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     label(mic, listening ? strings.stop : strings.speak);
     // Not `disabled`, which would drop keyboard focus as soon as the learner stops recording.
     mic.setAttribute("aria-disabled", String(isBusy()));
-    doing.textContent = listening ? strings.listening : (strings.busy[activity] ?? "");
+    setText(doing, listening ? strings.listening : (strings.busy[activity] ?? ""));
     speakingText.textContent = strings.speaking;
     label(hush, strings.hush);
     input.placeholder = lesson?.answered ? strings.askMore : strings.placeholder;

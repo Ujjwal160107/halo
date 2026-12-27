@@ -52,6 +52,8 @@ export type ChallengeStatus = "ready" | "open" | "fixed" | "still-there" | "remo
 
 export interface LessonView {
   id: string;
+  /** The learner asked for this lesson, so it may take the place of what they are reading. */
+  asked?: boolean;
   title: string;
   /** How far the learner has got with this concept. Missing until they have met it. */
   status?: ConceptStatus;
