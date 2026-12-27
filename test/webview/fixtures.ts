@@ -1,5 +1,8 @@
-import type { Language, LessonView, SarvamFailure, ViewState } from "../../src/shared/view";
+import type { ChallengeStatus, Language, LessonView, SarvamFailure, Turn, ViewState } from "../../src/shared/view";
 import type { ChatState } from "../../src/webview/topic-state";
+import { builtIn } from "../../src/app/mentor";
+import { NOTICES } from "../../src/app/phrases";
+import { gradeLocally } from "../../src/core/grade";
 import { sampleFinding } from "../../src/core/recall-samples";
 import { CONCEPTS, lessonFor, titleOf } from "../../src/core/registry";
 
@@ -143,31 +146,54 @@ const inHindi: LessonView = {
   },
 };
 
-/** Every built-in lesson in its own words, before and after the answer. */
-function conceptLesson(id: string, language: Language, isAnswered: boolean): LessonView {
+export const unsure = { english: "I don't know", hinglish: "Pata nahi", hindi: "पता नहीं" };
+
+/** Use the same question, explanation, hints and practice feedback as the offline host. */
+export function conceptLesson(id: string, language: Language, answer?: Turn, status: ChallengeStatus = "ready"): LessonView {
   const finding = sampleFinding(id);
-  const { question, picture, challenge } = lessonFor(finding, language);
+  const content = lessonFor(finding, language);
+  const { question, picture, challenge } = content;
+  const view: LessonView = {
+    ...lesson, id, title: titleOf(finding), file: `src/${finding.scopeName ?? "sample"}.ts`, line: finding.focus.line,
+    question: question.text, turns: [],
+  };
+  if (!answer) return view;
+
+  // In these samples a batch replaces each repeated call. Keep the comparison after the fix.
+  const comparison = picture?.kind === "calls" ? {
+    ...picture, originalRows: picture.rows,
+    rows: picture.rows.map(row => ({ ...row, repeats: false })),
+  } : undefined;
+  const verdict = gradeLocally(answer.text, content) ?? "ungraded";
+  const reply = builtIn({ finding, lesson: content, language }, verdict);
   return {
-    ...(isAnswered ? answered : lesson),
-    id: `demo-${id}`,
-    title: titleOf(finding),
-    file: `src/${id}.ts`,
-    line: finding.focus.line,
-    question: question.text,
-    picture: isAnswered ? picture : undefined,
-    challenge: isAnswered && challenge ? { ...answered.challenge!, title: challenge.title, goal: challenge.goal } : undefined,
+    ...view,
+    answered: true,
+    status: status === "fixed" ? "practised" : verdict === "correct" ? "understood" : "met",
+    turns: [answer, { who: "halo", text: reply.text }],
+    picture: status === "fixed" ? comparison : picture,
+    challenge: challenge && {
+      title: challenge.title, goal: challenge.goal, body: NOTICES[language].challengeBody, status,
+      message: status === "fixed" ? challenge.fixed : status === "still-there" ? challenge.stillThere : undefined,
+      checks: status === "fixed" || status === "still-there" ? 1 : 0,
+    },
   };
 }
 
-/** Scenarios whose words come from the lessons, so they depend on the language. */
-export const LESSONS: Record<string, (language: Language) => PreviewState> = Object.fromEntries(
-  CONCEPTS.flatMap(({ id }) =>
-    [false, true].map((isAnswered) => [
-      `concept: ${id}${isAnswered ? ", answered" : ""}`,
-      (language: Language) => ({ ...base, language, chat: undefined, lesson: conceptLesson(id, language, isAnswered) }),
-    ]),
-  ),
-);
+/** Without a key the preview can exercise the whole built-in lesson without simulating a model. */
+export const LESSONS: Record<string, (language: Language) => PreviewState> = {};
+for (const { id } of CONCEPTS) {
+  const scenario = (language: Language, answered: boolean, status?: ChallengeStatus): PreviewState => ({
+    ...base, language, chat: undefined, hasKey: false,
+    lesson: conceptLesson(id, language, answered ? { who: "you", text: unsure[language] } : undefined, status),
+  });
+  LESSONS[`concept: ${id}`] = (language) => scenario(language, false);
+  LESSONS[`concept: ${id}, answered`] = (language) => scenario(language, true);
+  if (lessonFor(sampleFinding(id), "english").challenge) {
+    LESSONS[`concept: ${id}, failed fix`] = (language) => scenario(language, true, "still-there");
+    LESSONS[`concept: ${id}, fixed`] = (language) => scenario(language, true, "fixed");
+  }
+}
 
 const failed = (error: SarvamFailure): PreviewState => ({ ...base, chat: { ...ready, topic: "Redis", error } });
 

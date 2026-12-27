@@ -31,7 +31,8 @@ export const FLOWS = {
     check("only one order", await shows(page, ".race strong", "1 order confirmed. Stock left 0."));
     check("B sees the decrement", await shows(page, ".race li:last-child", "B reads stock 0"));
     await page.run(() => preview.show({ language: "hinglish" }));
-    check("mode survives language change", await shows(page, ".race li:last-child", "B stock 0 padha"));
+    check("mode survives language change", await shows(page, ".race li:last-child", "B ne stock 0 padha"));
+    check("singular confirmation in Hinglish", await shows(page, ".race strong", "1 order confirm hua."));
     check("focus stays on the mode", await focused(page) === "race-atomic");
     await click(page, "[data-focus=race-unsafe]");
     check("switches back", await shows(page, ".race strong", "2 order confirm hue"));
@@ -307,6 +308,56 @@ export const FLOWS = {
     check("saving is mentioned once it is open", (await challenge()).includes("Save the file"));
   },
 
+  async "explains optional chat sharing in every language"(page, check) {
+    for (const language of ["english", "hinglish", "hindi"]) {
+      await page.open({ scenario: "loading", language, width: 260 });
+      const hint = await page.run(() => document.querySelector(".topics-body").innerText);
+      check(language + " describes the opt-in service", hint.includes("Dynamic Topics") && hint.includes("Sarvam"));
+    }
+  },
+
+  async "keeps concept diagrams behind the question and shows the effect of a fix"(page, check) {
+    await page.open();
+    const questions = await page.run(() => preview.lessons.filter(name => !name.includes(",")));
+    for (const scenario of questions) {
+      await page.open({ scenario, width: 260 });
+      check(scenario, await page.run(() => !!document.querySelector("main h1") && !document.querySelector(".turn, .picture, .challenge")));
+    }
+    for (const [concept, before, after] of [["n-plus-one", "101", "2"], ["sequential-requests", "100", "1"]]) {
+      await page.open({ scenario: `concept: ${concept}, fixed`, language: "hindi" });
+      check(concept + " shows the new cost", await shows(page, ".total b", after));
+      check(concept + " keeps the old cost", await shows(page, ".total .was", before));
+      check(concept + " respects reduced motion", await page.run(() => document.getAnimations().length === 0));
+    }
+  },
+
+  async "switches the whole concept lesson without losing the answer"(page, check) {
+    await page.open({ scenario: "concept: swallowed-error", width: 260 });
+    const switchTo = (language) => page.run((value) => {
+      const menu = document.querySelector("[data-focus=language]");
+      menu.focus();
+      menu.value = value;
+      menu.dispatchEvent(new Event("change"));
+    }, language);
+    const visible = () => page.run(() => document.querySelector("main").innerText);
+    check("the question starts without a reply, hint or diagram", await page.run(() => !document.querySelector(".turn, .picture, .challenge")));
+    await page.run(() => document.querySelector(".dock input").value = "sendInvite");
+    await switchTo("hindi");
+    check("Hindi question and file location", (await visible()).includes("कैसे पता चलेगा") && (await visible()).includes("लाइन 4"));
+    check("draft stays intact", await page.run(() => document.querySelector(".dock input").value === "sendInvite"));
+    await focus(page, "[data-focus=reveal]");
+    await page.press("Enter");
+    await activity(page, "idle");
+    const hindi = await visible();
+    check("feedback and code path belong to this question", hindi.includes("खाली catch") && hindi.includes("mailer.send") && hindi.includes("Sandbox इस file"));
+    await switchTo("hinglish");
+    const roman = await visible();
+    check("only Halo changes language", roman.includes("पता नहीं") && roman.includes("Khaali catch") && roman.includes("Sandbox is file"));
+    await switchTo("english");
+    check("the same lesson in English", (await visible()).includes("sendInvite") && (await visible()).includes("empty catch"));
+    check("the menu keeps focus", (await focused(page)) === "language");
+  },
+
   async "says what a key shares"(page, check) {
     const text = () => page.run(() => document.querySelector("#app > main").textContent);
     await page.open({ scenario: "welcome, no key" });
@@ -339,7 +390,7 @@ export const FLOWS = {
   },
 
   async "brings a concept back when asked"(page, check) {
-    const words = { english: ["Do you remember", "An example from Halo"], hinglish: ["yaad hai?", "Halo ka example"] };
+    const words = { english: ["Do you remember", "An example from Halo"], hinglish: ["yaad hai?", "Halo ka example"], hindi: ["याद है?", "Halo का example"] };
     for (const [language, [offer, note]] of Object.entries(words)) {
       for (const scenario of ["recall due", "recall due beside topics"]) {
         const at = `${language}, ${scenario}`;

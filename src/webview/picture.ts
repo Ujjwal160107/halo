@@ -52,7 +52,7 @@ function renderCalls(picture: Extract<Picture, { kind: "calls" }>, language: Lan
     return h(
       "div",
       { class: `calls${row.repeats ? " repeats" : ""}${fresh ? " fresh" : ""}` },
-      h("div", { class: "row" }, h("span", {}, `Line ${row.line}, ${row.label}`), h("span", {}, format(count))),
+      h("div", { class: "row" }, h("span", {}, `${strings.line} ${row.line}, ${row.label}`), h("span", {}, format(count))),
       ticks,
       count > MAX_TICKS && h("p", { class: "label" }, strings.more(format(count - MAX_TICKS))),
     );
@@ -106,10 +106,10 @@ function renderQuery(picture: Extract<Picture, { kind: "query" }>, language: Lan
 
 /** What happens to an error, in the order it happens. Butter marks the line where it is lost. */
 function renderPath(picture: Extract<Picture, { kind: "path" }>, language: Language): HTMLElement {
-  const strings = STRINGS[language].path;
-  const step = (name: keyof typeof strings) => {
+  const { line, path } = STRINGS[language];
+  const step = (name: keyof typeof path) => {
     const at = picture[name];
-    return at && h("li", { class: name }, h("p", { class: "label" }, `Line ${at.line}. ${strings[name]}`), h("code", {}, at.code));
+    return at && h("li", { class: name }, h("p", { class: "label" }, `${line} ${at.line}. ${path[name]}`), h("code", {}, at.code));
   };
   return h("ol", { class: "picture path" }, step("fails"), step("lost"), step("next"));
 }

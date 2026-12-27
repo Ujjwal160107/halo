@@ -133,6 +133,7 @@ header, .notice, .speaking, .dock { flex: none; }
 .topics .ask { margin-top: 14px; }
 .topics .ask .label { margin-top: 8px; }
 .chat-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.chat-source .label { text-wrap: balance; }
 .chat-source b { color: var(--soft); font-weight: 600; }
 /* The frame is on the wrapper because the native arrow ignores the padding of a select. */
 .chat-switcher { margin-top: 4px; padding-right: 8px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; }
@@ -205,6 +206,12 @@ header, .notice, .speaking, .dock { flex: none; }
 .speaking > .icon { color: var(--muted); }
 .speaking .credit { margin-left: auto; }
 .speaking .quiet { flex: none; }
+@container (max-width: 310px) {
+  /* Keep both buttons full size and leave enough space for the answer prompt. */
+  .dock { gap: 6px; padding-inline: 8px; }
+  .dock input { padding-inline: 6px; }
+  .dock input::placeholder { font-size: 15px; }
+}
 @container (max-width: 299px) {
   .speaking .credit { display: none; }
   .speaking .quiet { margin-left: auto; }
