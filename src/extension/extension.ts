@@ -17,7 +17,7 @@ import { askForKey } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
-import { startRecording } from "./recorder";
+import { recordingSupported, startRecording } from "./recorder";
 import { TopicPicker, type ChatFocus } from "./topic-picker";
 import { verifyExercise } from "./simulator";
 import { Sandbox } from "./sandbox";
@@ -69,7 +69,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const host: Host = {
     render(state) {
-      latest = { ...state, chat };
+      latest = { ...state, chat, recordingSupported: recordingSupported() };
       panel.render(latest);
       const { count, label } = unread(state);
       status.text = count === 0 ? "Halo" : `Halo: ${label}`;
@@ -257,7 +257,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");
       case "connect": return void vscode.commands.executeCommand("halo.connectClaude");
+      case "connectCodex": return void vscode.commands.executeCommand("halo.connectCodex");
       case "example": return void vscode.commands.executeCommand("halo.openExample");
+      case "raceExample": return void vscode.commands.executeCommand("halo.openRaceExample");
     }
   }
 

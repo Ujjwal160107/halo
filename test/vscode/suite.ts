@@ -1,7 +1,7 @@
 /** Runs inside a real VS Code window. See scripts/test-vscode.mjs. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import type { HaloApi } from "../../src/extension/extension";
@@ -36,7 +36,9 @@ export async function run(): Promise<void> {
   const root = vscode.workspace.workspaceFolders![0]!.uri.fsPath;
   const orders = await readFile(join(extension.extensionPath, "examples/chai-store/src/services/orders.ts"), "utf8");
   assert.equal(lesson(), undefined);
+  assert.equal(halo.state()!.recordingSupported, process.platform !== "win32");
   await watcherReady(root);
+  if (process.env.HALO_LATENCY) await measuresLatency(halo, root, Number(process.env.HALO_LATENCY));
   await opensChat(halo, root);
 
   // An agent writes files without ever opening them in the editor.
@@ -113,8 +115,11 @@ export async function run(): Promise<void> {
   assert.ok(picture?.kind === "calls" && picture.originalRows?.some(row => row.repeats));
   assert.ok(picture.rows.every(row => !row.repeats));
 
-  await vscode.commands.executeCommand("halo.openRaceExample");
-  assert.match(lesson()!.file, /chai-store.*stock\.ts$/);
+  const { progress } = halo.state()!;
+  await halo.send({ type: "raceExample" });
+  await until("the race lesson", () => /chai-store.*stock\.ts$/.test(lesson()?.file ?? ""));
+  await until("the race code to open", () => vscode.window.activeTextEditor?.document.uri.path.endsWith("/stock.ts"));
+  assert.deepEqual(halo.state()!.progress, progress, "the orders exercise keeps its progress");
   assert.equal(lesson()?.picture, undefined, "hide checkout events before answering");
   await halo.send({ type: "answer", text: "2" });
   assert.equal(lesson()?.picture?.kind, "race");
@@ -142,6 +147,7 @@ export async function run(): Promise<void> {
 
   await readsSchema(halo, root);
   await followsClaude(halo, root);
+  await asksBeforeCodex(halo, root);
   await followsCodex(halo, root);
   console.log("HALO_SUITE_PASSED");
 }
@@ -229,6 +235,124 @@ async function opensChat(halo: HaloApi, root: string): Promise<void> {
   assert.ok(chat?.status === "ready" && chat.chats.length === 2);
   await halo.send({ type: "selectChat", id: chat.chats[1]!.id });
   assert.equal(selected(), "Docker");
+}
+
+/** The panel's button goes through the same trust check and dialog as the command. */
+async function asksBeforeCodex(halo: HaloApi, root: string): Promise<void> {
+  const config = join(root, ".codex/hooks.json");
+  const window = vscode.window as { showInformationMessage: unknown };
+  const show = window.showInformationMessage;
+  const trust = Object.getOwnPropertyDescriptor(vscode.workspace, "isTrusted")!;
+  let asked: { modal: boolean }[] = [];
+  let answer: string | undefined;
+  // A test cannot click a native dialog, so it answers in its place.
+  window.showInformationMessage = async (_message: string, options?: { modal?: boolean }) => {
+    asked.push({ modal: !!options?.modal });
+    return answer;
+  };
+  const press = async () => {
+    asked = [];
+    await halo.send({ type: "connectCodex" });
+    await until("an answer to the Codex button", () => asked.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  };
+  const untouched = async () => {
+    assert.equal(halo.state()!.agent, "off");
+    await assert.rejects(stat(config), "no hooks without consent");
+  };
+  try {
+    Object.defineProperty(vscode.workspace, "isTrusted", { ...trust, get: () => false });
+    answer = "Connect";
+    await press();
+    assert.deepEqual(asked, [{ modal: false }], "an untrusted project gets a message, not the consent dialog");
+    await untouched();
+    Object.defineProperty(vscode.workspace, "isTrusted", trust);
+
+    answer = undefined;
+    await press();
+    assert.deepEqual(asked, [{ modal: true }]);
+    await untouched();
+
+    answer = "Connect";
+    await press();
+    await until("Codex to connect after consent", () => halo.state()!.agent === "ready");
+    await stat(config);
+  } finally {
+    Object.defineProperty(vscode.workspace, "isTrusted", trust);
+    window.showInformationMessage = show;
+  }
+  await vscode.commands.executeCommand("halo.disconnectCodex");
+  assert.equal(halo.state()!.agent, "off");
+}
+
+/**
+ * Reports how long a lesson takes to reach the panel after a save. Run with HALO_LATENCY=<samples per case>.
+ * It asserts no time limit: a shared CI machine would make that fail at random.
+ */
+async function measuresLatency(halo: HaloApi, root: string, samples: number): Promise<void> {
+  const buggy = (i: number) => `export async function pay${i}(card) {\n  try {\n    await charge(card);\n  } catch {}\n}\n`;
+  const clean = "export const ready = true;\n";
+  const filler = Array.from({ length: 1500 }, (_, i) => `export const add${i} = (a: number, b: number) => a + b + ${i};\n`).join("");
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const dir = join(root, "latency");
+  await mkdir(dir);
+  await pause(1500);
+
+  /** `prepare` is not timed. The clock starts when `write` finishes its last write. */
+  const cases: Record<string, { prepare?: (path: string) => Promise<unknown>; write: (path: string, i: number) => Promise<unknown> }> = {
+    "new file": { write: (path, i) => writeFile(path, buggy(i)) },
+    "overwrite": { prepare: (path) => writeFile(path, clean), write: (path, i) => writeFile(path, buggy(i)) },
+    "atomic replace": {
+      prepare: (path) => writeFile(path, clean),
+      write: async (path, i) => { await writeFile(path + ".tmp", buggy(i)); await rename(path + ".tmp", path); },
+    },
+    "five writes, 100 ms apart": {
+      write: async (path, i) => {
+        for (let n = 0; n < 4; n++) { await writeFile(path, clean.repeat(n + 1)); await pause(100); }
+        await writeFile(path, buggy(i));
+      },
+    },
+    "large file": { write: (path, i) => writeFile(path, filler + buggy(i)) },
+    "new folder and file": { write: async (path, i) => { await mkdir(join(path, "..")); await writeFile(path, buggy(i)); } },
+    "save in the editor": {
+      prepare: async (path) => {
+        await writeFile(path, clean);
+        await vscode.window.showTextDocument(vscode.Uri.file(path));
+      },
+      write: async (_path, i) => {
+        const { document } = vscode.window.activeTextEditor!;
+        const edit = new vscode.WorkspaceEdit();
+        edit.insert(document.uri, new vscode.Position(0, 0), buggy(i));
+        await vscode.workspace.applyEdit(edit);
+        await document.save();
+      },
+    },
+  };
+
+  const results = [];
+  for (const [index, [name, { prepare, write }]] of Object.entries(cases).entries()) {
+    const times: number[] = [];
+    for (let i = 0; i < samples; i++) {
+      const path = name === "new folder and file" ? join(dir, `folder-${i}`, "pay.ts") : join(dir, `case-${index}-${i}.ts`);
+      if (prepare) { await prepare(path); await pause(1500); }
+      assert.equal(halo.state()!.lesson, undefined);
+      await write(path, i);
+      const saved = performance.now();
+      while (!halo.state()!.lesson) {
+        assert.ok(performance.now() - saved < 15_000, `no lesson after: ${name}`);
+        await pause(5);
+      }
+      times.push(Math.round(performance.now() - saved));
+      assert.ok(halo.state()!.lesson!.file.endsWith(path.slice(root.length)));
+      await leave(halo);
+      assert.equal(halo.state()!.lesson, undefined);
+    }
+    times.sort((a, b) => a - b);
+    results.push({ case: name, samples, min: times[0], median: times[Math.floor(times.length / 2)], max: times.at(-1) });
+  }
+  console.log("HALO_LATENCY_MS " + JSON.stringify(results));
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  await rm(dir, { recursive: true });
 }
 
 async function followsCodex(halo: HaloApi, root: string): Promise<void> {
