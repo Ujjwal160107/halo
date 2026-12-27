@@ -98,6 +98,11 @@ exports[`index > still teaches the same lesson in english 1`] = `
     "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
     "Halo read the schema and the query. It did not measure this query or look at the live database.",
   ],
+  "fix": {
+    "speech": "Add an index on customerId and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.",
+    "text": "Add @@index([customerId]) to the model and run a migration, so it can go straight to exact matches. Every index makes writes a little heavier, so add the ones your queries use.",
+    "words": /migrat\\|माइग्रेशन\\|@@index\\|writes/iu,
+  },
   "notes": [
     {
       "line": 1,
@@ -136,6 +141,11 @@ exports[`index > still teaches the same lesson in hinglish 1`] = `
     "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
     "Halo read the schema and the query. It did not measure this query or look at the live database.",
   ],
+  "fix": {
+    "speech": "Schema में customerId पर index जोड़ो और migration चलाओ, तो वह सीधा exact matches तक जा सकता है। हर index writes को थोड़ा भारी करता है, इसलिए वही बनाओ जो queries use करती हैं।",
+    "text": "Schema mein @@index([customerId]) jodo aur migration chalao, toh woh seedha exact matches tak ja sakta hai. Har index writes ko thoda bhaari karta hai, isliye wahi banao jo queries use karti hain.",
+    "words": /migrat\\|माइग्रेशन\\|@@index\\|writes/iu,
+  },
   "notes": [
     {
       "line": 1,
@@ -755,8 +765,8 @@ exports[`stock > still teaches the same lesson in english 1`] = `
     "kind": "race",
   },
   "question": {
-    "speech": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
-    "text": "Two buyers both read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+    "speech": "Both buyers read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
+    "text": "Both buyers read one item in stock. If both subtract one from that snapshot, how many writes can succeed?",
   },
 }
 `;

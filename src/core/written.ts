@@ -13,7 +13,8 @@ export interface Written {
   quote: string;
 }
 
-const AROUND = 15;
+/** How many lines of code a lesson keeps on each side of the quoted one. */
+export const AROUND = 15;
 
 /** Undefined when the quoted line is not something the agent wrote: the lesson has nothing real to stand on. */
 export function writtenFinding(change: Change, written: Written): Finding | undefined {
@@ -50,7 +51,10 @@ function find(source: string, quote: string, allowed: (line: number) => boolean 
   if (wanted.length <= 4) return undefined;
   const lines = source.split("\n");
   const index = lines.findIndex((text, i) => text.trim() === wanted && allowed(i + 1));
-  if (index < 0) return undefined;
+  return index < 0 ? undefined : spanAt(lines, index);
+}
+
+export function spanAt(lines: readonly string[], index: number): Span {
   const text = lines[index]!;
   return { line: index + 1, column: text.length - text.trimStart().length, endLine: index + 1, endColumn: text.trimEnd().length };
 }

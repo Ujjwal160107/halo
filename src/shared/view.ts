@@ -61,9 +61,13 @@ export interface LessonView {
   line: number;
   /** A model wrote this lesson, so it can be wrong. */
   written: boolean;
+  /** A model wrote the question of a problem Halo found itself, so it can be wrong. */
+  live?: boolean;
   /** Set for a recall question: Halo's own example, shown in the panel because there is no file to open. */
   sample?: string;
   question: string;
+  /** Halo is still writing the question. `question` says so, and there is nothing to answer yet. */
+  preparing?: boolean;
   turns: Turn[];
   answered: boolean;
   /** Present only once the learner has answered: it gives the answer away. */

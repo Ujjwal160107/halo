@@ -34,6 +34,14 @@ describe("what a screen reader is told", () => {
     expect(newsIn(checked(1), checked(2))).toBe("Still in the loop.");
   });
 
+  it("is the question, when the learner had to wait for it", () => {
+    const preparing = inLesson({ preparing: true, answered: false, turns: [], question: "Looking at the code…" });
+    const asked = inLesson({ answered: false, turns: [] });
+    expect(newsIn(base, preparing)).toBe("Looking at the code…");
+    expect(newsIn(preparing, { ...preparing })).toBe("");
+    expect(newsIn(preparing, asked)).toBe(answered.question);
+  });
+
   it("does not read a new lesson over the learner", () => {
     expect(newsIn(base, inLesson())).toBe("");
   });

@@ -102,6 +102,12 @@ const swallowed: LessonView = {
   challenge: { ...answered.challenge!, title: "Your turn: make the failure visible.", goal: "Goal: failure is visible" },
 };
 const written: LessonView = { ...answered, id: "demo-written", title: "Stale cache", status: "met", written: true, picture: undefined, challenge: undefined };
+/** A question with a scene a model wrote. */
+const live: LessonView = {
+  ...answered,
+  live: true,
+  question: "A shop owner opens the dashboard to see the latest orders. How many queries run when this loads 100 orders?",
+};
 
 const progress: ViewState["progress"] = [{ title: "Waiting one by one", status: "practised" }, { title: "N+1 queries", status: "understood" }];
 const recall = { title: "Waiting one by one" };
@@ -217,11 +223,13 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "lesson swallowed error": { ...base, chat: undefined, lesson: swallowed },
   "lesson, key rejected": { ...base, chat: undefined, lesson: answered, notice: "Sarvam did not accept the key. Add a new one.", noticeAboutKey: true },
   "lesson, no key": { ...base, chat: undefined, lesson, hasKey: false, notice: "Answering by voice needs a Sarvam key. You can type for now.", noticeAboutKey: true },
+  "lesson preparing": { ...base, chat: undefined, lesson: { ...lesson, preparing: true, question: "Looking at the code, then I'll ask you something…", turns: [] } },
   "recall due": { ...base, chat: undefined, recall, progress },
   "recall due, no key": { ...base, agent: "off", chat: undefined, hasKey: false, recall, progress },
   "recall due beside topics": { ...base, recall, progress },
   "recall question": { ...base, chat: undefined, lesson: recalling, progress },
   "recall answered": { ...base, chat: undefined, lesson: { ...recalling, answered: true, turns: [{ who: "you", text: "20" }, { who: "halo", text: "Exactly right. await pauses the loop on every city, so the requests run one after another." }] }, progress },
   "lesson in Hindi": { ...base, chat: undefined, lesson: inHindi, waiting: 2, notice: "बोलकर जवाब देने के लिए Sarvam key चाहिए। तब तक type कर सकते हो।", noticeAboutKey: true },
+  "lesson live": { ...base, chat: undefined, lesson: live },
   "lesson written": { ...base, chat: undefined, lesson: written, progress: [{ title: "Stale cache", status: "met" }] },
 };

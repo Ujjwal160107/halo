@@ -68,6 +68,11 @@ export interface Lesson {
     sameAs?: Amount;
   };
   explanation: Line;
+  /**
+   * How to fix it, for a lesson with no challenge to teach that. `explanation` ends with it.
+   * Models put its steps in the wrong order and the check let them, so code says it. `words` give away a model that tried.
+   */
+  fix?: Line & { words: RegExp };
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */
   notes: { line: number; text: string; strong: boolean }[];
@@ -80,6 +85,10 @@ export type FixResult = "fixed" | "still-there" | "removed" | "syntax";
 export interface Concept {
   id: string;
   title: string;
+  /** The moment in the learner's app that a live question starts from. For the model that writes it. */
+  scene: string;
+  /** Words that hint at the answer. A question a model writes may not use them. */
+  giveaway: RegExp;
   /** Everything present, quiet findings included. `schema` is the project's Prisma schema, when there is exactly one. */
   detect(file: ParsedFile, fileName: string, schema?: string): Finding[];
   lesson(finding: Finding, language: Language): Lesson;

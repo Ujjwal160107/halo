@@ -69,6 +69,8 @@ function isValue(sqlBefore: string, node: Node, parents: readonly Node[], file: 
 export const sqlInjection: Concept = {
   id: "sql-injection",
   title: "SQL injection",
+  scene: "Someone types the input, exactly as given, into the box that this function reads. Ask what they get back from the database.",
+  giveaway: /inject|(?:every|all(?: the)?|हर|सारी|सभी) rows?|always true|हमेशा true|\bhack|attack/iu,
 
   detect(file, fileName) {
     const findings: Finding[] = [];

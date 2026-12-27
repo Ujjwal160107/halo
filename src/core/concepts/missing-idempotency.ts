@@ -5,6 +5,8 @@ import { payments } from "../payment-retry";
 export const missingIdempotency: Concept = {
   id: "missing-idempotency",
   title: "Missing idempotency",
+  scene: "Someone pays once. The first request reaches Stripe, but the reply gets lost, so this code tries once more. Ask how many of them Stripe can create.",
+  giveaway: /idempoten|duplicate|double|twice|दो बार|same request|वही request/iu,
 
   detect(file, fileName) {
     const findings: Finding[] = [];

@@ -20,6 +20,9 @@ function agentNews(before: ViewState, now: ViewState): (string | undefined)[] {
 
 function lessonNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const [lesson, old] = [now.lesson!, before.lesson];
+  // The learner waits while a question is written, so they are told that it is, and then what it asks.
+  const written = (lesson.preparing || old?.preparing) && now.language === before.language && lesson.question !== old?.question;
+  if (written) return [lesson.question];
   if (lesson.id !== old?.id) return [];
   const replies = lesson.turns.slice(old.turns.length).filter((turn) => turn.who === "halo").map((turn) => turn.text);
   const [challenge, then] = [lesson.challenge, old.challenge];

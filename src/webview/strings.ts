@@ -13,6 +13,7 @@ export interface Strings {
   connect: string;
   connectCodex: string;
   written: string;
+  live: string;
   example: (hasKey: boolean) => string;
   raceExample: string;
   /** Where Halo cannot record. */
@@ -104,6 +105,7 @@ export const STRINGS: Record<Language, Strings> = {
     connect: "Connect Claude Code",
     connectCodex: "Connect Codex",
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
+    live: "AI ne likha. Galti ho sakti hai.",
     example: (hasKey) => hasKey ? "Chai Store example try karo" : "Key ke bina Chai Store try karo",
     raceExample: "Last item race try karo",
     typeOnly: "Is computer par Halo record nahi kar sakta. Jawab type karo.",
@@ -188,6 +190,7 @@ export const STRINGS: Record<Language, Strings> = {
     connect: "Claude Code से जोड़ो",
     connectCodex: "Codex से जोड़ो",
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
+    live: "AI ने लिखा। गलती हो सकती है।",
     example: (hasKey) => hasKey ? "Chai Store का example try करो" : "बिना key के Chai Store try करो",
     raceExample: "Last item race try करो",
     typeOnly: "इस computer पर Halo record नहीं कर सकता। जवाब type करो।",
@@ -272,6 +275,7 @@ export const STRINGS: Record<Language, Strings> = {
     connect: "Connect Claude Code",
     connectCodex: "Connect Codex",
     written: "Written by AI from your agent's work. It can be wrong.",
+    live: "Written by AI. It can be wrong.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Try Chai Store without a key",
     raceExample: "Try the last item race",
     typeOnly: "Halo cannot record on this computer. Type your answer.",

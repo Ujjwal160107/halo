@@ -8,8 +8,10 @@ import { exerciseFor, type Simulation } from "../src/core/exercises";
 import { detect } from "../src/core/registry";
 import { startRecording } from "../src/extension/recorder";
 import { SarvamClient } from "../src/sarvam/client";
+import type { SavedLesson } from "../src/core/saved-lesson";
 import type { ViewState } from "../src/shared/view";
 import { fakeSarvam } from "./fake-sarvam";
+import { savedLessons } from "./saved-lessons";
 
 const read = (name: string) => readFileSync(new URL(`../examples/chai-store/src/services/${name}`, import.meta.url), "utf8");
 const orders = read("orders.ts");
@@ -35,15 +37,18 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
     openSandbox: async (f) => void log.sandboxes.push(f),
     record: async () => ({ stop: async () => ({ wav: new Uint8Array([1, 2, 3]), seconds: 6 }) }),
   };
+  let written: SavedLesson[] = [];
   const store: Store = {
     progress: () => progress,
     saveProgress: (p) => void (progress = p),
     finished: () => finished,
     saveFinished: (ids) => void (finished = ids),
+    written: () => written,
+    saveWritten: (findings) => void (written = findings),
   };
   const client = new SarvamClient({ apiKey: "test-key", baseUrl: server.url, retryDelayMs: 1 });
   const mentor = new Mentor(() => (key ? client : undefined));
-  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key }, now);
+  const session = new Session(host, mentor, store, { language: "hinglish", speakReplies: speak, hasKey: key, visible: true, trusted: true }, savedLessons, now);
   const change = (file: string, source: string) => session.fileChanged(file, source, detect(source, file)!);
   return { session, host, store, mentor, log, change, get state() { return state; }, get progress() { return progress; } };
 }
@@ -180,11 +185,11 @@ describe("with Sarvam", () => {
       { who: "halo", text: expect.stringMatching(/^Bilkul sahi/) },
     ]);
     expect(t.log.played).toEqual(["UklGRg=="]);
-    // 101 is settled in code, so Prism is not needed.
+    // 101 is settled in code, so Prism only checks the reply.
     const paths = server.calls.map((c) => c.path);
-    expect(paths.slice(0, 2)).toEqual(["/speech-to-text", "/v2/chat/completions"]);
-    // These two run at the same time, so either can arrive first.
-    expect(paths.slice(2).sort()).toEqual(["/text-to-speech", "/transliterate"]);
+    expect(paths.slice(0, 3)).toEqual(["/speech-to-text", "/v2/chat/completions", "/v2/systemone"]);
+    // The voice does not wait for the Roman text. This model answers with other words, so Transliterate steps in.
+    expect(paths.slice(3).sort()).toEqual(["/text-to-speech", "/transliterate", "/v2/chat/completions"]);
     expect(server.calls.every((c) => c.key === "test-key")).toBe(true);
 
     const speech = server.calls[0]!;
@@ -226,7 +231,7 @@ describe("with Sarvam", () => {
     await t.session.toggleMic();
     await t.session.toggleMic();
 
-    expect(server.calls.map((c) => c.path)).toEqual(["/speech-to-text", "/v2/chat/completions", "/text-to-speech"]);
+    expect(server.calls.map((c) => c.path)).toEqual(["/speech-to-text", "/v2/chat/completions", "/v2/systemone", "/text-to-speech"]);
     expect(server.calls[0]!.body).toMatch(/name="mode"\r\n\r\ncodemix/);
     expect(server.calls[0]!.body).toMatch(/name="language_code"\r\n\r\nhi-IN/);
     expect(bodyOf("/v2/chat/completions").messages[0].content).toContain("Write it in Devanagari");
@@ -251,12 +256,13 @@ describe("with Sarvam", () => {
     ["no idea", "Koi baat nahi"],
     ["100", "Aadha sahi hai"],
     ["2", "Achha guess"],
-  ])("uses the lesson opener for %s even with a key", async (answer, opener) => {
+  ])("falls back to the built-in reply for %s when the check refuses the written one", async (answer, opener) => {
     const t = setup({ speak: false });
+    server.replies["/v2/systemone"] = { answers: { answer: { choice: "endorses", confidence: 0.9 } } };
     t.change("orders.ts", orders);
     await t.session.submit(answer);
     expect(t.state.lesson!.turns[1]!.text.startsWith(opener)).toBe(true);
-    expect(server.calls).toEqual([]);
+    expect(t.state.notice).toBeUndefined();
   });
 
   it("replaces a reply that invents a number", async () => {

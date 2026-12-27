@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { Companion } from "../app/companion";
 import { LessonWriter } from "../app/lesson-writer";
+import { LiveLessons, type SavedWords, type WordStore } from "../app/live-lessons";
+import { LiveWriter } from "../app/live-writer";
 import { Mentor } from "../app/mentor";
 import { Session, type Host, type Settings, type Store } from "../app/session";
 import { regionsOf, type AgentTurn } from "../core/agent-turn";
@@ -8,12 +10,13 @@ import type { Finding } from "../core/concept";
 import type { Progress } from "../core/progress";
 import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
-import { SarvamClient } from "../sarvam/client";
+import type { SavedLesson } from "../core/saved-lesson";
+import { guarded, SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
-import { askForKey } from "./key-prompt";
+import { askForKey, TopicConsent } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
@@ -50,6 +53,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       language: config.get("language", "hinglish"),
       speakReplies: config.get("speakReplies", true),
       hasKey: !!apiKey,
+      trusted: vscode.workspace.isTrusted,
+      visible: panel.visible,
     };
   };
 
@@ -62,7 +67,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const terminals = new TerminalSessions();
   let claudeOn = false;
   let codexOn = false;
-  let dynamic = context.workspaceState.get("dynamicTopics", false);
+  const consent = new TopicConsent(context.workspaceState);
   let activeTerminal = !!vscode.window.activeTerminal;
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.command = "halo.open";
@@ -88,34 +93,50 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     record: startRecording,
   };
 
-  const store: Store = {
+  const store: Store & WordStore = {
     progress: () => context.globalState.get<Progress>("progress", {}),
     saveProgress: (progress) => void context.globalState.update("progress", progress),
     finished: () => context.workspaceState.get<string[]>("finished", []),
     // Old lessons rarely come back; keep the list from growing for ever.
     saveFinished: (ids) => void context.workspaceState.update("finished", ids.slice(-500)),
+    written: () => context.workspaceState.get<SavedLesson[]>("written", []),
+    saveWritten: (lessons) => void context.workspaceState.update("written", lessons),
+    words: () => context.workspaceState.get<SavedWords[]>("words", []),
+    saveWords: (words) => void context.workspaceState.update("words", words),
   };
 
   // An environment variable, not a setting: a cloned project must not be able to redirect the key.
-  const sarvam = () => (apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL }) : undefined);
-  const session = new Session(host, new Mentor(sarvam), store, settings());
-  const companion = new Companion(session, new LessonWriter(sarvam));
+  const connect = (allowed?: () => boolean) =>
+    apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL, fetch: allowed && guarded(allowed) }) : undefined;
+  /** For what the learner asks for. */
+  const sarvam = () => connect();
+  /** For what Halo starts by itself. */
+  const automatic = () => (vscode.workspace.isTrusted ? connect() : undefined);
+  // Read before any event can save over it.
+  const leftOver = store.written();
+  const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(automatic), store));
+  const companion = new Companion(session, new LessonWriter(automatic));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   const picker = project?.scheme === "file"
-    ? new TopicPicker(project.fsPath, () => claudeOn, sarvam, () => session.language, state => {
+    ? new TopicPicker(project.fsPath, () => claudeOn, connect, () => session.language, state => {
         chat = state;
         if (latest) {
           latest = { ...latest, chat };
           panel.render(latest);
         }
-      }, undefined, () => dynamic && panel.visible && vscode.workspace.isTrusted)
+      }, undefined, () => consent.enabled && panel.visible && !!apiKey)
     : undefined;
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
+  async function offerTopics() {
+    if (picker && await consent.ask(!!apiKey) && panel.visible) await refreshChats(undefined, true);
+  }
+
   function visibility() {
+    // Also draws the panel again: a recall can become due while it is closed.
+    session.configure({ visible: panel.visible });
     if (!panel.visible) return live?.dispose();
-    // A recall can become due while the panel is closed.
-    session.render();
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
+    void offerTopics();
     void refreshChats(requestedSource);
   }
 
@@ -238,9 +259,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
-      case "selectChat": picker?.select(message.id); live?.changed(); return;
+      case "selectChat": return picker?.select(message.id);
       case "explainTopic":
-        if (vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
+        if (panel.visible && vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
         return;
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
@@ -321,7 +342,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     folders,
     folders.onDidCreate((uri) => void lookInside(uri)),
     vscode.window.registerWebviewViewProvider(Panel.id, panel, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.workspace.onDidGrantWorkspaceTrust(() => void restoreConnections()),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      session.configure({ trusted: true });
+      void restoreConnections();
+    }),
     vscode.window.onDidChangeActiveTerminal(() => { activeTerminal = true; live?.changed(); }),
     vscode.window.onDidCloseTerminal(t => void t.processId.then(pid => { if (pid) terminals.forget(pid); })),
     vscode.window.tabGroups.onDidChangeTabs(event => {
@@ -365,21 +389,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
-      const answer = await vscode.window.showInformationMessage("Use Sarvam for live topic discovery in this project?", {
-        modal: true, detail: "While Halo is visible, the selected chat’s latest messages (up to 1,200 characters) go to Sarvam when they change. Likely secrets are filtered but private text may remain. Uses API credits. Disable anytime with Halo: Disable Dynamic Topics.",
-      }, "Enable");
-      if (answer !== "Enable") return;
-      if (!apiKey) await vscode.commands.executeCommand("halo.setApiKey");
-      if (!await context.secrets.get(SECRET)) return;
-      await context.workspaceState.update("dynamicTopics", true);
-      dynamic = true;
+      const enabled = await consent.ask(!!apiKey, true);
+      if (enabled && !apiKey) await vscode.commands.executeCommand("halo.setApiKey");
       if (panel.visible) await refreshChats();
-      else await vscode.commands.executeCommand(Panel.id + ".focus");
+      else if (enabled && apiKey) await vscode.commands.executeCommand(Panel.id + ".focus");
     }),
     command("halo.disableDynamicTopics", async () => {
-      dynamic = false;
       picker?.resetDiscovery();
-      await context.workspaceState.update("dynamicTopics", false);
+      await consent.disable();
       if (panel.visible) await refreshChats();
     }),
     command("halo.connectCodex", async () => {
@@ -421,7 +438,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }),
     command("halo.setApiKey", async () => {
       const key = await askForKey();
-      if (key) await context.secrets.store(SECRET, key);
+      if (!key) return;
+      await context.secrets.store(SECRET, key);
+      apiKey = key;
+      await offerTopics();
     }),
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );
@@ -442,6 +462,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }, settingsProblem);
   }
 
+  /** Lessons about an agent's work are paid for once, so they outlive the window. */
+  async function restoreWritten() {
+    const read = (uri: vscode.Uri) => vscode.workspace.fs.readFile(uri).then((bytes) => new TextDecoder().decode(bytes), () => undefined);
+    if (leftOver.length > 0) session.restore(await Promise.all(leftOver.map(async (saved) => ({ saved, source: await read(uriOf(saved)) }))));
+  }
+
   async function restoreConnections() {
     if (!vscode.workspace.isTrusted) return;
     claudeOn = !!await claude?.connected().catch(() => false);
@@ -454,6 +480,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   session.render();
   await restoreConnections();
+  await restoreWritten();
   if (vscode.window.activeTextEditor) void look(vscode.window.activeTextEditor.document.uri);
   return { state: () => latest, send: handle, connectClaude, connectCodex };
 }
@@ -463,4 +490,4 @@ const settingsProblem = (error: Error) =>
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();
-const uriOf = (finding: Finding) => vscode.Uri.parse(finding.file);
+const uriOf = (finding: Pick<Finding, "file">) => vscode.Uri.parse(finding.file);
