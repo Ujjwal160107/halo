@@ -28,7 +28,15 @@ After the table above we reworded the SQL and index facts to say which outcomes 
 
 All four correct SQL answers got only partial credit. The explanation Halo compares answers with never said what the database does, so it now says that every row matches. We then rechecked six SQL answers: one of the four correct ones got full credit and three were still partial. One of the two wrong ones was graded wrong and the other partial.
 
-**Halo still often says "half right" to a correct SQL injection answer.** The full SQL set has not been rerun with the new explanation.
+We then changed the grading instructions, which every lesson shares. Extra detail and fixes are now optional, and partial credit means the outcome itself is missing. One live run of each answer gave:
+
+| Answers | Exact grade | Correct and incorrect swapped | Ungraded | Other mismatch |
+|---|---:|---:|---:|---:|
+| SQL injection, seen before | 9 of 10 | 0 | 1 | 0 |
+| SQL injection, new wording | 8 of 8 | 0 | 0 | 0 |
+| The other six lessons | 15 of 16 | 0 | 1 | 0 |
+
+All eight correct SQL answers got full credit. Several were close to the confidence limit of 0.35, so a different run may leave some ungraded. When that happens Halo shows its explanation and asks the learner to compare. This run checked grades only, not the replies.
 
 ## False alarms on published code
 
