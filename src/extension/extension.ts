@@ -15,7 +15,7 @@ import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
-import { askForKey } from "./key-prompt";
+import { askForKey, TopicConsent } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
@@ -65,7 +65,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const terminals = new TerminalSessions();
   let claudeOn = false;
   let codexOn = false;
-  let dynamic = context.workspaceState.get("dynamicTopics", false);
+  const consent = new TopicConsent(context.workspaceState);
   let activeTerminal = !!vscode.window.activeTerminal;
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.command = "halo.open";
@@ -117,14 +117,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           latest = { ...latest, chat };
           panel.render(latest);
         }
-      }, undefined, () => dynamic && panel.visible && vscode.workspace.isTrusted)
+      }, undefined, () => consent.enabled && panel.visible && !!apiKey)
     : undefined;
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
+  async function offerTopics() {
+    if (picker && await consent.ask(!!apiKey) && panel.visible) await refreshChats(undefined, true);
+  }
+
   function visibility() {
     // Also draws the panel again: a recall can become due while it is closed.
     session.configure({ visible: panel.visible });
     if (!panel.visible) return live?.dispose();
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
+    void offerTopics();
     void refreshChats(requestedSource);
   }
 
@@ -247,9 +252,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
-      case "selectChat": picker?.select(message.id); live?.changed(); return;
+      case "selectChat": return picker?.select(message.id);
       case "explainTopic":
-        if (vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
+        if (panel.visible && vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
         return;
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
@@ -374,21 +379,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
-      const answer = await vscode.window.showInformationMessage("Use Sarvam for live topic discovery in this project?", {
-        modal: true, detail: "While Halo is visible, the selected chat’s latest messages (up to 1,200 characters) go to Sarvam when they change. Likely secrets are filtered but private text may remain. Uses API credits. Disable anytime with Halo: Disable Dynamic Topics.",
-      }, "Enable");
-      if (answer !== "Enable") return;
-      if (!apiKey) await vscode.commands.executeCommand("halo.setApiKey");
-      if (!await context.secrets.get(SECRET)) return;
-      await context.workspaceState.update("dynamicTopics", true);
-      dynamic = true;
+      const enabled = await consent.ask(!!apiKey, true);
+      if (enabled && !apiKey) await vscode.commands.executeCommand("halo.setApiKey");
       if (panel.visible) await refreshChats();
-      else await vscode.commands.executeCommand(Panel.id + ".focus");
+      else if (enabled && apiKey) await vscode.commands.executeCommand(Panel.id + ".focus");
     }),
     command("halo.disableDynamicTopics", async () => {
-      dynamic = false;
       picker?.resetDiscovery();
-      await context.workspaceState.update("dynamicTopics", false);
+      await consent.disable();
       if (panel.visible) await refreshChats();
     }),
     command("halo.connectCodex", async () => {
@@ -430,7 +428,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }),
     command("halo.setApiKey", async () => {
       const key = await askForKey();
-      if (key) await context.secrets.store(SECRET, key);
+      if (!key) return;
+      await context.secrets.store(SECRET, key);
+      apiKey = key;
+      await offerTopics();
     }),
     command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
   );

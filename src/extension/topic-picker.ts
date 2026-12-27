@@ -33,7 +33,7 @@ export class TopicPicker {
   private revision = 0;
   private state?: ChatView;
   private cache = new Map<string, Promise<string[]>>();
-  private extracted: string[] = [];
+  private samples?: Map<string, string>;
   private scans = 0;
   private queued?: () => void;
 
@@ -43,12 +43,14 @@ export class TopicPicker {
     this.queued = undefined;
     refresh?.();
   }
-  private lastFocus = "";
+  private lastFocus?: ChatFocus;
   private filter?: ChatSource;
 
   resetDiscovery() {
     this.cache.clear();
-    this.extracted = [];
+    this.samples = undefined;
+    this.state = undefined;
+    this.queued = undefined;
     this.revision++;
   }
 
@@ -69,17 +71,19 @@ export class TopicPicker {
 
   async refresh(trusted: boolean, focus?: ChatFocus, only?: ChatSource, live = false) {
     const previous = this.state;
-    const focusKey = JSON.stringify(focus) ?? "";
-    const sameFocus = focusKey === this.lastFocus;
-    if (live && (this.scans || (sameFocus && previous?.status === "ready" && previous.topic && !previous.answer && !previous.error))) {
+    const sameFocus = JSON.stringify(focus) === JSON.stringify(this.lastFocus);
+    if (trusted && live && sameFocus && (this.scans || (previous?.status === "ready" && previous.topic && !previous.answer && !previous.error))) {
       this.queued = () => void this.refresh(trusted, focus, only, true);
       return;
     }
     this.queued = undefined;
     if (!live || !sameFocus) this.filter = only;
     const rev = ++this.revision;
-    this.lastFocus = focusKey;
-    if (!trusted) return this.set({ status: "restricted" });
+    this.lastFocus = focus;
+    if (!trusted) {
+      this.resetDiscovery();
+      return this.set({ status: "restricted" });
+    }
     this.scans++;
     if (!live) this.set({ status: "loading" });
     try {
@@ -95,27 +99,21 @@ export class TopicPicker {
         return selectDefault(result, focus);
       };
       const candidate = choose();
-      let extra: string[] = [];
-      if (candidate.status === "ready" && client && samples && this.remote()) {
-        const text = samples.get(candidate.selected);
-        if (text) {
-          const key = createHash("sha256").update(text).digest("hex");
-          let request = this.cache.get(key);
-          if (!request) {
-            request = extractTopics(client, text).catch(() => []);
-            if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value!);
-            this.cache.set(key, request);
-          }
-          extra = await request;
-          if (rev !== this.revision) return;
-          const current = result.chats.find(c => c.id === candidate.selected)!;
-          current.labels = [...new Set([...extra, ...current.labels])].slice(0, 5);
+      const text = candidate.status === "ready" && samples?.get(candidate.selected);
+      if (text && client && this.remote()) {
+        const labels = await this.labelsFor(client, text);
+        if (rev !== this.revision || !this.remote()) return;
+        if (labels.length) {
+          result.chats = result.chats.map(c => c.id === candidate.selected ? { ...c, labels } : c);
         }
       }
-      result.chats = result.chats.filter(c => c.labels.length);
+      // Keep chats with no local keywords available for manual AI discovery.
+      const found = result.chats.some(c => c.labels.length && candidate.status === "ready" && c.id === candidate.selected);
+      result.chats = result.chats.filter(c => c.labels.length || (found && samples?.has(c.id)));
       const next: ChatView = choose();
-      this.extracted = extra;
-      if (previous?.status === "ready" && next.status === "ready" && previous.selected === next.selected &&
+      const unchanged = next.status === "ready" && this.samples?.get(next.selected) === samples?.get(next.selected);
+      this.samples = samples;
+      if (unchanged && previous?.status === "ready" && next.status === "ready" && previous.selected === next.selected &&
           (previous.answer || previous.error) && next.chats.some(c => c.id === next.selected && c.labels.includes(previous.topic!))) {
         Object.assign(next, { topic: previous.topic, answer: previous.answer, error: previous.error });
       }
@@ -125,11 +123,23 @@ export class TopicPicker {
     } finally { this.scans--; this.drain(); }
   }
 
+  private labelsFor(client: Sarvam, text: string) {
+    const key = createHash("sha256").update(text).digest("hex");
+    let request = this.cache.get(key);
+    if (!request) {
+      request = extractTopics(client, text).catch(() => []);
+      if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value!);
+      this.cache.set(key, request);
+    }
+    return request;
+  }
+
   select(id: string) {
     const state = this.state;
     if (state?.status !== "ready" || !state.chats.some(c => c.id === id)) return;
     this.revision++;
     this.set({ status: "ready", chats: state.chats, selected: id, match: "chosen" });
+    if (this.remote()) return this.refresh(true, this.lastFocus, this.filter, true);
   }
 
   async explain(id: string, topic: string) {
@@ -143,7 +153,9 @@ export class TopicPicker {
     const pending = { ...state, topic, answer: undefined, error: undefined };
     this.set(pending);
     try {
-      const answer = await explainTopic(client, this.language(), topic, chat.labels, this.extracted);
+      const conversation = this.remote() ? this.samples?.get(id) : undefined;
+      const wanted = () => rev === this.revision && (!conversation || this.remote());
+      const answer = await explainTopic(client, this.language(), topic, chat.labels, conversation, wanted);
       if (!answer.trim()) throw new Error("Empty topic explanation");
       if (rev === this.revision) this.set({ ...pending, answer });
     } catch (error) {

@@ -52,7 +52,7 @@ In the practice copy, use one conditional `updateMany` with `where: { id, stock:
 
 ## Learn from a chat
 
-Open the Halo sidebar in a trusted local project. It automatically shows topics from local Codex chats and connected Claude Code chats. Halo tries to match the active editor tab by title. If there is no unique match it shows the most recent eligible chat from that provider or project. Use the switcher to correct it. Halo watches for saved messages while the sidebar is visible. By default, discovery runs locally and choosing a topic starts the Sarvam request.
+Open the Halo sidebar in a trusted local project. It automatically shows topics from local Codex chats and connected Claude Code chats. Halo tries to match the active editor tab by title. If there is no unique match it shows the most recent eligible chat from that provider or project. Use the switcher to correct it. Halo watches for saved messages while the sidebar is visible. Halo starts with local keywords. With your permission, Sarvam picks topics from recent messages and explains how they relate to what you discussed.
 
 ### Follow an integrated terminal
 
@@ -60,15 +60,17 @@ Run **Halo: Connect Codex** or **Halo: Connect Claude Code** once per project. R
 
 The hooks report session start, file edits and turn completion. Codex lessons use successful `apply_patch` additions and updates. Shell writes may only trigger ordinary file detection. Use the corresponding Disconnect command to remove Halo's entries. Keep machine-specific hook commands out of commits.
 
-### Discover more topics
+### Learn from recent messages
 
-**Halo: Enable Dynamic Topics** lets Sarvam suggest terms outside the local catalog. While the panel is visible, Halo sends up to 1,200 characters of recent messages from the automatically or manually selected chat. Filtering can miss private information. Each new excerpt can cost API credits. Halo checks suggestions against the excerpt and falls back to local topics on failure. Use **Halo: Disable Dynamic Topics** to turn this off for the workspace.
+After you add a key, Halo asks once per trusted local workspace whether to send short, redacted pieces of the selected chat to Sarvam. If you already have a key, it asks when you open the sidebar. Choosing **No** or closing the dialog keeps local keywords and general explanations. Halo remembers earlier choices too. Use **Halo: Enable Dynamic Topics** or **Halo: Disable Dynamic Topics** to change your choice.
+
+With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic to get an explanation and a prediction question about the discussion. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
 
 For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
 
 ### Codex
 
-To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. By default, topic explanations use catalog keywords. Chats stored exclusively on the ChatGPT website are outside this flow.
+To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. Chats stored exclusively on the ChatGPT website are outside this flow.
 
 ## Connect Claude Code
 
@@ -122,7 +124,7 @@ For the seven built-in concepts, Halo finds the pattern locally and computes the
 
 - Without a key, nothing leaves your machine.
 - With a key, Halo sends Sarvam the function being discussed and your answers. Secret filtering can miss sensitive content.
-- Topic discovery runs locally by default. Picking a topic sends topic names for an explanation. Enabling Dynamic Topics also sends up to 1,200 filtered characters from the selected chat while the sidebar is visible.
+- For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 1,200 filtered characters from the last four messages of the selected chat for discovery, explanation and checking. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
 - The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.
