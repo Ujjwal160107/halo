@@ -178,8 +178,16 @@ export class Session {
     this.setActivity("thinking");
 
     const context = this.context(active);
-    const answer = active.answered ? undefined : await this.mentor.answer(context, learner);
-    const reply = answer ?? (await this.mentor.followUp(context, active.turns));
+    // Fetched while the Roman text is still being made, so Halo starts talking about a second sooner.
+    let audio: Promise<string | undefined> | undefined;
+    const fetchVoice = (speech: string) => {
+      if (epoch !== this.epoch || !this.settings.speakReplies) return;
+      audio = this.mentor.speak(speech, context.language);
+      // say() handles a failure. This only stops an unused clip from being reported as unhandled.
+      audio.catch(() => {});
+    };
+    const answer = active.answered ? undefined : await this.mentor.answer(context, learner, fetchVoice);
+    const reply = answer ?? (await this.mentor.followUp(context, active.turns, fetchVoice));
     if (epoch !== this.epoch) return;
 
     if (answer) {
@@ -193,7 +201,7 @@ export class Session {
     if (reply.line) active.turns.push({ who: "halo", text: reply.line.text });
     this.notice = reply.notice;
     this.setActivity("idle");
-    if (reply.line && this.settings.speakReplies) await this.say(reply.line);
+    if (reply.line && this.settings.speakReplies) await this.say(reply.line, false, audio);
   }
 
   /** The learner would rather see the answer than guess. */
@@ -389,11 +397,11 @@ export class Session {
     return { text: `${NOTICES[this.settings.language].micFailed} (${error.message.trim()})` };
   }
 
-  private async say(line: Line, asked = false): Promise<void> {
+  private async say(line: Line, asked = false, audio = this.mentor.speak(line.speech, this.settings.language)): Promise<void> {
     const clip = ++this.clip;
     try {
-      const audio = await this.mentor.speak(line, this.settings.language);
-      if (audio && clip === this.clip && this.activity === "idle") this.host.play(audio);
+      const sound = await audio;
+      if (sound && clip === this.clip && this.activity === "idle") this.host.play(sound);
     } catch (error) {
       // A reply is already on screen, so only a clip they asked for is missed.
       if (!asked || clip !== this.clip) return;
