@@ -31,7 +31,15 @@ const MINIFIED = /[^\n]{5000}/;
 export function detect(source: string, fileName: string, schema?: string): Finding[] | undefined {
   if (MINIFIED.test(source)) return [];
   const file = parseSource(source, fileName);
-  return file && CONCEPTS.flatMap((concept) => concept.detect(file, fileName, schema));
+  return file && CONCEPTS.flatMap((concept) => {
+    const found = concept.detect(file, fileName, schema);
+    return found
+      .filter((f) => !f.quiet)
+      .map((f) => {
+        const quietBefore = found.filter((other) => other.quiet && other.scopeName === f.scopeName).length;
+        return quietBefore > 0 ? { ...f, quietBefore } : f;
+      });
+  });
 }
 
 /** What the fixed code costs, or undefined when the concept has nothing to count. */
@@ -49,6 +57,8 @@ export function checkFix(source: string, finding: Finding, schema?: string): Fix
   // Catches a rewrite that `detect` is too careful to report, such as `for` turned into `while`.
   const repeated = new Set(finding.calls.filter((c) => c.repeats).map((c) => c.label));
   const stillRepeats = concept.callsAfterFix?.(file, finding).some((c) => c.repeats && repeated.has(c.label));
-  if (remaining.length > 0 || stillRepeats) return "still-there";
+  const quiet = remaining.filter((f) => f.quiet).length;
+  // Renaming a list to capitals or adding a pause makes the problem quiet, not gone.
+  if (remaining.length > quiet || quiet > (finding.quietBefore ?? 0) || stillRepeats) return "still-there";
   return concept.stillDoesTheJob(file, finding, schema) ? "fixed" : "removed";
 }

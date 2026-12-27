@@ -2,7 +2,8 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loudness, startRecording, toWav } from "../src/extension/recorder";
+import { NoRecorder } from "../src/app/session";
+import { loudness, recordingSupported, startRecording, toWav } from "../src/extension/recorder";
 
 /** Stands in for arecord, so tests never open a real microphone. */
 function fakeRecorder(script: string) {
@@ -43,4 +44,18 @@ it("writes a valid WAV header", () => {
 it("measures loudness", () => {
   expect(loudness(Buffer.alloc(100))).toBe(0);
   expect(loudness(Buffer.alloc(100, 0x7f))).toBe(1);
+});
+
+it("says which platforms can record", () => {
+  expect(recordingSupported("linux")).toBe(true);
+  expect(recordingSupported("darwin")).toBe(true);
+  expect(recordingSupported("win32")).toBe(false);
+  expect(recordingSupported("freebsd")).toBe(false);
+  expect(recordingSupported()).toBe(recordingSupported(process.platform));
+});
+
+it.runIf(process.platform === "linux")("still asks for a recorder when a supported platform has none", async () => {
+  vi.stubEnv("PATH", mkdtempSync(join(tmpdir(), "halo-rec-")));
+  expect(recordingSupported()).toBe(true);
+  await expect(startRecording(() => {}, () => {})).rejects.toMatchObject({ constructor: NoRecorder, help: "noRecorderLinux" });
 });

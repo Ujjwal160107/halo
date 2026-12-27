@@ -78,7 +78,8 @@ export const missingIndex: Concept = {
       })[language],
       facts: [
         `The query filters ${model} by ${column}. The Prisma schema declares no index that starts with ${column}.`,
-        `Without a usable index the database may check every row, so up to ${ROWS} of ${ROWS}. Only matching rows qualify for the result. Scanning the entire table does not mean returning the entire table.`,
+        `Without a usable index the database may check every row, so the answer is up to ${ROWS} of ${ROWS} rows: every row, the whole table. "Many rows" is less exact than that.`,
+        "This is about rows checked, not rows returned. Only matching rows are returned.",
         `Adding @@index([${column}]) to the model lets the database find exact matches directly, once a migration has created it.`,
         "An extra index costs storage and can slow down writes because the database must maintain it. On a small table the database may ignore it.",
         "Halo read the schema and the query. It did not measure this query or look at the live database.",
