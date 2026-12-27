@@ -51,6 +51,26 @@ describe("grading", () => {
     expect(gradeLocally(answer, lessonFor(sampleFinding(id), "english"))).toBe(verdict);
   });
 
+  it.each([
+    ["the same amount in another unit is the same answer", "20,000 ms", "correct"],
+    ["a space before the unit is optional", "20000ms", "correct"],
+    ["the unit may be spelled out", "20 s", "correct"],
+    ["an unmatched amount in another unit may be about one step", "200 ms", undefined],
+    ["the right sum without the conversion is half the idea", "20,000", "partial"],
+  ])("%s: %s", (_, answer, verdict) => {
+    expect(gradeLocally(answer, lessonFor(sampleFinding("sequential-requests"), "english"))).toBe(verdict);
+  });
+
+  it.each([
+    ["101, so 100"], ["100, so 101"], ["200, no, so 101"], ["not 101, so 2"], ["maybe 100, maybe 101, toh 100"], ["101 socha. तो 100"],
+  ])("leaves an answer that names two numbers to the reader: %s", (answer) => expect(gradeLocally(answer, lesson)).toBeUndefined());
+
+  it.each([
+    ["one each and the list, so 101 queries", "correct"],
+    ["101 it is, so 101", "correct"],
+    ["one each, so 101 seconds", undefined],
+  ])("reads the unit of a conclusion too: %s", (answer, verdict) => expect(gradeLocally(answer, lesson)).toBe(verdict));
+
   it("grades grouped counts", () => {
     const rows = { ...lesson, numeric: { answer: 100000, close: [], units: ["rows"] } };
     expect(gradeLocally("1,00,000", rows)).toBe("correct");

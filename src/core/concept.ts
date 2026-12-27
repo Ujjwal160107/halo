@@ -48,12 +48,21 @@ export const everyLanguage = ({ hinglish, ...rest }: Omit<Record<Language, Line>
   hinglish: { text: hinglish, speech: rest.hindi.speech },
 });
 
+interface Amount {
+  answer: number;
+  units: readonly string[];
+}
+
 export interface Lesson {
   question: Line;
   /** Statements in English for grading and grounding. Computed for our own concepts, model-written otherwise. */
   facts: string[];
   /** Set when one number settles the question. `close` numbers show half the idea. */
-  numeric?: { answer: number; close: number[]; units: readonly string[] };
+  numeric?: Amount & {
+    close: number[];
+    /** The same answer in another unit, such as 20,000 ms for 20 seconds. */
+    sameAs?: Amount;
+  };
   explanation: Line;
   picture?: Picture;
   /** Short end-of-line notes, shown only after the learner answers. */

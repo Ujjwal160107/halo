@@ -5,6 +5,8 @@ import { buildFinding, everyLanguage, same, type Concept, type Finding } from ".
 const RUNS_SQL = /^(query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)$/;
 const LOOKS_LIKE_SQL = /\b(select\b[\s\S]*\bfrom|insert\s+into|update\b[\s\S]*\bset|delete\s+from)\b/i;
 const HOSTILE = "' OR '1'='1";
+/** One quoted comparison at the end of a SELECT, with no brackets to contain the OR. The hostile value makes it always true. */
+const MATCHES_ALL = /^select\b.*\bwhere\b[^()]*[^<>!]=\s*'' OR '1'='1'\s*;?$/i;
 
 function runsSql(node: Node): node is t.CallExpression {
   if (node.type !== "CallExpression") return false;
@@ -26,8 +28,19 @@ function pieces(node: Node): (string | Node)[] | undefined {
   return undefined;
 }
 
-/** `${TABLE}` is a constant the developer wrote, not something a user typed. */
-const isConstant = (node: Node) => node.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(node.name);
+/** `${TABLE}` is a constant the developer wrote, and `Number(page)` cannot carry SQL. */
+const isHarmless = (node: Node) =>
+  (node.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(node.name)) ||
+  (node.type === "CallExpression" && node.callee.type === "Identifier" && /^(Number|parseInt|parseFloat)$/.test(node.callee.name));
+
+const COMPARED = /(=|<|>|\blike|\blimit|\boffset)\s*$/i;
+const LISTED = /\b(in|values)\s*\([^)]*$/i;
+
+/** A table name or a list of placeholders cannot be sent as a parameter, so this lesson would teach the wrong fix. */
+function isValue(sqlBefore: string, hasParameters: boolean): boolean {
+  const insideQuotes = sqlBefore.split("'").length % 2 === 0;
+  return insideQuotes || COMPARED.test(sqlBefore) || (!hasParameters && LISTED.test(sqlBefore));
+}
 
 export const sqlInjection: Concept = {
   id: "sql-injection",
@@ -40,13 +53,17 @@ export const sqlInjection: Concept = {
       const sql = node.arguments[0];
       const parts = sql && pieces(sql);
       if (!parts) return;
-      const inserted = parts.filter((p): p is Node => typeof p !== "string" && !isConstant(p));
+      const textBefore = (i: number) => parts.slice(0, i).map((p) => (typeof p === "string" ? p : "?")).join("");
+      const inserted = parts.filter(
+        (p, i): p is Node => typeof p !== "string" && !isHarmless(p) && isValue(textBefore(i), node.arguments.length > 1),
+      );
       const words = parts.filter((p) => typeof p === "string").join(" ");
       if (inserted.length === 0 || !LOOKS_LIKE_SQL.test(words)) return;
       const value = inserted[0]!;
       const render = (fill: (p: Node) => string) =>
         parts.map((p) => (typeof p === "string" ? p : fill(p))).join("").replace(/\s+/g, " ").trim();
       const name = file.text(value);
+      const after = render((p) => (p === value ? HOSTILE : `{${file.text(p)}}`));
       findings.push(
         buildFinding(file, fileName, enclosingScope(parents), {
           conceptId: this.id,
@@ -58,7 +75,8 @@ export const sqlInjection: Concept = {
           detail: {
             name,
             before: render((p) => `{${file.text(p)}}`),
-            after: render((p) => (p === value ? HOSTILE : `{${file.text(p)}}`)),
+            after,
+            ...(MATCHES_ALL.test(after) && { matchesAll: "yes" }),
           },
         }),
       );
@@ -80,7 +98,9 @@ export const sqlInjection: Concept = {
       facts: [
         `The value of ${name} is pasted straight into the SQL text.`,
         `If someone types ${HOSTILE}, the SQL becomes: ${after}`,
-        `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means. In a simple WHERE equality followed by OR '1'='1', the condition is always true. Returning all rows is the correct outcome in that case.`,
+        `The database cannot tell the developer's SQL from the user's text, so the user can change what the query means.`,
+        ...(finding.detail.matchesAll ? ["In this query the condition is then always true, so every row matches. Getting all rows and changing the query's meaning are the same outcome."] : []),
+        "Joining the text into the query is only the step before that outcome.",
         `The fix is to send the value separately as a query parameter, so it is always treated as data.`,
       ],
       explanation: everyLanguage({

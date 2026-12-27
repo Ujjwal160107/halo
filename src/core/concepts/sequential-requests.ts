@@ -4,6 +4,8 @@ import { isBatch, pluralName, singular } from "../names";
 
 const SAMPLE = 100;
 const REQUEST = /^(fetch|axios|got|ky)$/;
+/** A pause between requests is a choice, usually to respect a rate limit. */
+const PAUSES = /\b(setTimeout|sleep|delay|wait)\s*\(/;
 
 function isRequest(node: Node): boolean {
   if (node.type !== "CallExpression") return false;
@@ -23,7 +25,7 @@ export const sequentialRequests: Concept = {
       // `while` loops usually page through results, where each request needs the last one.
       if (!loop?.sequential || !loop.over || loop.over.type === "ArrayExpression") return;
       // Trying servers until one answers has to happen in order.
-      if (stopsEarly(loop.node)) return;
+      if (stopsEarly(loop.node) || PAUSES.test(file.text(loop.node))) return;
       const items = pluralName(loop.over);
       if (isBatch(items)) return;
       const line = node.loc!.start.line;
@@ -60,7 +62,12 @@ export const sequentialRequests: Concept = {
         `Only as a possible fix for independent requests: start them together and await Promise.all. Ideally that takes about 200 ms here, not the current 20 seconds.`,
         `For very long lists, send them in batches so the other server is not overloaded.`,
       ],
-      numeric: { units: ["second", "seconds", "sec", "s", "सेकंड", "सेकेंड"], answer: 20, close: [20000] },
+      numeric: {
+        units: ["second", "seconds", "sec", "s", "सेकंड", "सेकेंड"],
+        answer: 20,
+        close: [20000],
+        sameAs: { units: ["ms", "millisecond", "milliseconds", "मिलीसेकंड"], answer: 20000 },
+      },
       explanation: everyLanguage({
         hinglish: `Loop mein await har ${item} par rukta hai, isliye requests ek ke baad ek chalti hain: ${SAMPLE} x 200 ms, yaani 20 seconds. Ek saath bhejo toh lagbhag utna hi time lagega jitna sabse slow request leti hai.`,
         hindi: {
