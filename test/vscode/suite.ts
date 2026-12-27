@@ -266,7 +266,7 @@ async function followsCodex(halo: HaloApi, root: string): Promise<void> {
   const hook = (name: string, extra: object) => execFileSync("sh", ["-c", command(name)], {
     input: JSON.stringify({ hook_event_name: name, session_id: first, cwd: root, ...extra }),
   });
-  const code = "export function run() { try { send() } catch {} }";
+  const code = "export async function run() { try { await send() } catch {} }";
   hook("PostToolUse", { tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Add File: src/job.ts\n+" + code + "\n*** End Patch" } });
   await until("Codex working", () => halo.state()?.agent === "working");
   await writeFile(join(root, "src/job.ts"), code);
