@@ -130,6 +130,15 @@ describe("sql-injection", () => {
     ["inserted values", "function f(a, b){ return db.query(`INSERT INTO t (a, b) VALUES (${a}, ${b})`) }"],
     ["a parameter that shares a constant's name", "const id = 'a'; function f(id){ return db.query(`SELECT * FROM t WHERE id = ${id}`) }"],
     ["a variable that can change", "function f(q){ let id = 'a'; id = q; return db.query(`SELECT * FROM t WHERE id = ${id}`) }"],
+    ["a loop variable that shares a constant's name", "const id = 'a'; function f(ids){ for (const id of ids) db.query(`DELETE FROM t WHERE id = ${id}`) }"],
+    ["a caught value that shares a constant's name", "const id = 'a'; function f(){ try { g() } catch (id) { db.query(`DELETE FROM t WHERE id = ${id}`) } }"],
+    ["a parameter of an outer function", "const id = 'a'; function f(id){ return ids.map(() => db.query(`DELETE FROM t WHERE id = ${id}`)) }"],
+    ["arithmetic", "function f(x){ return db.query(`UPDATE t SET stock = stock - ${x}`) }"],
+    ["the end of a range", "function f(x){ return db.query(`SELECT * FROM t WHERE a BETWEEN 1 AND ${x}`) }"],
+    ["the start of a range", "function f(x){ return db.query(`SELECT * FROM t WHERE a BETWEEN ${x} AND 5`) }"],
+    ["a function's argument", "function f(x){ return db.query(`SELECT * FROM t WHERE a = LOWER(${x})`) }"],
+    ["a value after a function call", "function f(x){ return db.query(`INSERT INTO t (a, b) VALUES (NOW(), ${x})`) }"],
+    ["a list of values next to parameters", "function f(shop, ids){ return db.query(`SELECT * FROM t WHERE shop = $1 AND id IN (${ids.join()})`, [shop]) }"],
     ["prisma unsafe", "function f(id){ return prisma.$queryRawUnsafe(`DELETE FROM t WHERE id = ${id}`) }"],
   ])("finds %s", (_, code) => expect(ids(code)).toEqual(["sql-injection"]));
 
@@ -138,7 +147,13 @@ describe("sql-injection", () => {
     ["tagged templates", "function f(id){ return prisma.$queryRaw`SELECT * FROM t WHERE id = ${id}` }"],
     ["constants", "function f(){ return db.query(`SELECT * FROM ${TABLE}`) }"],
     ["text written in the same file", "const id = 'a'; function f(){ return db.query(`SELECT * FROM t WHERE id = '${id}'`) }"],
+    ["text whose name another function reuses", "function g(id){} function h(){ const id = 'b' } function f(){ const id = 'a'; return db.query(`SELECT * FROM t WHERE id = '${id}'`) }"],
     ["a list of placeholders", "function f(ids){ return db.query(`SELECT * FROM t WHERE id IN (${ids.map(() => '?')})`, ids) }"],
+    ["placeholders with a name", "function f(ids){ const marks = ids.map((_, i) => `$${i + 1}`).join(); return db.query(`SELECT * FROM t WHERE id IN (${marks})`, ids) }"],
+    ["column names to insert", "function f(cols, v){ return db.query(`INSERT INTO t (${cols}) VALUES ($1)`, [v]) }"],
+    ["a piece of a condition", "function f(where, v){ return db.query(`SELECT * FROM t WHERE ${where} AND (${where})`, v) }"],
+    ["a quoted table name", "function f(t){ return db.query(`SELECT * FROM \"${t}\"`) }"],
+    ["double quotes, where the lesson's example does nothing", "function f(x){ return db.query(`SELECT * FROM t WHERE a = \"${x}\"`) }"],
     ["a numbered placeholder", "function f(v){ return db.query(`UPDATE t SET a = $1 WHERE id = $${v.length}`, v) }"],
     // A parameter cannot replace these, so the lesson's fix would be wrong.
     ["a table or column name", "function f(table, columns){ return db.query(`SELECT ${columns} FROM ${table}`) }"],
@@ -148,6 +163,17 @@ describe("sql-injection", () => {
 
   it("shows what the database receives", () => {
     expect(first(example("customers.ts")).detail.after).toBe("SELECT * FROM customers WHERE email = '' OR '1'='1'");
+  });
+  it.each([
+    ["SELECT * FROM t WHERE a = '${x}'", true],
+    ["SELECT count(*) FROM t WHERE b = 1 AND a = '${x}'", true],
+    ["SELECT a FROM t WHERE b = 1 UNION SELECT a FROM u WHERE a = '${x}'", false],
+    ["SELECT a FROM t WHERE b = 1 GROUP BY a HAVING a = '${x}'", false],
+    ["SELECT a FROM t; DELETE FROM t WHERE a = '${x}'", false],
+    ["SELECT * FROM t WHERE (a = '${x}')", false],
+  ])("says every row matches only when it does: %s", (sql, all) => {
+    const finding = first("function f(x){ return db.query(`" + sql + "`) }");
+    expect(conceptById("sql-injection").lesson(finding, "english").explanation.text.startsWith("Every row matches")).toBe(all);
   });
   it("accepts a parameter as the fix", () => {
     const source = example("customers.ts");
@@ -161,8 +187,16 @@ describe("sequential-requests", () => {
   it.each([
     ["a wait helper", "await sleep(200)"],
     ["a timer", "await new Promise((r) => setTimeout(r, 200))"],
+    ["a timer callback", "await new Promise((done) => { setTimeout(() => { done() }, 200) })"],
   ])("ignores a loop slowed down on purpose with %s", (_, pause) => {
     expect(ids(`async function f(urls){ for (const url of urls) { await fetch(url); ${pause} } }`)).toEqual([]);
+  });
+  it.each([
+    ["an abort timer", "const c = new AbortController(); setTimeout(() => c.abort(), 5000);"],
+    ["a comment", "// wait (all)\n"],
+    ["a string", "log('sleep()');"],
+  ])("is not put off by %s", (_, code) => {
+    expect(ids(`async function f(urls){ for (const url of urls) { ${code} await fetch(url) } }`)).toEqual(["sequential-requests"]);
   });
   it("ignores paging, where each request needs the last", () => {
     expect(ids("async function f(){ let c; while (true) { const r = await fetch(url + c); c = r.next } }")).toEqual([]);
@@ -207,6 +241,9 @@ describe("swallowed-error", () => {
     ["a chained request", "async function f(){ try { await fetch(url).then((r) => r.json()) } catch {} }"],
     ["a stream cut short", "async function f(s){ let out = ''; try { for await (const part of s) out += part } catch {} return out }"],
     ["a file that was never written", "function f(){ try { fs.writeFileSync(path, data) } catch {} }"],
+    ["an optional call", "async function f(){ try { await mailer?.send(x) } catch {} }"],
+    ["work started earlier", "async function f(pending){ try { await pending } catch {} }"],
+    ["a spinner that stops", "async function f(){ try { await load(); state.loading = false } catch {} }"],
     ["a flag set before the work", "async function f(){ let ok; try { ok = true; await pay() } catch {} return ok }"],
   ])("finds %s", (_, code) => expect(ids(code)).toEqual(["swallowed-error"]));
 
@@ -219,6 +256,7 @@ describe("swallowed-error", () => {
     ["the next candidate in a search", "async function f(xs){ for (const x of xs) { try { return await load(x) } catch {} } }"],
     ["a look at a file that may not exist", "async function f(){ let s; try { s = await fs.stat(p) } catch {} if (!s) return; use(s) }"],
     ["cleanup", "async function f(){ try { await server.close() } catch {} }"],
+    ["optional cleanup", "async function f(){ try { await server?.close() } catch {} }"],
     ["cleanup of a file", "function f(){ try { fs.unlinkSync(tmp) } catch {} }"],
     ["a second failure while handling the first", "async function f(){ try { await a() } catch (e) { try { await report(e) } catch {} throw e } }"],
     ["work inside finally", "async function f(){ try { await a() } finally { try { await b() } catch {} } }"],
@@ -235,6 +273,34 @@ describe("swallowed-error", () => {
     const source = example("payments.ts");
     expect(checkFix(source.replace("catch (error) {}", "catch (error) { throw error }"), first(source))).toBe("fixed");
     expect(checkFix("export async function chargeCustomer() { await gateway.charge() }", first(source))).toBe("fixed");
+  });
+});
+
+describe("a change that only makes the problem quiet is not a fix", () => {
+  it.each([
+    ["orders.ts", /\borders\b/g, "ORDERS"],
+    ["delivery.ts", /\bshops\b/g, "SHOPS"],
+    ["delivery.ts", /(for \(.*\{)/, "$1 await sleep(5);"],
+    ["customers.ts", /\bemail\b(?=[,}):])/g, "EMAIL"],
+    ["customers.ts", /'(\$\{\w+\})'/, '"$1"'],
+    ["payments.ts", /await gateway/, "gateway"],
+  ])("%s: %s to %s", (file, from, to) => {
+    const source = example(file);
+    const edited = source.replace(from, to);
+    expect(edited).not.toBe(source);
+    expect(ids(edited)).toEqual([]);
+    expect(checkFix(edited, first(source))).toBe("still-there");
+  });
+
+  it("does not count a quiet one that was there before", () => {
+    const code = (body: string) => `async function f(){ ${body} try { await server.close() } catch {} }`;
+    const finding = first(code("try { await pay() } catch {}"));
+    expect(checkFix(code("await pay();"), finding)).toBe("fixed");
+    expect(checkFix(code("try { pay() } catch {}"), finding)).toBe("still-there");
+  });
+  it("accepts telling the caller", () => {
+    const finding = first("async function f(){ try { await pay() } catch {} }");
+    expect(checkFix("async function f(){ try { await pay(); return true } catch {} return false }", finding)).toBe("fixed");
   });
 });
 

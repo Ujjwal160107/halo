@@ -68,6 +68,8 @@ describe("grading", () => {
   it.each([
     ["one each and the list, so 101 queries", "correct"],
     ["101 it is, so 101", "correct"],
+    ["1 + 100, so 101", "correct"],
+    ["1 + 99, so 101", undefined],
     ["one each, so 101 seconds", undefined],
   ])("reads the unit of a conclusion too: %s", (answer, verdict) => expect(gradeLocally(answer, lesson)).toBe(verdict));
 

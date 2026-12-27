@@ -1,7 +1,7 @@
 import { enclosingLoop, enclosingScope, walk, type Node, type ParsedFile, type Scope } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 import { databaseRead, type DatabaseRead } from "../database";
-import { isBatch, isFixedList, pluralName, singular } from "../names";
+import { isBatch, isConstantName, pluralName, singular } from "../names";
 import { totalCalls, type CallRow } from "../../shared/view";
 
 const SAMPLE = 100;
@@ -9,7 +9,7 @@ const SAMPLE = 100;
 interface Read extends DatabaseRead {
   node: Node;
   scope: Scope;
-  loop?: { node: Node; items: string; goesThroughList: boolean };
+  loop?: { node: Node; items: string; goesThroughList: boolean; fixed: boolean };
 }
 
 function databaseReads(file: ParsedFile): Read[] {
@@ -19,12 +19,13 @@ function databaseReads(file: ParsedFile): Read[] {
     const read = databaseRead(node);
     if (!read) return;
     const loop = enclosingLoop(node, parents);
-    const grows = loop && !isFixedList(loop.over);
+    // A short list written in the code never grows.
+    const grows = loop && loop.over?.type !== "ArrayExpression";
     reads.push({
       ...read,
       node,
       scope: enclosingScope(parents),
-      loop: grows ? { node: loop.node, items: pluralName(loop.over), goesThroughList: !!loop.over } : undefined,
+      loop: grows ? { node: loop.node, items: pluralName(loop.over), goesThroughList: !!loop.over, fixed: isConstantName(loop.over) } : undefined,
     });
   });
   return reads;
@@ -56,6 +57,7 @@ export const nPlusOne: Concept = {
           focus: (read.node as { callee?: Node }).callee ?? read.node,
           block: read.loop.node,
           calls,
+          quiet: read.loop.fixed,
           // Not "N+1": Saaras then hears it when a learner says "ek sau ek", which is the answer.
           terms: [read.method, read.loop.items, ...calls.map((c) => c.label), "query", "loop"],
           detail: {

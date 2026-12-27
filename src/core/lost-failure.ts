@@ -1,5 +1,5 @@
 import type * as t from "@babel/types";
-import { calleePath, isFunction, walk, type Node } from "./ast";
+import { isFunction, walk, type Node } from "./ast";
 
 /** Looking at a local file that may not exist. The empty catch is the answer "no". */
 const LOOKS_AT_FILE = /^(access|l?stat|readFile|readdir|readlink|realpath)$/;
@@ -8,13 +8,13 @@ const CLEANS_UP = /^(close|unlink|rm|rmdir|dispose|release|abort|kill|terminate|
 const WRITES_FILE = /^(write|append)FileSync$/;
 
 /**
- * True when an empty catch hides work the caller was counting on. Most empty catches in published code
- * are fallbacks or cleanup, where teaching "nobody finds out" would be wrong.
+ * What an empty catch does to a failure. "lost" hides work the caller was counting on. "seen" means the caller
+ * can still tell. Most empty catches in published code are "minor": fallbacks or cleanup.
  */
-export function losesFailure(tryNode: t.TryStatement, parents: readonly Node[]): boolean {
+export function fateOfFailure(tryNode: t.TryStatement, parents: readonly Node[]): "lost" | "seen" | "minor" {
   const around = parents.slice(parents.findLastIndex(isFunction) + 1);
   // Inside a catch or finally, the first result is already on its way to the caller.
-  if (around.some((parent, i) => isHandler(parent, around[i + 1] ?? tryNode))) return false;
+  if (around.some((parent, i) => isHandler(parent, around[i + 1] ?? tryNode))) return "seen";
   let lastWork = -1;
   let returns = false;
   let lastFlag = -1;
@@ -24,9 +24,9 @@ export function losesFailure(tryNode: t.TryStatement, parents: readonly Node[]):
     if (setsFlag(node)) lastFlag = node.start!;
     if (isWork(node, live) && !handledInside(node, live)) lastWork = Math.max(lastWork, node.start!);
   });
-  if (lastWork < 0 || lastFlag > lastWork) return false;
-  // A failure skips the return and reaches code of its own.
-  return !(returns && continues(tryNode, around));
+  if (lastWork < 0) return "minor";
+  // Without a flag, a failure can still skip the return and reach code of its own.
+  return lastFlag > lastWork || (returns && continues(tryNode, around)) ? "seen" : "lost";
 }
 
 const isHandler = (parent: Node, child: Node) =>
@@ -34,17 +34,26 @@ const isHandler = (parent: Node, child: Node) =>
 
 /** `return true` or `sent = true`: the caller can tell success from failure. */
 function setsFlag(node: Node): boolean {
-  if (node.type === "ReturnStatement") return !node.argument || node.argument.type === "BooleanLiteral";
-  return node.type === "AssignmentExpression" && node.right.type === "BooleanLiteral";
+  if (node.type === "ReturnStatement") return node.argument?.type === "BooleanLiteral";
+  // `state.loading = false` says the work ended, not that it succeeded.
+  return node.type === "AssignmentExpression" && node.left.type === "Identifier" && node.right.type === "BooleanLiteral";
 }
 
-/** Something was asked to happen: an awaited call, a stream being read, or a file write. Other calls without `await` are mostly hooks and feature checks. */
+/** Something was asked to happen: awaited work, a stream being read, or a file write. Other calls without `await` are mostly hooks and feature checks. */
 function isWork(node: Node, parents: readonly Node[]): boolean {
   if (node.type === "ForOfStatement") return node.await;
-  if (node.type !== "CallExpression" || node.callee.type === "Import") return false;
-  const name = calleePath(node)?.at(-1) ?? "";
-  if (CLEANS_UP.test(name)) return false;
-  return parents.at(-1)?.type === "AwaitExpression" ? !LOOKS_AT_FILE.test(name) : WRITES_FILE.test(name);
+  if (node.type === "CallExpression" && parents.at(-1)?.type !== "AwaitExpression") return WRITES_FILE.test(calledName(node));
+  if (node.type !== "AwaitExpression") return false;
+  const { argument } = node;
+  if (argument.type !== "CallExpression" && argument.type !== "OptionalCallExpression") return argument.type !== "ImportExpression";
+  const name = calledName(argument);
+  return argument.callee.type !== "Import" && !CLEANS_UP.test(name) && !LOOKS_AT_FILE.test(name);
+}
+
+/** `close` in `server?.close()`. */
+function calledName({ callee }: t.CallExpression | t.OptionalCallExpression): string {
+  const name = "property" in callee ? callee.property : callee;
+  return name.type === "Identifier" ? name.name : "";
 }
 
 function handledInside(node: Node, parents: readonly Node[]): boolean {

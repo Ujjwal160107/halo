@@ -22,6 +22,3 @@ export function isBatch(name: string): boolean {
 export function isConstantName(node: Node | undefined): boolean {
   return node?.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(node.name);
 }
-
-/** A list written in the code never grows. */
-export const isFixedList = (node: Node | undefined): boolean => node?.type === "ArrayExpression" || isConstantName(node);

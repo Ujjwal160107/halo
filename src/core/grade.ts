@@ -44,12 +44,15 @@ function numericAnswer(answer: string): Said | undefined {
   if (conclusion) {
     const said = countIn(conclusion[2]!);
     // A different number before it may be the real answer, or one the learner is taking back.
-    return numbersIn(conclusion[1]!).every((n) => n === said?.value) ? said : undefined;
+    return isSum(`${conclusion[1]} = ${said?.value}`) || numbersIn(conclusion[1]!).every((n) => n === said?.value) ? said : undefined;
   }
 
+  return isSum(text) ? { value: numbersIn(text)[2]! } : undefined;
+}
+
+function isSum(text: string): boolean {
   const sum = SUM.exec(text);
-  if (sum && Number(sum[1]) + Number(sum[2]) === Number(sum[3])) return { value: Number(sum[3]) };
-  return undefined;
+  return !!sum && Number(sum[1]) + Number(sum[2]) === Number(sum[3]);
 }
 
 /** Undefined means the answer needs a reader. */

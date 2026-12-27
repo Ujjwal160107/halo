@@ -1,16 +1,46 @@
-import { calleePath, enclosingLoop, enclosingScope, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
+import { calleePath, enclosingLoop, enclosingScope, isFunction, stopsEarly, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
-import { isBatch, isFixedList, pluralName, singular } from "../names";
+import { isBatch, isConstantName, pluralName, singular } from "../names";
 
 const SAMPLE = 100;
 const REQUEST = /^(fetch|axios|got|ky)$/;
-/** A pause between requests is a choice, usually to respect a rate limit. */
-const PAUSES = /\b(setTimeout|sleep|delay|wait)\s*\(/;
+const PAUSE = /^(setTimeout|sleep|delay|wait)$/;
 
 function isRequest(node: Node): boolean {
   if (node.type !== "CallExpression") return false;
   const path = calleePath(node);
   return !!path && REQUEST.test(path[0]!);
+}
+
+/** An awaited pause between requests is a choice, usually to respect a rate limit. A timer that aborts a slow request is not. */
+function pauses(loop: Node): boolean {
+  let found = false;
+  walk(loop, (node, parents) => {
+    if (node.type !== "AwaitExpression" || parents.slice(1).some(isFunction)) return;
+    const { argument } = node;
+    found ||= argument.type === "CallExpression" ? PAUSE.test(calleePath(argument)?.at(-1) ?? "") : resolvesOnTimer(argument);
+  });
+  return found;
+}
+
+/** `new Promise((done) => setTimeout(done, 200))`, or a timer callback that calls `done`. */
+function resolvesOnTimer(node: Node): boolean {
+  if (node.type !== "NewExpression" || node.callee.type !== "Identifier" || node.callee.name !== "Promise") return false;
+  const start = node.arguments[0];
+  if (start?.type !== "ArrowFunctionExpression" && start?.type !== "FunctionExpression") return false;
+  const done = start.params[0];
+  if (done?.type !== "Identifier") return false;
+  const isDone = (n: Node | undefined) => n?.type === "Identifier" && n.name === done.name;
+  let resolves = false;
+  walk(start.body, (call) => {
+    if (call.type !== "CallExpression" || calleePath(call)?.at(-1) !== "setTimeout") return;
+    const callback = call.arguments[0];
+    resolves ||= isDone(callback);
+    if (callback && isFunction(callback)) {
+      walk(callback, (inner) => void (resolves ||= inner.type === "CallExpression" && isDone(inner.callee)));
+    }
+  });
+  return resolves;
 }
 
 export const sequentialRequests: Concept = {
@@ -23,9 +53,9 @@ export const sequentialRequests: Concept = {
       if (node.type !== "AwaitExpression" || !isRequest(node.argument)) return;
       const loop = enclosingLoop(node, parents);
       // `while` loops usually page through results, where each request needs the last one.
-      if (!loop?.sequential || !loop.over || isFixedList(loop.over)) return;
+      if (!loop?.sequential || !loop.over || loop.over.type === "ArrayExpression") return;
       // Trying servers until one answers has to happen in order.
-      if (stopsEarly(loop.node) || PAUSES.test(file.text(loop.node))) return;
+      if (stopsEarly(loop.node)) return;
       const items = pluralName(loop.over);
       if (isBatch(items)) return;
       const line = node.loc!.start.line;
@@ -38,6 +68,7 @@ export const sequentialRequests: Concept = {
           calls: [{ line, label: "request", repeats: true }],
           terms: ["await", "fetch", "Promise.all", items, "parallel"],
           detail: { items },
+          quiet: isConstantName(loop.over) || pauses(loop.node),
         }),
       );
     });

@@ -29,6 +29,10 @@ export interface Finding {
   terms: string[];
   /** Concept-specific words used to build the lesson. */
   detail: Record<string, string>;
+  /** The problem is there but probably on purpose, so Halo does not start a lesson. It still counts when checking a fix. */
+  quiet?: boolean;
+  /** How many quiet findings of this concept the function already had. A fix must not add one. */
+  quietBefore?: number;
   /** Set when a model wrote the lesson, instead of one of the concepts in the registry. */
   written?: Written;
 }
@@ -76,7 +80,7 @@ export type FixResult = "fixed" | "still-there" | "removed" | "syntax";
 export interface Concept {
   id: string;
   title: string;
-  /** `schema` is the project's Prisma schema, when there is exactly one. */
+  /** Everything present, quiet findings included. `schema` is the project's Prisma schema, when there is exactly one. */
   detect(file: ParsedFile, fileName: string, schema?: string): Finding[];
   lesson(finding: Finding, language: Language): Lesson;
   /** Called only once `detect` no longer reports the problem: did they solve it, or delete it? */
@@ -94,7 +98,7 @@ export function buildFinding(
   file: ParsedFile,
   fileName: string,
   scope: Scope,
-  part: Pick<Finding, "conceptId" | "calls" | "errorPath" | "terms" | "detail"> & { key: string; focus: Node; block: Node },
+  part: Pick<Finding, "conceptId" | "calls" | "errorPath" | "terms" | "detail" | "quiet"> & { key: string; focus: Node; block: Node },
 ): Finding {
   const { key, focus, block, ...rest } = part;
   // At the top level the scope is the whole file, so send only the block.

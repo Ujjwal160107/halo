@@ -1,13 +1,13 @@
 import type * as t from "@babel/types";
-import { calleePath, enclosingScope, isFixedText, walk, type Node, type ParsedFile } from "../ast";
+import { calleePath, constantValue, enclosingScope, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
 import { isConstantName } from "../names";
 
 const RUNS_SQL = /^(query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)$/;
 const LOOKS_LIKE_SQL = /\b(select\b[\s\S]*\bfrom|insert\s+into|update\b[\s\S]*\bset|delete\s+from)\b/i;
 const HOSTILE = "' OR '1'='1";
-/** One quoted comparison at the end of a SELECT, with no brackets to contain the OR. The hostile value makes it always true. */
-const MATCHES_ALL = /^select\b.*\bwhere\b[^()]*[^<>!]=\s*'' OR '1'='1'\s*;?$/i;
+/** One quoted comparison at the end of a single SELECT, with no brackets to contain the OR. The hostile value makes it always true. */
+const MATCHES_ALL = /^select\b(?!.*\b(?:union|intersect|except|having)\b)[^;]*\bwhere\b[^();]*[^<>!]=\s*'' OR '1'='1'\s*;?$/i;
 
 function runsSql(node: Node): node is t.CallExpression {
   if (node.type !== "CallExpression") return false;
@@ -30,18 +30,40 @@ function pieces(node: Node): (string | Node)[] | undefined {
 }
 
 /** The developer wrote the value, or it is `Number(page)`, which cannot carry SQL. */
-const isHarmless = (node: Node, parents: readonly Node[]) =>
-  isConstantName(node) ||
-  isFixedText(node, parents) ||
-  (node.type === "CallExpression" && node.callee.type === "Identifier" && /^(Number|parseInt|parseFloat)$/.test(node.callee.name));
+function isHarmless(node: Node, parents: readonly Node[]): boolean {
+  if (node.type === "CallExpression") return node.callee.type === "Identifier" && /^(Number|parseInt|parseFloat)$/.test(node.callee.name);
+  if (node.type !== "Identifier") return false;
+  const value = constantValue(parents, node.name);
+  return value?.type === "StringLiteral" || value?.type === "NumericLiteral" || (value?.type === "TemplateLiteral" && value.expressions.length === 0);
+}
 
-const COMPARED = /(=|<|>|\blike|\blimit|\boffset)\s*$/i;
-const LISTED = /\b(in|values)\s*\([^)]*$/i;
+const COMPARED = /([=<>]|[\w)]\s*[+-]|\|\||\b(like|ilike|limit|offset|then|else|between)|\bbetween\s+\S+\s+and)\s*$/i;
+/** The first or a later item in brackets, with the word before the bracket. */
+const LISTED = /(\w+)[\s,]*\((?:(?!\s*select\b)[^(]*,)?\s*$/i;
+/** Brackets after these words hold column names or a piece of SQL. */
+const NOT_VALUES = /^(from|join|where|and|or|on|not|exists|as|conflict|over|count|sum|avg|min|max)$/i;
+
+function listBefore(sqlBefore: string): string | undefined {
+  if (!/\b(where|values|set)\b/i.test(sqlBefore)) return undefined;
+  let open = sqlBefore;
+  for (let closed = ""; closed !== open; ) [closed, open] = [open, open.replace(/\([^()]*\)/g, "")];
+  const word = LISTED.exec(open)?.[1];
+  return word && !NOT_VALUES.test(word) ? word : undefined;
+}
+
+/** `ids.map(() => "?")`, which only looks like pasted values. */
+function isPlaceholders(node: Node, parents: readonly Node[], file: ParsedFile): boolean {
+  const made = (node.type === "Identifier" && constantValue(parents, node.name)) || node;
+  return /["'`(]\s*[?$]/.test(file.text(made)) || (node.type === "Identifier" && /placeholder/i.test(node.name));
+}
+
+const isOpen = (sqlBefore: string, quote: string) => sqlBefore.split(quote).length % 2 === 0;
 
 /** A table name or a list of placeholders cannot be sent as a parameter, so this lesson would teach the wrong fix. */
-function isValue(sqlBefore: string, hasParameters: boolean): boolean {
-  const insideQuotes = sqlBefore.split("'").length % 2 === 0;
-  return insideQuotes || COMPARED.test(sqlBefore) || (!hasParameters && LISTED.test(sqlBefore));
+function isValue(sqlBefore: string, node: Node, parents: readonly Node[], file: ParsedFile): boolean {
+  if (isOpen(sqlBefore, "'") || COMPARED.test(sqlBefore)) return true;
+  if (isOpen(sqlBefore, '"')) return COMPARED.test(sqlBefore.slice(0, sqlBefore.lastIndexOf('"')));
+  return !!listBefore(sqlBefore) && !isPlaceholders(node, parents, file);
 }
 
 export const sqlInjection: Concept = {
@@ -57,11 +79,12 @@ export const sqlInjection: Concept = {
       if (!parts) return;
       const textBefore = (i: number) => parts.slice(0, i).map((p) => (typeof p === "string" ? p : "?")).join("");
       const inserted = parts.filter(
-        (p, i): p is Node => typeof p !== "string" && !isHarmless(p, parents) && isValue(textBefore(i), node.arguments.length > 1),
+        (p, i): p is Node => typeof p !== "string" && !isHarmless(p, parents) && isValue(textBefore(i), p, parents, file),
       );
       const words = parts.filter((p) => typeof p === "string").join(" ");
       if (inserted.length === 0 || !LOOKS_LIKE_SQL.test(words)) return;
-      const value = inserted[0]!;
+      const raised = inserted.find((p) => !isConstantName(p) && !isOpen(textBefore(parts.indexOf(p)), '"'));
+      const value = raised ?? inserted[0]!;
       const render = (fill: (p: Node) => string) =>
         parts.map((p) => (typeof p === "string" ? p : fill(p))).join("").replace(/\s+/g, " ").trim();
       const name = file.text(value);
@@ -73,6 +96,8 @@ export const sqlInjection: Concept = {
           focus: sql,
           block: node,
           calls: [],
+          // Capitals name something the developer wrote. The example in the lesson does nothing inside double quotes.
+          quiet: !raised,
           terms: [name, "query", "parameter", "SQL injection"],
           detail: {
             name,

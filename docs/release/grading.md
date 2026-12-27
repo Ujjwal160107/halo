@@ -41,7 +41,7 @@ We ran all seven detectors over 22,259 JavaScript and TypeScript files: Halo's o
 | 16,028 more | Before | 279 | not sorted | | |
 | The same files | After | 13 | 1 | 0 | 12 |
 
-Every finding was a swallowed error. It now needs awaited work or a file write that is really lost, not a fallback, a file check or cleanup. It misses some real cases: two of the four real ones above are no longer reported. Both sets shaped the rule, so neither is an independent test.
+Every finding was a swallowed error. It now needs awaited work or a file write that is really lost, not a fallback, a file check or cleanup. It misses some real cases: two of the four real ones above are no longer reported. Both sets shaped the rule, so neither is an independent test. We later widened the rule to cover all awaited work and did not repeat the full run. On 4,351 of the files, the old and new rules gave the same single finding.
 
 Libraries use empty catches on purpose far more than app code does, and 15 of the 21 remaining findings are still false. Halo's own code gave no findings at all. The other six detectors found nothing here.
 
@@ -58,11 +58,13 @@ We then ran the detectors over 1,302 files from five private apps, which is clos
 | Rule | Findings | Real | Debatable | False |
 |---|---:|---:|---:|---:|
 | Before | 17 | 7 | 5 | 5 |
-| After | 13 | 7 | 4 | 2 |
+| After | 14 | 8 | 4 | 2 |
 
-The last change ignores two things the developer fixed in the code: loops over a list written in the file or named in capitals, and SQL built from text written in the same file or named in capitals. A name in capitals is taken on trust.
+Halo now stays quiet about a loop over a list named in capitals and about SQL built from text written in the same file. A name in capitals is taken on trust. It also stays quiet about a value inside double quotes in SQL, because the lesson's example does nothing there. That is a missed problem in some databases.
 
-**Two of 13 is 15%, under the target of 1 in 5, but this is not proof.** The rules were tuned on these same apps, the sample is small, and counting the debatable findings as false makes it 6 of 13. Only the N+1, swallowed error and SQL injection detectors found anything, so the other four are still unjudged on real apps.
+Staying quiet only stops a new lesson. When a learner is fixing a problem, renaming the list, adding a pause or removing `await` does not count as a fix.
+
+**Two of 14 is 14%, under the target of 1 in 5, but this is not proof.** The rules were tuned on these same apps, the sample is small, and counting the debatable findings as false makes it 6 of 14. Only the N+1, swallowed error and SQL injection detectors found anything, so the other four are still unjudged on real apps.
 
 ## Reproduce the check
 

@@ -2,7 +2,7 @@ import type { TryStatement } from "@babel/types";
 import type { CodeLine, ErrorPath } from "../../shared/view";
 import { enclosingScope, walk, type Node, type ParsedFile } from "../ast";
 import { buildFinding, everyLanguage, same, type Concept, type Finding } from "../concept";
-import { losesFailure } from "../lost-failure";
+import { fateOfFailure } from "../lost-failure";
 
 export const swallowedError: Concept = {
   id: "swallowed-error",
@@ -15,7 +15,9 @@ export const swallowedError: Concept = {
       // A comment means someone decided this on purpose.
       if (/\/[/*]/.test(file.text(node.body))) return;
       const tryNode = parents.at(-1)!;
-      if (tryNode.type !== "TryStatement" || !losesFailure(tryNode, parents.slice(0, -1))) return;
+      if (tryNode.type !== "TryStatement") return;
+      const fate = fateOfFailure(tryNode, parents.slice(0, -1));
+      if (fate === "seen") return;
       const nth = findings.length;
       findings.push(
         buildFinding(file, fileName, enclosingScope(parents), {
@@ -27,6 +29,7 @@ export const swallowedError: Concept = {
           terms: ["try", "catch", "error", "throw", "log"],
           errorPath: pathOf(file, tryNode, node, parents.at(-2)),
           detail: {},
+          quiet: fate === "minor",
         }),
       );
     });
