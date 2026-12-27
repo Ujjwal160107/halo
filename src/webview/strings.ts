@@ -151,7 +151,7 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `${topic} samjhane ki taiyari…`,
       generated: "AI ne banaya. Galti ho sakti hai.",
       unavailable: {
-        restricted: { title: "Pehle is folder ko trust karo.", hint: "Neeche status bar mein “Restricted Mode” dabao aur Trust chuno. Tab main yahan ki chats dekh paunga. Tab tak example try karo." },
+        restricted: { title: "Folder Restricted Mode mein hai.", hint: "Source par bharosa hai toh status bar mein Restricted Mode se Trust chuno. Warna example try karo." },
         loading: { title: "Recent chats dekh raha hoon…", hint: "Yeh tumhare computer par hi hota hai." },
         empty: { title: "Abhi koi topic nahi dikha.", hint: "Example try karo, ya apni JavaScript ya TypeScript file save karo. Codex ya Claude Code se baat karoge toh uske topics yahan dikhenge." },
         failed: { title: "Chats padh nahi paaya.", hint: "Refresh karke phir try karo." },
@@ -231,7 +231,7 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `${topic} समझाने की तैयारी…`,
       generated: "AI ने बनाया। गलती हो सकती है।",
       unavailable: {
-        restricted: { title: "पहले इस folder को trust करो।", hint: "नीचे status bar में “Restricted Mode” दबाओ और Trust चुनो। तब मैं यहाँ की chats देख पाऊँगा। तब तक example try करो।" },
+        restricted: { title: "Folder Restricted Mode में है।", hint: "Source पर भरोसा है तो status bar में Restricted Mode से Trust चुनो। वरना example try करो।" },
         loading: { title: "Recent chats देख रहा हूँ…", hint: "यह तुम्हारे computer पर ही होता है।" },
         empty: { title: "अभी कोई topic नहीं दिखा।", hint: "Example try करो, या अपनी JavaScript या TypeScript file save करो। Codex या Claude Code से बात करोगे तो उसके topics यहाँ दिखेंगे।" },
         failed: { title: "Chats पढ़ नहीं पाया।", hint: "Refresh करके फिर try करो।" },
@@ -311,7 +311,7 @@ export const STRINGS: Record<Language, Strings> = {
       explaining: (topic) => `Getting ready to explain ${topic}…`,
       generated: "AI-generated. It can be wrong.",
       unavailable: {
-        restricted: { title: "Trust this folder first.", hint: "Click “Restricted Mode” in the status bar below, then Trust. After that I can look at its chats. Try the example for now." },
+        restricted: { title: "This folder is in Restricted Mode.", hint: "Only if you trust its source, select Restricted Mode in the status bar and choose Trust. You can try the example either way." },
         loading: { title: "Looking at your recent chats…", hint: "This happens on your computer." },
         empty: { title: "No topics to show yet.", hint: "Try the example, or save a JavaScript or TypeScript file of yours. Topics from your Codex or Claude Code chats show up here too." },
         failed: { title: "I could not read your chats.", hint: "Refresh to try again." },

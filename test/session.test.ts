@@ -107,6 +107,17 @@ describe("without a key", () => {
     expect(t.state.lesson!.status).toBe("met");
   });
 
+  it("uses the current language when a built-in reply arrives after switching", async () => {
+    const t = setup({ key: false });
+    t.change("orders.ts", orders);
+    const pending = t.session.submit("1");
+    t.session.configure({ language: "english" });
+    await pending;
+    expect(t.state.lesson!.turns[1]!.text).toMatch(/^Good guess, but look closer/);
+    t.session.configure({ language: "hinglish" });
+    expect(t.state.lesson!.turns[1]!.text).toMatch(/^Achha guess/);
+  });
+
   it("says the explanation again when the language changes", async () => {
     const t = setup({ key: false });
     t.change("orders.ts", orders);
