@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { extractTopics } from "../app/chat-topics";
+import { FreshTopics } from "../app/fresh-topics";
 import { failureOf, type Sarvam } from "../app/mentor";
 import { teachTopic } from "../app/topic-teacher";
 import type { ChatSource, ChatSummary, ChatView, Language, TopicFinding } from "../shared/view";
@@ -39,12 +40,14 @@ export class TopicPicker {
     failed?: boolean;
   }>();
   private samples?: Map<string, string>;
+  private readonly fresh = new FreshTopics();
   private scanId = 0;
   private lastFocus?: ChatFocus;
   private filter?: ChatSource;
 
   resetDiscovery() {
     this.cache.clear();
+    this.fresh.reset();
     this.samples = undefined;
     this.state = undefined;
     this.lastFocus = this.filter = undefined;
@@ -118,6 +121,8 @@ export class TopicPicker {
       const rev = ++this.revision;
       const allowed = () => rev === this.revision && this.remote() && (!id.startsWith("claude/") || this.connected());
       next.finding = !keyed ? "no-key" : !enabled ? "off" : !text ? "filtered" : "checking";
+      const labelsNow = () => next.chats.find(c => c.id === id)!.labels;
+      next.fresh = this.fresh.among(id, labelsNow());
       if (text && allowed()) {
         const key = createHash("sha256").update(id).update("\0").update(text).digest("hex");
         if (!live && this.cache.get(key)?.failed) this.cache.delete(key);
@@ -127,6 +132,8 @@ export class TopicPicker {
         next.finding = finding;
         if (labels.length) next.chats = next.chats.map(c => c.id === id ? { ...c, labels } : c);
       }
+      this.fresh.found(id, labelsNow(), next.finding === "ai" ? "ai" : "keywords");
+      next.fresh = this.fresh.among(id, labelsNow());
       if (same && current.topic && (current.answer || current.error)) {
         // A learner can pick a local label while the model is still finding alternatives.
         const selected = next.chats.find(c => c.id === id)!;
@@ -181,7 +188,8 @@ export class TopicPicker {
     const client = this.client(wanted);
     if (!client) return this.set({ ...state, topic, answer: undefined, error: "key" });
     this.revision = rev;
-    const pending = { ...state, topic, answer: undefined, error: undefined };
+    this.fresh.opened(topic);
+    const pending = { ...state, fresh: this.fresh.among(id, chat.labels), topic, answer: undefined, error: undefined };
     this.set(pending);
     try {
       const language = this.language();

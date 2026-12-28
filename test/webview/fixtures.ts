@@ -212,6 +212,7 @@ export const SCENARIOS: Record<string, PreviewState> = {
       challenge: { ...answered.challenge!, title: "Sell the last item only once.", goal: "Check stock and decrement together." },
     },
   },
+  "new topics": { ...base, chat: { ...ready, fresh: ["Redis", "API design"] } },
   "one chat": { ...base, chat: { ...ready, match: "title", chats: ready.chats.slice(0, 1) } },
   "long labels": {
     ...base,

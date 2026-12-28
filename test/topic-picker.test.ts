@@ -1,5 +1,5 @@
 import { SarvamClient } from "../src/sarvam/client";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Sarvam } from "../src/app/mentor";
 import { selectDefault, TopicPicker } from "../src/extension/topic-picker";
 import { lessonReply, lessonShown } from "./topic-lesson";
@@ -229,6 +229,89 @@ it("shows the step it is at, and drops it with the answer or when the learner mo
   await picker.select("claude/1");
   await left;
   expect(latest().stage).toBeUndefined();
+});
+
+describe("new topics", () => {
+  const live = (picker: TopicPicker) => picker.refresh(true, undefined, undefined, true);
+  /** The agent wrote something, and the model names these topics in it. */
+  function agentWrites({ samples, chat }: ReturnType<typeof livePicker>, text: string, ...labels: string[]) {
+    samples.set("codex/2", text);
+    chat.mockResolvedValueOnce(JSON.stringify(labels));
+  }
+
+  it("marks what the newest messages brought, until one is opened", async () => {
+    const all = livePicker();
+    const { picker, chat, latest } = all;
+    await picker.refresh(true);
+    expect(latest()).toMatchObject({ finding: "ai", fresh: undefined });
+    agentWrites(all, "Redis and JWT with Docker", "Redis", "JWT", "Docker");
+    await live(picker);
+    expect(latest().fresh).toEqual(["JWT", "Docker"]);
+    await live(picker);
+    expect(latest().fresh).toEqual(["JWT", "Docker"]);
+    expect(chat).toHaveBeenCalledTimes(2);
+
+    chat.mockResolvedValueOnce(lessonReply("Redis is fast."));
+    await picker.explain("codex/2", "Redis");
+    expect(latest().fresh).toEqual(["JWT", "Docker"]);
+    chat.mockResolvedValueOnce(lessonReply("A token."));
+    const opening = picker.explain("codex/2", "JWT");
+    expect(latest().fresh).toBeUndefined();
+    await opening;
+    await live(picker);
+    expect(latest()).toMatchObject({ topic: "JWT", fresh: undefined });
+  });
+
+  it("marks them beside an open lesson, and forgets them with the chat", async () => {
+    const all = livePicker();
+    const { picker, chat, latest } = all;
+    await picker.refresh(true);
+    chat.mockResolvedValueOnce(lessonReply("Redis is fast."));
+    await picker.explain("codex/2", "Redis");
+    agentWrites(all, "JWT for receipts", "JWT");
+    await live(picker);
+    expect(latest()).toMatchObject({ answer: expect.any(String), fresh: ["JWT"] });
+    await picker.select("claude/1");
+    expect(latest().fresh).toBeUndefined();
+    await picker.select("codex/2");
+    expect(latest()).toMatchObject({ selected: "codex/2", finding: "ai", fresh: undefined });
+  });
+
+  it("does not take the keyword list for news when the model answers, or fails, for the first time", async () => {
+    const all = livePicker();
+    const { picker, chat, samples, latest } = all;
+    all.options.active = false;
+    await picker.refresh(true);
+    all.options.active = true;
+    await picker.refresh(true);
+    expect(latest()).toMatchObject({ finding: "ai", fresh: undefined });
+    samples.set("codex/2", "Redis again");
+    chat.mockRejectedValueOnce(new Error("offline"));
+    await live(picker);
+    expect(latest()).toMatchObject({ finding: "rejected", fresh: undefined });
+  });
+
+  it("works from keywords alone, without any request", async () => {
+    let labels = ["OAuth"];
+    const publish = vi.fn();
+    const client = vi.fn(() => undefined);
+    const picker = new TopicPicker("/p", () => true, client, () => "english", publish,
+      async () => ({ chats: [{ ...chats[0]!, labels }], suggested: undefined }));
+    const fresh = () => (publish.mock.calls.at(-1)![0] as Extract<ChatView, { status: "ready" }>).fresh;
+    await picker.refresh(true);
+    expect(fresh()).toBeUndefined();
+    labels = ["JWT", "OAuth"];
+    await live(picker);
+    expect(fresh()).toEqual(["JWT"]);
+    // It left the list, so there is nothing to mark. Coming back does not make it new.
+    labels = ["OAuth"];
+    await live(picker);
+    expect(fresh()).toBeUndefined();
+    picker.resetDiscovery();
+    labels = ["Redis"];
+    await picker.refresh(true);
+    expect(fresh()).toBeUndefined();
+  });
 });
 
 it("preserves pending work and the mounted study across refreshes with only metadata changes", async () => {

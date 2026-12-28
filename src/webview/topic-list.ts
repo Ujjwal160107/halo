@@ -159,7 +159,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     );
   }
 
-  function renderTopics({ chat, chats, match, finding, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
+  function renderTopics({ chat, chats, match, finding, fresh, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
     const waiting = request?.status === "waiting";
     const mostRecent = match === "recent" || match === "unmatched" || match === "disconnected";
     const why = mostRecent ? `${strings.topics.match[match]}, ${chatTime(chat.modified)}` : strings.topics.match[match];
@@ -192,6 +192,8 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
               },
               picked && icon("check"),
               label,
+              // Read out as part of the button's name.
+              fresh.includes(label) && h("span", { class: "topic-new" }, ` ${strings.topics.fresh}`),
             ),
           );
         }),

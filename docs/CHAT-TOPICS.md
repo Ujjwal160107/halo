@@ -31,6 +31,8 @@ Example of the chat portion of a snapshot
 
 Treat IDs as opaque. Times are Unix milliseconds. The host sets `match` to `terminal` for an integrated terminal linked by a CLI hook, `title` for a unique active editor tab title match, `recent` for the latest eligible chat from the active provider or project, and `chosen` after manual selection. Never label a recent fallback as the active conversation.
 
+`fresh` lists the labels of the selected chat that its newest messages brought. The host works it out from label lists it already has, so it costs no request. The first scan of a chat marks nothing, and the marks go once the learner opens one of them or the chat changes.
+
 For a ready snapshot, an absent `topic` means the learner can pick. A `topic` without `answer` or `error` means the request is in progress, and `stage` names the step that is running. The host sets it when a step really starts, so show it as it is and never on a timer. `rewriting` means the first draft was not good enough. Announce the request once, not each stage. Show the answer as text. A failed request has an `error`: `key`, `credits`, `busy`, `offline` or `rejected` (`SarvamFailure` in `shared/view.ts`). Offer key replacement for a key error and retry for a transient failure. Explain that Halo could not verify an answer when appropriate.
 
 ## Panel to host

@@ -67,7 +67,7 @@ and code stay outside the bubbles.
 **Ticks.** One tick is one trip to the database. Never decorative. Ivory runs once, butter repeats. More than 200 are
 summarised in words, so a tick always equals exactly one trip.
 
-**Topic buttons.** Outlined, and they wrap. The picked topic turns butter and gains a tick mark, so colour is never the
+**Topic buttons.** Outlined, and they wrap. One the newest messages brought says "New" after its name, in words and never in butter. The picked topic turns butter and gains a tick mark, so colour is never the
 only cue. While Halo prepares an explanation the others dim but keep keyboard focus. One line under it says which step
 is really running: reading, writing, checking, writing again, or putting it into Hindi or Hinglish. Screen readers hear only the start and the answer. With a lesson open, topics fold into
 one row above it. An explanation being read stays open when a lesson arrives by itself, at the same line.

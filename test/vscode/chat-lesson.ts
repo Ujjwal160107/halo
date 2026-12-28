@@ -80,6 +80,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     await appendFile(log, row("user", "And when the bank is down?") + row("assistant", "Use backoff with jitter after a failure."));
     await until("the new topic beside the open lesson", () => labels().includes("Exponential backoff"));
     assert.equal(chat()!.answer, answer, "the lesson stays open");
+    assert.deepEqual(chat()!.fresh, ["Exponential backoff"]);
 
     await halo.send({ type: "askTopic", ...target, text: "What happens after ten minutes?" });
     assert.equal(chat()!.study!.replies.length, 1, JSON.stringify(chat()!.study!.problem));

@@ -266,6 +266,16 @@ export const FLOWS = {
     check("the step goes with the answer", await shows(page, ".topic-answer", "Redis") && await page.run(() => !document.querySelector(".topic-stage")));
   },
 
+  async "points out new topics in words"(page, check) {
+    await page.open({ scenario: "new topics", width: 240 });
+    const names = () => page.run(() => [...document.querySelectorAll(".topic")].map((topic) => topic.textContent).join());
+    check("only the new ones", (await names()) === "Redis New,Cache expiry,API design New");
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("in their language", (await names()).startsWith("Redis Naya"));
+    await click(page, "[data-focus=chat-topic-0]");
+    check("the name sent is the topic alone", (await lastSent(page)).topic === "Redis");
+  },
+
   async "switches chat and refreshes"(page, check) {
     await page.open({ scenario: "answer" });
     await page.run(() => {

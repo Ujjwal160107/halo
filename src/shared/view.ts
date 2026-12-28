@@ -228,6 +228,8 @@ export type ChatView =
       match: ChatMatch;
       /** The host always sets it; only fixtures leave it out. */
       finding?: TopicFinding;
+      /** Labels of the selected chat that its newest messages brought, until the learner opens one of them. */
+      fresh?: string[];
       study?: TopicStudyView;
       topic?: string;
       /** Only while the topic has no answer or error yet. */

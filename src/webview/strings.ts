@@ -86,6 +86,8 @@ interface TopicStrings {
   switcher: string;
   refresh: string;
   needsKey: string;
+  /** Beside a topic the newest messages brought. */
+  fresh: string;
   explaining: (topic: string) => string;
   /** Under `explaining`, while it is prepared. */
   stages: Record<TopicStage, string>;
@@ -200,6 +202,7 @@ export const STRINGS: Record<Language, Strings> = {
       switcher: "Chat badlo",
       refresh: "Chats refresh karo",
       needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
+      fresh: "Naya",
       explaining: (topic) => `${topic} samjhane ki taiyari…`,
       stages: {
         reading: "Chat padhkar pehla draft likh raha hoon…",
@@ -322,6 +325,7 @@ export const STRINGS: Record<Language, Strings> = {
       switcher: "Chat बदलो",
       refresh: "Chats refresh करो",
       needsKey: "समझाने के लिए Sarvam key चाहिए। Topic चुनो, फिर key डालो।",
+      fresh: "नया",
       explaining: (topic) => `${topic} समझाने की तैयारी…`,
       stages: {
         reading: "Chat पढ़कर पहला draft लिख रहा हूँ…",
@@ -444,6 +448,7 @@ export const STRINGS: Record<Language, Strings> = {
       switcher: "Switch chat",
       refresh: "Refresh chats",
       needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",
+      fresh: "New",
       explaining: (topic) => `Getting ready to explain ${topic}…`,
       stages: {
         reading: "Reading the chat and writing a first draft…",
