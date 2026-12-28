@@ -16,7 +16,6 @@ const post = (message: FromView) => vscode.postMessage(message);
 const send = (message: FromView) => () => post(message);
 
 const app = document.getElementById("app")!;
-const mascotUrl = app.dataset.mascot!;
 let state: ViewState;
 
 const top = h("header");
@@ -26,7 +25,7 @@ const noticeKey = h("button", { class: "link", "data-focus": "notice-key", oncli
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar(post, keepReplyInView, (name) => focus.moveTo(name));
 const announcer = createAnnouncer();
-const topics = createTopicList(mascotUrl, post, announcer.say);
+const topics = createTopicList(post, announcer.say);
 const picture = createPicture(announcer.say);
 const focus = createFocusKeeper(nextControl);
 app.append(top, topics.element, main, notice, ...voice.elements, announcer.element);
@@ -43,7 +42,7 @@ window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
 
 /** Makes a change that may shrink the lesson. A reply that was in view stays in view. */
 function keepReplyInView(change: () => void): void {
-  const reply = main.querySelector(".turn:last-child");
+  const reply = main.querySelector(".turns > :last-child");
   const hidden = () => (reply ? reply.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom : 0);
   const wasVisible = !!reply && hidden() <= 1 && reply.getBoundingClientRect().bottom > main.getBoundingClientRect().top;
   change();
@@ -67,7 +66,7 @@ function render(before: ViewState | undefined): void {
   if (lesson?.id !== before?.lesson?.id) {
     main.scrollTop = 0;
   } else if (lesson && lesson.turns.length > before!.lesson!.turns.length) {
-    main.querySelector(".turn:last-child")?.scrollIntoView({ block: "nearest" });
+    main.querySelector(".turns > :last-child")?.scrollIntoView({ block: "nearest" });
   } else if (lesson?.challenge && lesson.challenge.status !== before!.lesson!.challenge?.status) {
     main.querySelector(".challenge")?.scrollIntoView({ block: "nearest" });
   }
@@ -123,7 +122,7 @@ function renderEmpty(): HTMLElement[] {
     h(
       "div",
       { class: "empty" },
-      mascot(mascotUrl),
+      mascot(),
       h("h1", {}, strings.agent[state.agent] ?? strings.empty),
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
       h("button", { type: "button", class: "primary", "data-focus": "open-folder", onclick: send({ type: "openFolder" }) }, strings.openFolder),
@@ -167,7 +166,6 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
   const strings = stringsFor(state);
   const parts: HTMLElement[] = [
     speech(
-      mascotUrl,
       h("h1", {}, lesson.question),
       h(
         "p",
@@ -205,8 +203,7 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
 
 function renderTurn(turn: Turn): HTMLElement {
   const time = turn.seconds === undefined ? "" : ` ${clockTime(Math.round(turn.seconds))}`;
-  const message = turn.who === "you" ? learnerSays(stringsFor(state).you + time, turn.text) : haloSays(mascotUrl, h("p", {}, turn.text));
-  return h("div", { class: "turn" }, message);
+  return turn.who === "you" ? learnerSays(stringsFor(state).you + time, turn.text) : haloSays(h("p", {}, turn.text));
 }
 
 const nextButton = () =>
@@ -239,13 +236,13 @@ function renderSteps(lesson: LessonView): HTMLElement[] {
 function renderChallenge(challenge: Challenge): HTMLElement {
   const strings = stringsFor(state);
   if (challenge.status === "fixed") {
-    return h("section", { class: "challenge" }, haloSays(mascotUrl, h("h2", {}, challenge.message!)), h("div", { class: "choices" }, nextButton(), waitingNote()));
+    return h("section", { class: "challenge" }, haloSays(h("h2", {}, challenge.message!)), h("div", { class: "choices" }, nextButton(), waitingNote()));
   }
   const open = challenge.status === "ready" ? strings.sandbox : strings.openAgain;
   return h(
     "section",
     { class: "challenge" },
-    haloSays(mascotUrl, h("h2", {}, challenge.title), h("p", { class: "label" }, resultOf(challenge, state.language) ?? challenge.body)),
+    haloSays(h("h2", {}, challenge.title), h("p", { class: "label" }, resultOf(challenge, state.language) ?? challenge.body)),
     h(
       "div",
       { class: "choices" },

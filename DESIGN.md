@@ -58,7 +58,8 @@ Sentence case everywhere. No all-caps labels.
 **Mascot.** Pixel art at whole-number scales with `image-rendering: pixelated`. The large one appears once per screen, beside
 the question or on the empty screen. Floats gently; stays still under reduced motion. It never blocks content.
 
-**Chat.** Halo is beside everything it says: replies, explanations, quiz questions and verdicts, and fix results. Its face is
+**Chat.** Halo is beside everything it says: replies, explanations, quiz questions and verdicts, fix results, and what went wrong
+with a topic. Its face is
 40px, the art's own size, and stays still. Its words sit in a `--raise` bubble that points at it. The learner's words sit on
 the right, in an outlined bubble with no face, labelled "You". Under 300px wide, Halo sits above its bubble. Buttons, pictures
 and code stay outside the bubbles.
