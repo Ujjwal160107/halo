@@ -1,7 +1,7 @@
 /** Synthetic extension host for the production sidebar. */
 import type { FromView as Message, ToView } from "../../src/shared/view";
 import { LANGUAGES } from "../../src/webview/strings";
-import { ANSWERS, LESSONS, SCENARIOS, answered, fixed, ready, recalling, type PreviewState } from "./fixtures";
+import { ANSWERS, LESSONS, SCENARIOS, answered, conceptLesson, fixed, ready, recalling, unsure, type PreviewState } from "./fixtures";
 
 
 const query = new URLSearchParams(location.search);
@@ -12,6 +12,7 @@ const scenario = pick("scenario", "ready");
 let state: PreviewState = { ...(LESSONS[scenario]?.(language) ?? SCENARIOS[scenario]!), language };
 /** Set by a test: the host does nothing, as when a confirmation is cancelled or an example cannot be opened. */
 const answers = { cancel: false };
+const concept = LESSONS[scenario] && state.lesson?.id;
 
 const app = document.getElementById("app")!;
 document.body.className = pick("theme", "vscode-dark");
@@ -48,9 +49,14 @@ function tone(): string {
 const post = (data: ToView) => void window.dispatchEvent(new MessageEvent("message", { data }));
 
 function reply(text: string, seconds?: number): void {
-  show({ activity: "thinking", lesson: { ...state.lesson!, turns: [...state.lesson!.turns, { who: "you", text, seconds }] } });
+  const current = state.lesson!;
+  const answer = { who: "you" as const, text, seconds };
+  show({ activity: "thinking", lesson: { ...current, turns: [...current.turns, answer] } });
   setTimeout(() => {
-    show({ activity: "idle", lesson: { ...answered, turns: [...state.lesson!.turns, answered.turns[1]!] }, progress: [{ title: answered.title, status: "understood" }] });
+    if (state.lesson?.id !== current.id) return;
+    const lesson = current.id === concept ? conceptLesson(concept, state.language, answer)
+      : { ...answered, turns: [...state.lesson.turns, answered.turns[1]!] };
+    show({ activity: "idle", lesson, progress: [{ title: lesson.title, status: lesson.status! }] });
     if (state.hasKey && state.speakReplies) post({ type: "play", audio: tone() });
   }, 700);
 }
@@ -69,8 +75,15 @@ function receive(message: Message): void {
   switch (message.type) {
     case "ready":
       return show();
-    case "language":
+    case "language": {
+      const { lesson } = state;
+      if (lesson && lesson.id === concept) {
+        const translated = conceptLesson(concept, message.language, lesson.answered ? lesson.turns[0] : undefined, lesson.challenge?.status);
+        if (!lesson.answered) translated.turns = lesson.turns;
+        return show({ language: message.language, lesson: translated });
+      }
       return show({ language: message.language });
+    }
     case "speakReplies":
       return show({ speakReplies: message.on });
     case "addKey":
@@ -83,7 +96,7 @@ function receive(message: Message): void {
     case "next":
       return show({ lesson: undefined, waiting: 0 });
     case "reveal":
-      return reply("I don't know");
+      return reply(unsure[state.language]);
     case "example":
       return answers.cancel ? undefined : show({ lesson: { ...SCENARIOS.lesson!.lesson!, asked: true } });
     case "recall":
@@ -119,7 +132,11 @@ function receive(message: Message): void {
       const lesson = state.lesson!;
       show({ lesson: { ...lesson, challenge: { ...lesson.challenge!, status: "open" } } });
       // As if the learner fixed the copy and saved it.
-      setTimeout(() => show({ lesson: fixed, progress: [{ title: fixed.title, status: "practised" }] }), 900);
+      setTimeout(() => {
+        if (state.lesson?.id !== lesson.id) return;
+        const result = lesson.id === concept ? conceptLesson(concept, state.language, lesson.turns[0], "fixed") : fixed;
+        show({ lesson: result, progress: [{ title: result.title, status: "practised" }] });
+      }, 900);
       return;
     }
     case "refreshChats":

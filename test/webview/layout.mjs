@@ -34,6 +34,16 @@ export function findLayoutProblems() {
       if (contrast < 4.5) problems.push(`${name} has contrast ${contrast.toFixed(2)}`);
     }
   }
+  // A text input can clip its placeholder even when the element itself fits.
+  const input = app.querySelector(".dock input");
+  if (input && visible(input)) {
+    const css = getComputedStyle(input);
+    const available = input.offsetWidth - ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+      .reduce((sum, key) => sum + parseFloat(css[key]), 0);
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = getComputedStyle(input, "::placeholder").font;
+    if (context.measureText(input.placeholder).width > available) problems.push("the answer prompt is cut off");
+  }
   // Marks that carry meaning. Ticks before the fix, and the level of the learner's voice.
   for (const mark of app.querySelectorAll(".ticks i, .meter i")) {
     if (!visible(mark)) continue;
