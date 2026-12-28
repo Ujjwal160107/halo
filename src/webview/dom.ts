@@ -44,12 +44,27 @@ export function iconButton(name: keyof typeof PATHS, label: string, onclick: () 
   return h("button", { type: "button", class: "quiet", "aria-label": label, title: label, onclick, ...props }, icon(name));
 }
 
-/** Halo's face beside whatever it is saying. */
-export function speech(mascotUrl: string, ...words: Child[]): HTMLElement {
-  return h("div", { class: "ask" }, mascot(mascotUrl), h("div", {}, ...words));
+/** The host gives the page its address, because a webview cannot load a file by path. */
+const mascotUrl = () => document.getElementById("app")!.dataset.mascot!;
+
+const bubble = (...words: Child[]) => h("div", { class: "bubble" }, ...words);
+
+/** The question or heading a screen opens with. Halo is large here, and small beside everything it says after. */
+export function speech(...words: Child[]): HTMLElement {
+  return h("div", { class: "ask" }, mascot(), bubble(...words));
 }
 
-export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt: "" });
+/** One message from Halo. */
+export function haloSays(...words: Child[]): HTMLElement {
+  return h("div", { class: "says" }, h("img", { class: "avatar", src: mascotUrl(), alt: "Halo" }), bubble(...words));
+}
+
+/** One message from the learner. */
+export function learnerSays(label: string, text: string): HTMLElement {
+  return h("div", { class: "says you" }, bubble(h("p", { class: "label" }, label), h("p", {}, text)));
+}
+
+export const mascot = () => h("img", { class: "mascot", src: mascotUrl(), alt: "" });
 
 /** Recordings are always under a minute. */
 export const clockTime = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;

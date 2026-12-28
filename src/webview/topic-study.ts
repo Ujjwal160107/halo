@@ -1,5 +1,5 @@
 import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
-import { h } from "./dom";
+import { h, haloSays, learnerSays } from "./dom";
 import type { TopicControl } from "./focus";
 import type { Strings } from "./strings";
 import { studyProblem, type TopicAction } from "./topic-state";
@@ -39,7 +39,7 @@ export function createStudyControls(send: Send, say: Say) {
 function createStudy(target: Target, send: Send, say: Say) {
   const discussion = h("div");
   const quiz = h("div");
-  const notice = h("p", { class: "label" });
+  const notice = h("div");
   const prompt = h("label", { for: "topic-question", class: "label" });
   const field = h("input", { id: "topic-question", maxlength: 600, autocomplete: "off", "data-focus": "chat-question" }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "secondary", "data-focus": "chat-send" });
@@ -90,8 +90,8 @@ function createStudy(target: Target, send: Send, say: Say) {
         ? button(`hear-${index}`, `${preparing} ${strings.hush}`, () => send({ type: "stopTopic", ...target }))
         : button(`hear-${index}`, listen, () => send({ type: "hearTopic", ...target, index }));
     const replies = study.replies.flatMap(({ question, answer }, i) => [
-      h("p", { class: "label" }, `${strings.you} · ${question}`),
-      h("p", { class: "topic-answer" }, answer),
+      learnerSays(strings.you, question),
+      haloSays(h("p", { class: "topic-answer" }, answer)),
       hear(i + 1),
     ]);
     return [hear(0), ...replies];
@@ -105,31 +105,30 @@ function createStudy(target: Target, send: Send, say: Say) {
     }
     const { question, options, correct, reason } = study.quiz;
     const feedback = h("p");
+    const verdict = haloSays(feedback);
+    verdict.hidden = true;
     const pick = (choice: number) => {
       picked = choice;
       feedback.textContent = `${choice === correct ? topics.correct : `${topics.incorrect} “${options[correct]}”.`} ${reason}`;
+      verdict.hidden = false;
       buttons.forEach((option, i) => option.setAttribute("aria-pressed", String(i === choice)));
     };
     const buttons = options.map((option, i) =>
       button(`option-${i}`, option, () => {
         pick(i);
+        verdict.scrollIntoView({ block: "nearest" });
         say(feedback.textContent!);
       }),
     );
     if (picked !== undefined) pick(picked);
-    return [h("b", {}, question), ...buttons, feedback];
+    return [haloSays(h("b", {}, question)), ...buttons, verdict];
   }
 
   function renderNotice(strings: Strings): void {
     const { problem, pending } = study;
-    if (!problem) {
-      notice.textContent = pending ? strings.busy.thinking! : "";
-      return;
-    }
-    notice.textContent = studyProblem(problem, strings.topics);
-    if (isKeyProblem(problem.reason)) {
-      notice.append(" ", button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
-    }
+    const text = problem ? studyProblem(problem, strings.topics) : pending ? strings.busy.thinking! : "";
+    notice.replaceChildren(...(text ? [haloSays(h("p", { class: "label" }, text))] : []));
+    if (problem && isKeyProblem(problem.reason)) notice.append(button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
   }
 
   return { elements: [discussion, quiz, notice, form], update };

@@ -316,7 +316,7 @@ export const FLOWS = {
     check("the text field stays usable", await page.run(() => !!document.querySelector(".dock input").offsetParent));
     check(
       "the reply stays in view",
-      await page.run(() => document.querySelector(".turn:last-child").getBoundingClientRect().bottom <= document.querySelector("#app > main").getBoundingClientRect().bottom + 1),
+      await page.run(() => document.querySelector(".turns > :last-child").getBoundingClientRect().bottom <= document.querySelector("#app > main").getBoundingClientRect().bottom + 1),
     );
     await focus(page, ".speaking button");
     await page.press("Enter");
@@ -345,7 +345,7 @@ export const FLOWS = {
       lesson.scrollTop = lesson.scrollHeight;
       return lesson.scrollTop;
     });
-    check("the last reply is scrolled past", await page.run(() => document.querySelector(".turn:last-child").getBoundingClientRect().bottom < document.querySelector("#app > main").getBoundingClientRect().top));
+    check("the last reply is scrolled past", await page.run(() => document.querySelector(".turns > :last-child").getBoundingClientRect().bottom < document.querySelector("#app > main").getBoundingClientRect().top));
     await click(page, "[data-focus=hear]");
     await speaking(page, true);
     check("the lesson stays put when Halo starts", (await scrollTop()) === start);
@@ -400,7 +400,7 @@ export const FLOWS = {
     const questions = await page.run(() => preview.lessons.filter(name => !name.includes(",")));
     for (const scenario of questions) {
       await page.open({ scenario, width: 260 });
-      check(scenario, await page.run(() => !!document.querySelector("main h1") && !document.querySelector(".turn, .picture, .challenge")));
+      check(scenario, await page.run(() => !!document.querySelector("main h1") && !document.querySelector(".turns > *, .picture, .challenge")));
     }
     for (const [concept, before, after] of [["n-plus-one", "101", "2"], ["sequential-requests", "100", "1"]]) {
       await page.open({ scenario: `concept: ${concept}, fixed`, language: "hindi" });
@@ -419,7 +419,7 @@ export const FLOWS = {
       menu.dispatchEvent(new Event("change"));
     }, language);
     const visible = () => page.run(() => document.querySelector("main").innerText);
-    check("the question starts without a reply, hint or diagram", await page.run(() => !document.querySelector(".turn, .picture, .challenge")));
+    check("the question starts without a reply, hint or diagram", await page.run(() => !document.querySelector(".turns > *, .picture, .challenge")));
     await page.run(() => document.querySelector(".dock input").value = "sendInvite");
     await switchTo("hindi");
     check("Hindi question and file location", (await visible()).includes("कैसे पता चलेगा") && (await visible()).includes("लाइन 4"));
@@ -656,7 +656,7 @@ export const FLOWS = {
     const isOpen = () => page.run(() => !document.querySelector(".topics-body").hidden);
     await page.open({ scenario: "long answer" });
     await focus(page, "[data-focus=chat-topic-0]");
-    await page.run(() => (document.querySelector(".topics").scrollTop = 420));
+    await page.run(() => (document.querySelector(".topics").scrollTop = 450));
     const before = await top();
     await arrive();
     check("the answer stays open", await isOpen());
@@ -721,7 +721,7 @@ export const FLOWS = {
     const study = (change) => page.run((change) => {
       preview.show({ chat: { ...preview.state().chat, study: { replies: [], ...change } } });
     }, change);
-    const notice = () => page.run(() => document.querySelector(".topic-study > p.label").textContent);
+    const notice = () => page.run(() => document.querySelector(".topic-study .bubble > p.label:only-child")?.textContent ?? "");
     await study({ problem: { kind: "question", reason: "rejected" } });
     check("the question failed", (await notice()).includes("could not verify"));
     await study({ loadingVoice: 0 });
@@ -753,6 +753,59 @@ export const FLOWS = {
     for (const [language, words] of [["english", "orders.ts, line 14"], ["hinglish", "orders.ts, line 14"], ["hindi", "orders.ts, लाइन 14"]]) {
       await page.open({ scenario: "lesson", language });
       check(language, (await page.run(() => document.querySelector("[data-focus=code]").textContent)) === words);
+    }
+  },
+
+  async "shows Halo beside everything it says"(page, check) {
+    /** The words that are visible, in a bubble and beside Halo's face. */
+    const said = (selector) => page.run((selector) => [...document.querySelectorAll(selector)]
+      .filter((element) => element.offsetParent && element.closest(".says")?.querySelector(":scope > .avatar")?.alt === "Halo" && element.closest(".bubble"))
+      .map((element) => element.textContent).join(" | "), selector);
+    await page.open({ scenario: "lesson answered" });
+    check("the question is in a bubble", await page.run(() => !!document.querySelector("main .ask > .mascot + .bubble h1")));
+    check("its reply", (await said(".turns p")).length > 0);
+    check("the challenge", (await said(".challenge h2")).length > 0);
+    check("the learner has a bubble and no face", await page.run(() => !!document.querySelector(".turns .you > .bubble") && !document.querySelector(".you .avatar")));
+    await page.open({ scenario: "lesson fixed" });
+    check("the fix result", (await said(".challenge h2")).includes("That works"));
+    await page.open({ scenario: "explaining" });
+    check("while it prepares", (await said(".topic-result p")).includes("Redis"));
+    await page.open({ scenario: "error: busy" });
+    check("when it cannot explain", (await said(".topic-result p")).length > 0);
+    await page.open({ scenario: "answer" });
+    check("an explanation", (await said(".topic-result .topic-answer")).includes("Redis"));
+    await page.run(() => preview.show({ chat: { ...preview.scenarios.answer.chat, study: {
+      replies: [{ question: "When should I not cache?", answer: "When it must be fresh." }],
+      quiz: { question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone." },
+    } } }));
+    check("a follow-up answer", (await said(".topic-study .topic-answer")).includes("must be fresh"));
+    check("the learner's question", await shows(page, ".topic-study .you .bubble", "When should I not cache?"));
+    check("a quiz question and no verdict yet", (await said(".topic-study b, .topic-study .bubble > p:not(.topic-answer)")) === "What if it expires?");
+    await page.run(() => document.querySelector("[data-focus=chat-option-1]").click());
+    check("a verdict", (await said(".topic-study .bubble > p:not(.topic-answer)")).includes("The correct answer is"));
+    const study = (study) => page.run((study) => preview.show({ chat: { ...preview.scenarios.answer.chat, study } }), study);
+    await study({ replies: [], pending: true });
+    check("while it thinks", (await said(".topic-study p")).includes("Thinking"));
+    await study({ replies: [], problem: { kind: "question", reason: "key" } });
+    check("when it cannot answer", (await said(".topic-study p")).length > 0);
+    check("the key button is outside the bubble", await page.run(() => !!document.querySelector("[data-focus=chat-study-key]").offsetParent && !document.querySelector(".bubble [data-focus=chat-study-key]")));
+    await study({ replies: [] });
+    check("no empty bubble", await page.run(() => [...document.querySelectorAll(".topic-study .bubble")].every((bubble) => !bubble.offsetParent)));
+  },
+
+  async "brings a quiz verdict into view"(page, check) {
+    for (const height of [600, 900]) {
+      await page.open({ scenario: "answer", height });
+      await page.run(() => preview.show({ chat: { ...preview.scenarios.answer.chat, study: { replies: [], quiz: {
+        question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone.",
+      } } } }));
+      await page.run(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await page.run(() => document.querySelector("[data-focus=chat-option-1]").click());
+      check(`${height}px tall`, await page.run(() => {
+        const verdict = [...document.querySelectorAll(".topic-study .says")].find((message) => message.textContent.includes("The correct answer is")).getBoundingClientRect();
+        const panel = document.querySelector(".topics").getBoundingClientRect();
+        return verdict.top >= panel.top && verdict.bottom <= panel.bottom + 1;
+      }));
     }
   },
 
