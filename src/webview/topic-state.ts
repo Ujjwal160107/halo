@@ -1,4 +1,5 @@
-import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure } from "../shared/view";
+import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure, TopicStudyView } from "../shared/view";
+import type { Strings } from "./strings";
 
 export type { ChatSummary, ChatState };
 export type TopicAction = Extract<FromView, { type: "hearTopic" | "stopTopic" | "askTopic" | "quizTopic" | "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "enableTopics" | "connect" | "connectCodex" | "example" | "raceExample" }>;
@@ -28,6 +29,12 @@ function requestIn({ topic, answer, error }: Ready): Request | undefined {
   if (!topic) return undefined;
   if (answer) return { topic, status: "answered", answer };
   return error ? { topic, status: "failed", error } : { topic, status: "waiting" };
+}
+
+/** Why the last question, quiz or clip did not work. */
+export function studyProblem({ failure, voiceFailure }: TopicStudyView, { errors, playbackError }: Strings["topics"]): string | undefined {
+  if (failure) return errors[failure];
+  return voiceFailure && (voiceFailure === "rejected" ? playbackError : errors[voiceFailure]);
 }
 
 export const SOURCES: Record<ChatSource, string> = { codex: "Codex", claude: "Claude Code" };

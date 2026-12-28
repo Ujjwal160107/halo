@@ -35,7 +35,7 @@ export class TopicStudy {
     if (this.view.pending || !this.current()) return;
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
-    this.view.failure = undefined;
+    this.view.failure = this.view.voiceFailure = undefined;
     this.view.pending = question === undefined ? "quiz" : "question";
     this.publish();
     let speak = false;

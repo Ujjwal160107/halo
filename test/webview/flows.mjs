@@ -677,6 +677,31 @@ export const FLOWS = {
     check("and again for another one", !(await isOpen()));
   },
 
+  async "starts each explanation with a fresh quiz and question box"(page, check) {
+    await page.open({ scenario: "answer" });
+    await click(page, "[data-focus=chat-quiz]");
+    await click(page, "[data-focus=chat-option-0]");
+    await page.run(() => (document.querySelector("[data-focus=chat-question]").value = "half a question"));
+    await page.run(() => preview.show({ language: "hindi" }));
+    check("a new language keeps the choice and the draft", await page.run(() =>
+      !!document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === "half a question"));
+    await page.run(() => {
+      const { chat } = preview.state();
+      preview.show({ chat: { ...chat, answer: "Another explanation." } });
+    });
+    check("a new explanation keeps neither", await page.run(() =>
+      !document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === ""));
+    await page.run(() => preview.show({ chat: { ...preview.state().chat, answer: undefined } }));
+    check("nothing to study without an explanation", await page.run(() => !document.querySelector(".topic-study").offsetParent));
+  },
+
+  async "names the line in the middle of a sentence"(page, check) {
+    for (const [language, words] of [["english", "orders.ts, line 14"], ["hinglish", "orders.ts, line 14"], ["hindi", "orders.ts, लाइन 14"]]) {
+      await page.open({ scenario: "lesson", language });
+      check(language, (await page.run(() => document.querySelector("[data-focus=code]").textContent)) === words);
+    }
+  },
+
   async "says a topic's quiz and replies once, and offers a key"(page, check) {
     await page.open({ scenario: "answer" });
     await listen(page);

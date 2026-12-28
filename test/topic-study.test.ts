@@ -82,3 +82,13 @@ it("checks permission again before a voice retry and drops the superseded clip",
   expect(send).toHaveBeenCalledTimes(1);
   expect(play).not.toHaveBeenCalled();
 });
+
+it("drops an old voice error once the learner asks something else", async () => {
+  const { study, speak } = setup();
+  speak.mockRejectedValueOnce(new Error("busy"));
+  await study.listen(0);
+  expect(study.view.voiceFailure).toBeDefined();
+  await study.request("Why expire it?");
+  expect(study.view.replies).toHaveLength(1);
+  expect(study.view.voiceFailure).toBeUndefined();
+});

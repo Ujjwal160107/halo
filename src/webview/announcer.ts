@@ -1,8 +1,7 @@
 import type { LessonView, ViewState } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS } from "./strings";
-import { requestOf, type Request } from "./topic-state";
-import { studyProblem } from "./topic-study";
+import { requestOf, studyProblem, type Request } from "./topic-state";
 
 export type Challenge = NonNullable<LessonView["challenge"]>;
 
