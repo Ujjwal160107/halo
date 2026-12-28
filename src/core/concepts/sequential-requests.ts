@@ -112,19 +112,19 @@ export const sequentialRequests: Concept = {
       picture: {
         kind: "calls",
         rows: finding.calls,
-        unit: { hinglish: "waits, one after another", hindi: "बार इंतज़ार, एक के बाद एक", english: "waits, one after another" }[language],
+        unit: { hinglish: "baar wait, ek ke baad ek", hindi: "बार इंतज़ार, एक के बाद एक", english: "waits, one after another" }[language],
         items,
         sampleSize: SAMPLE,
       },
       notes: finding.calls.map((c) => ({
         line: c.line,
-        text: { hinglish: `waits for every ${item}`, hindi: `हर ${item} के लिए रुकता है`, english: `waits for every ${item}` }[language],
+        text: { hinglish: `har ${item} ke liye rukta hai`, hindi: `हर ${item} के लिए रुकता है`, english: `waits for every ${item}` }[language],
         strong: true,
       })),
       challenge: {
         hinglish: {
           title: "Ab tum try karo: sab requests ek saath bhejo.",
-          goal: "Goal: 1 wait",
+          goal: "Goal: sirf 1 wait",
           fixed: "Ho gaya! Ab requests line mein khadi nahi rehtin.",
           stillThere: "await abhi bhi loop ke andar hai. Pehle saare promises bana lo, phir ek saath wait karo.",
           removed: "Ab koi request ja hi nahi rahi. Requests rakho, bas wait karne ka tareeka badlo.",
