@@ -261,12 +261,12 @@ exports[`loop > still teaches the same lesson in hinglish 1`] = `
     {
       "line": 6,
       "strong": false,
-      "text": "runs once",
+      "text": "ek baar chalta hai",
     },
     {
       "line": 14,
       "strong": true,
-      "text": "runs for every order",
+      "text": "har order ke liye chalta hai",
     },
   ],
   "numeric": {
@@ -471,7 +471,7 @@ exports[`one query > still teaches the same lesson in hinglish 1`] = `
     {
       "line": 1,
       "strong": true,
-      "text": "runs for every id",
+      "text": "har id ke liye chalta hai",
     },
   ],
   "numeric": {
@@ -579,7 +579,7 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
 {
   "challenge": {
     "fixed": "Ho gaya! Ab requests line mein khadi nahi rehtin.",
-    "goal": "Goal: 1 wait",
+    "goal": "Goal: sirf 1 wait",
     "removed": "Ab koi request ja hi nahi rahi. Requests rakho, bas wait karne ka tareeka badlo.",
     "stillThere": "await abhi bhi loop ke andar hai. Pehle saare promises bana lo, phir ek saath wait karo.",
     "title": "Ab tum try karo: sab requests ek saath bhejo.",
@@ -598,7 +598,7 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
     {
       "line": 4,
       "strong": true,
-      "text": "waits for every shop",
+      "text": "har shop ke liye rukta hai",
     },
   ],
   "numeric": {
@@ -635,7 +635,7 @@ exports[`requests > still teaches the same lesson in hinglish 1`] = `
       },
     ],
     "sampleSize": 100,
-    "unit": "waits, one after another",
+    "unit": "baar wait, ek ke baad ek",
   },
   "question": {
     "speech": "एक request 200 milliseconds लेती है। 100 shops के लिए कितने seconds लगेंगे?",
@@ -690,7 +690,7 @@ exports[`sql > still teaches the same lesson in hinglish 1`] = `
 {
   "challenge": {
     "fixed": "Ho gaya! Ab user kuch bhi likhe, woh sirf data rahega.",
-    "goal": "Goal: value as a parameter",
+    "goal": "Goal: value ko parameter ki tarah bhejo",
     "removed": "Query hi hat gayi. Query rakho, bas value alag se bhejo.",
     "stillThere": "Value abhi bhi SQL text ke andar jud rahi hai. Query mein placeholder rakho aur value alag se do.",
     "title": "Ab tum try karo: value ko SQL se alag bhejo.",
@@ -711,7 +711,7 @@ exports[`sql > still teaches the same lesson in hinglish 1`] = `
     {
       "line": 5,
       "strong": true,
-      "text": "user text becomes SQL",
+      "text": "user ka text SQL ban jaata hai",
     },
   ],
   "picture": {
@@ -866,7 +866,7 @@ exports[`swallowed error > still teaches the same lesson in hinglish 1`] = `
 {
   "challenge": {
     "fixed": "Ho gaya! Ab kuch toota toh pata chalega.",
-    "goal": "Goal: failure is visible",
+    "goal": "Goal: caller ko error dikhe",
     "removed": "Function hi hat gaya. Use wapas lao aur error handle karo.",
     "stillThere": "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
     "title": "Ab tum try karo: error ko chhupne mat do.",
@@ -885,7 +885,7 @@ exports[`swallowed error > still teaches the same lesson in hinglish 1`] = `
     {
       "line": 6,
       "strong": true,
-      "text": "error disappears here",
+      "text": "error yahin gayab ho jaata hai",
     },
   ],
   "picture": {
@@ -958,7 +958,7 @@ exports[`swallowed error outside a function > still teaches the same lesson in h
 {
   "challenge": {
     "fixed": "Ho gaya! Ab kuch toota toh pata chalega.",
-    "goal": "Goal: failure is visible",
+    "goal": "Goal: caller ko error dikhe",
     "removed": "Function hi hat gaya. Use wapas lao aur error handle karo.",
     "stillThere": "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
     "title": "Ab tum try karo: error ko chhupne mat do.",
@@ -977,7 +977,7 @@ exports[`swallowed error outside a function > still teaches the same lesson in h
     {
       "line": 1,
       "strong": true,
-      "text": "error disappears here",
+      "text": "error yahin gayab ho jaata hai",
     },
   ],
   "picture": {

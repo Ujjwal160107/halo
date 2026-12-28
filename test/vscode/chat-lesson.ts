@@ -92,6 +92,24 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     await halo.send({ type: "speakReplies", on: false });
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
+
+    // Hiding the sidebar for a moment keeps the explanation, the quiz and the answers.
+    const replies = chat()!.study!.replies.length;
+    await vscode.commands.executeCommand("workbench.action.closeSidebar");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await vscode.commands.executeCommand("halo.panel.focus");
+    await until("the lesson after the sidebar was hidden", () => chat()?.answer === answer);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(chat()!.answer, answer);
+    assert.equal(chat()!.study!.replies.length, replies);
+    assert.equal(chat()!.study!.quiz?.correct, 0);
+
+    // Asking for the other agent's chats still works from a hidden sidebar.
+    await vscode.commands.executeCommand("workbench.action.closeSidebar");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await vscode.commands.executeCommand("halo.learnFromCodex");
+    await until("the Codex chats instead of the open explanation", () => !chat()?.answer);
+
     assert.ok(service.calls.every((c) => c.key === undefined), "free access holds no key to send");
 
     // Their own key comes first, and goes straight to Sarvam.

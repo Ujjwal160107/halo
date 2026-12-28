@@ -82,7 +82,7 @@ describe("without a key", () => {
     expect(t.state.lesson!.picture).toBeDefined();
     expect(t.state.lesson!.picture).not.toHaveProperty("originalRows");
     expect(t.state.lesson!.status).toBe("understood");
-    expect(t.log.notes.map((n) => n.text)).toEqual(["runs once", "runs for every order"]);
+    expect(t.log.notes.map((n) => n.text)).toEqual(["ek baar chalta hai", "har order ke liye chalta hai"]);
     expect(t.progress["n-plus-one"]!.status).toBe("understood");
 
     await t.session.openSandbox();

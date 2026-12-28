@@ -106,8 +106,8 @@ export const nPlusOne: Concept = {
       notes: finding.calls.map((c) => ({
         line: c.line,
         text: (c.repeats
-          ? { hinglish: `runs for every ${item}`, hindi: `हर ${item} के लिए चलता है`, english: `runs for every ${item}` }
-          : { hinglish: "runs once", hindi: "एक बार चलता है", english: "runs once" })[language],
+          ? { hinglish: `har ${item} ke liye chalta hai`, hindi: `हर ${item} के लिए चलता है`, english: `runs for every ${item}` }
+          : { hinglish: "ek baar chalta hai", hindi: "एक बार चलता है", english: "runs once" })[language],
         strong: c.repeats,
       })),
       challenge: {

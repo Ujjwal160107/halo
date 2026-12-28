@@ -142,13 +142,13 @@ export const sqlInjection: Concept = {
       picture: { kind: "query", caption: name, before, injected: HOSTILE, after },
       notes: [{
         line: finding.focus.line,
-        text: { hinglish: "user text becomes SQL", hindi: "user का text SQL बन जाता है", english: "user text becomes SQL" }[language],
+        text: { hinglish: "user ka text SQL ban jaata hai", hindi: "user का text SQL बन जाता है", english: "user text becomes SQL" }[language],
         strong: true,
       }],
       challenge: {
         hinglish: {
           title: "Ab tum try karo: value ko SQL se alag bhejo.",
-          goal: "Goal: value as a parameter",
+          goal: "Goal: value ko parameter ki tarah bhejo",
           fixed: "Ho gaya! Ab user kuch bhi likhe, woh sirf data rahega.",
           stillThere: "Value abhi bhi SQL text ke andar jud rahi hai. Query mein placeholder rakho aur value alag se do.",
           removed: "Query hi hat gayi. Query rakho, bas value alag se bhejo.",

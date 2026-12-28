@@ -62,13 +62,13 @@ export const swallowedError: Concept = {
       picture: finding.errorPath && { kind: "path", ...finding.errorPath },
       notes: [{
         line: finding.focus.line,
-        text: { hinglish: "error disappears here", hindi: "error यहीं गायब हो जाता है", english: "error disappears here" }[language],
+        text: { hinglish: "error yahin gayab ho jaata hai", hindi: "error यहीं गायब हो जाता है", english: "error disappears here" }[language],
         strong: true,
       }],
       challenge: {
         hinglish: {
           title: "Ab tum try karo: error ko chhupne mat do.",
-          goal: "Goal: failure is visible",
+          goal: "Goal: caller ko error dikhe",
           fixed: "Ho gaya! Ab kuch toota toh pata chalega.",
           stillThere: "catch abhi bhi khaali hai. Error ko aage throw karo, ya caller ko batao.",
           removed: "Function hi hat gaya. Use wapas lao aur error handle karo.",
