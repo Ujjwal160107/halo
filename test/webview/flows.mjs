@@ -696,6 +696,66 @@ export const FLOWS = {
     check("and again for another one", !(await isOpen()));
   },
 
+  async "starts each explanation with a fresh quiz and question box"(page, check) {
+    await page.open({ scenario: "answer" });
+    await click(page, "[data-focus=chat-quiz]");
+    await click(page, "[data-focus=chat-option-0]");
+    await page.run(() => (document.querySelector("[data-focus=chat-question]").value = "half a question"));
+    await page.run(() => preview.show({ language: "hindi" }));
+    check("quiz feedback switches to Hindi", await shows(page, ".topic-study", "बिल्कुल सही।"));
+    check("a new language keeps the choice and the draft", await page.run(() =>
+      !!document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === "half a question"));
+    await page.run(() => {
+      const { chat } = preview.state();
+      preview.show({ chat: { ...chat, answer: "Another explanation." } });
+    });
+    check("a new explanation keeps neither", await page.run(() =>
+      !document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === ""));
+    await page.run(() => preview.show({ chat: { ...preview.state().chat, answer: undefined } }));
+    check("nothing to study without an explanation", await page.run(() => !document.querySelector(".topic-study").offsetParent));
+  },
+
+  async "shows and announces only the latest study problem"(page, check) {
+    await page.open({ scenario: "answer" });
+    await listen(page);
+    const study = (change) => page.run((change) => {
+      preview.show({ chat: { ...preview.state().chat, study: { replies: [], ...change } } });
+    }, change);
+    const notice = () => page.run(() => document.querySelector(".topic-study > p.label").textContent);
+    await study({ problem: { kind: "question", reason: "rejected" } });
+    check("the question failed", (await notice()).includes("could not verify"));
+    await study({ loadingVoice: 0 });
+    check("the question error clears as the clip loads", (await notice()) === "");
+    await study({ problem: { kind: "voice", reason: "rejected" } });
+    const playback = await notice();
+    check("the voice failure replaces the question error", playback.startsWith("Playback failed"));
+    await page.run(() => preview.show(structuredClone(preview.state())));
+    const heard = await said(page);
+    check("both errors are spoken once, in order", heard.length === 2 && heard[0].includes("could not verify") && heard[1] === playback);
+    await study({});
+    check("a successful retry leaves no error", (await notice()) === "");
+  },
+
+  async "talks about free access under a topic too"(page, check) {
+    await page.open({ scenario: "answer" });
+    const study = (freeAccess) => page.run((freeAccess) => {
+      const { chat } = preview.state();
+      preview.show({ freeAccess, chat: { ...chat, study: { replies: [], problem: { kind: "question", reason: "credits" } } } });
+    }, freeAccess);
+    await study("on");
+    check("free lessons are used up", await shows(page, ".topic-study", "Today's free lessons are used up"));
+    check("and offers their own key", await shows(page, "[data-focus=chat-study-key]", "Add your own key"));
+    await study(undefined);
+    check("with a key it is about credits", await shows(page, ".topic-study", "Your Sarvam credits have run out"));
+  },
+
+  async "names the line in the middle of a sentence"(page, check) {
+    for (const [language, words] of [["english", "orders.ts, line 14"], ["hinglish", "orders.ts, line 14"], ["hindi", "orders.ts, लाइन 14"]]) {
+      await page.open({ scenario: "lesson", language });
+      check(language, (await page.run(() => document.querySelector("[data-focus=code]").textContent)) === words);
+    }
+  },
+
   async "says a topic's quiz and replies once, and offers a key"(page, check) {
     await page.open({ scenario: "answer" });
     await listen(page);
@@ -707,18 +767,18 @@ export const FLOWS = {
     check("the question, then how it went", heard.length === 2 && heard[0].startsWith("What if") && heard[1].startsWith("Correct"));
     const study = (change) => page.run((change) => {
       const { chat } = preview.state();
-      preview.show({ chat: { ...chat, study: { ...chat.study, ...change } } });
+      preview.show({ chat: { ...chat, study: { ...chat.study, loadingVoice: undefined, ...change } } });
     }, change);
     await study({ loadingVoice: 0 });
-    await study({ loadingVoice: undefined });
+    await study({});
     check("not again when only the voice changes", (await said(page)).length === 2);
     check("the choice is still marked", await shows(page, ".topic-study [aria-pressed=true]", ""));
     check("no live region inside the study", await page.run(() => !document.querySelector(".topic-study [role=status], .topic-study [aria-live]")));
-    for (const failure of ["credits", "key"]) {
-      await study({ failure });
-      check(`a key can be replaced after: ${failure}`, await shows(page, "[data-focus=chat-study-key]", "Replace key"));
+    for (const problem of [{ kind: "quiz", reason: "credits" }, { kind: "voice", reason: "key" }]) {
+      await study({ problem });
+      check(`a key can be replaced after: ${problem.reason}`, await shows(page, "[data-focus=chat-study-key]", "Replace key"));
     }
-    await study({ failure: "busy" });
+    await study({ problem: { kind: "voice", reason: "busy" } });
     check("but not when Sarvam is busy", await page.run(() => !document.querySelector("[data-focus=chat-study-key]")));
   },
 

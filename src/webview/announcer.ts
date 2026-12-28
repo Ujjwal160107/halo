@@ -1,8 +1,7 @@
 import type { LessonView, ViewState } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS, stringsFor } from "./strings";
-import { requestOf, type Request } from "./topic-state";
-import { studyProblem } from "./topic-study";
+import { requestOf, studyProblem, type Request } from "./topic-state";
 
 export type Challenge = NonNullable<LessonView["challenge"]>;
 
@@ -44,12 +43,13 @@ const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study
 function studyNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const [study, old] = [studyIn(now), studyIn(before)];
   const { busy, topics } = stringsFor(now);
-  if (study.pending) return study.pending === old.pending ? [] : [busy.thinking];
-  const failed = study.failure !== old.failure || study.voiceFailure !== old.voiceFailure || !!old.pending;
+  if (study.pending && study.pending !== old.pending) return [busy.thinking];
+  const { problem } = study;
+  const failed = problem && (problem.kind !== old.problem?.kind || problem.reason !== old.problem.reason);
   return [
     ...study.replies.slice(old.replies.length).map(({ answer }) => answer),
     study.quiz?.question === old.quiz?.question ? undefined : study.quiz?.question,
-    failed ? studyProblem(study, topics) : undefined,
+    failed ? studyProblem(problem, topics) : undefined,
   ];
 }
 

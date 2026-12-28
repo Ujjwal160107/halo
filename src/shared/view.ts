@@ -183,13 +183,14 @@ export type TopicFinding = "ai" | "checking" | "off" | "no-key" | "none" | "filt
 /** How much of a chat may go to Sarvam at once. The learner agrees to this number, so a change asks them again. */
 export const EXCERPT_LIMIT = 3000;
 
+type StudyRequest = "quiz" | "question";
+
 export interface TopicStudyView {
   replies: { question: string; answer: string }[];
   quiz?: { question: string; options: string[]; correct: number; reason: string };
-  pending?: "quiz" | "question";
+  pending?: StudyRequest;
   loadingVoice?: number;
-  failure?: SarvamFailure;
-  voiceFailure?: SarvamFailure;
+  problem?: { kind: StudyRequest | "voice"; reason: SarvamFailure };
 }
 export type ChatView =
   | { status: "restricted" | "loading" | "empty" | "failed" }

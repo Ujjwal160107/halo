@@ -80,6 +80,8 @@ export async function run(): Promise<void> {
   await until("the fix to be accepted", () => lesson()!.challenge!.status === "fixed");
   assert.equal(await readFile(join(root, "src/orders.ts"), "utf8"), orders, "the project must not change");
 
+  // VS Code can hand back older progress for a moment after a save.
+  await new Promise((resolve) => setTimeout(resolve, 150));
   await leave(halo);
   assert.equal(lesson(), undefined);
   assert.deepEqual(halo.state()!.progress, [{ title: "N+1 query", status: "practised" }]);

@@ -7,6 +7,7 @@ const base: ViewState = { language: "english", hasKey: true, speakReplies: true,
 const inLesson = (change: Partial<LessonView> = {}): ViewState => ({ ...base, lesson: { ...answered, ...change } });
 const asking: ViewState = { ...base, chat: { ...ready, topic: "Redis" } };
 const explained: ViewState = { ...base, chat: { ...ready, topic: "Redis", answer: "It keeps data in memory." } };
+const studying = (study: TopicStudyView): ViewState => ({ ...base, chat: { ...ready, topic: "Redis", answer: "It keeps data in memory.", study } });
 const studyOf = ({ chat }: ViewState) => (chat as { study: TopicStudyView }).study;
 
 describe("what a screen reader is told", () => {
@@ -24,7 +25,6 @@ describe("what a screen reader is told", () => {
   });
 
   it("covers questions and the quiz on a topic, once each", () => {
-    const studying = (study: TopicStudyView): ViewState => ({ ...base, chat: { ...ready, topic: "Redis", answer: "It keeps data in memory.", study } });
     const quiet = studying({ replies: [] });
     const waiting = studying({ replies: [], pending: "question" });
     const replied = studying({ replies: [{ question: "Why?", answer: "Memory is fast." }] });
@@ -33,9 +33,21 @@ describe("what a screen reader is told", () => {
     expect(newsIn(waiting, replied)).toBe("Memory is fast.");
     expect(newsIn(replied, studying({ ...studyOf(replied), loadingVoice: 0 }))).toBe("");
     expect(newsIn(quiet, studying({ replies: [], quiz }))).toBe("What if it expires?");
-    const failed = studying({ replies: [], failure: "busy" });
+    const failed = studying({ replies: [], problem: { kind: "question", reason: "busy" } });
     expect(newsIn(waiting, failed)).toContain("busy");
     expect(newsIn(failed, { ...failed })).toBe("");
+  });
+
+  it("announces a new playback failure once, even if the question was rejected too", () => {
+    const question = studying({ replies: [], problem: { kind: "question", reason: "rejected" } });
+    const voice = studying({ replies: [], problem: { kind: "voice", reason: "rejected" } });
+    expect(newsIn(explained, question)).toContain("could not verify");
+    expect(newsIn(question, voice)).toContain("Playback failed");
+    expect(newsIn(voice, structuredClone(voice))).toBe("");
+    expect(newsIn(voice, { ...voice, language: "hindi" })).toBe("");
+    const retry = studying({ replies: [], loadingVoice: 0 });
+    expect(newsIn(voice, retry)).toBe("");
+    expect(newsIn(retry, voice)).toContain("Playback failed");
   });
 
   it("is only Halo's side of a lesson", () => {
