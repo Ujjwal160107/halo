@@ -104,6 +104,12 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(chat()!.study!.replies.length, replies);
     assert.equal(chat()!.study!.quiz?.correct, 0);
 
+    // Asking for the other agent's chats still works from a hidden sidebar.
+    await vscode.commands.executeCommand("workbench.action.closeSidebar");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await vscode.commands.executeCommand("halo.learnFromCodex");
+    await until("the Codex chats instead of the open explanation", () => !chat()?.answer);
+
     assert.ok(service.calls.every((c) => c.key === undefined), "free access holds no key to send");
 
     // Their own key comes first, and goes straight to Sarvam.

@@ -188,7 +188,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
     if (study && chat) publishChat(chat);
     void offerTopics();
-    void refreshChats(requestedSource, !!study);
+    void refreshChats(requestedSource, !!study && !requestedSource);
   }
 
   function link(source: ChatSource) {
