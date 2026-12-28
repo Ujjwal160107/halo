@@ -2,6 +2,7 @@ import { SarvamClient } from "../src/sarvam/client";
 import { expect, it, vi } from "vitest";
 import type { Sarvam } from "../src/app/mentor";
 import { selectDefault, TopicPicker } from "../src/extension/topic-picker";
+import { lessonReply, lessonShown } from "./topic-lesson";
 import type { ChatSummary, ChatView } from "../src/shared/view";
 
 const chats: ChatSummary[] = [
@@ -13,7 +14,7 @@ const result = { chats, suggested: undefined };
 
 it("prefers a unique tab match, then provider recency, then project recency", () => {
   expect(selectDefault({ ...result, suggested: "codex/1" })).toMatchObject({ selected: "codex/1", match: "title" });
-  expect(selectDefault(result, { source: "claude", title: "unknown" })).toMatchObject({ selected: "claude/1", match: "recent" });
+  expect(selectDefault(result, { source: "claude", title: "unknown" })).toMatchObject({ selected: "claude/1", match: "unmatched" });
   expect(selectDefault(result)).toMatchObject({ selected: "codex/2", match: "recent" });
 });
 
@@ -33,8 +34,8 @@ it("does not scan in restricted mode and discards out-of-order results", async (
 });
 
 it("requires a valid selection and discards an answer after switching chats", async () => {
-  const chat = vi.fn(async () => "An explanation");
-  const client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
+  const chat = vi.fn(async () => lessonReply("An explanation"));
+  const client = { chat, write: chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   let last: ChatView | undefined;
   const picker = new TopicPicker("/project", () => true, () => client, () => "english", s => last = s, async () => result);
   await picker.refresh(true);
@@ -64,12 +65,12 @@ it("ends a timed-out request and lets the learner retry", async () => {
   client = undefined;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "key" }));
-  const chat = vi.fn().mockResolvedValueOnce(" ").mockResolvedValueOnce("An explanation");
-  client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
+  const chat = vi.fn().mockResolvedValueOnce(" ").mockResolvedValueOnce(" ").mockResolvedValueOnce(lessonReply("An explanation"));
+  client = { chat, write: chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "rejected" }));
   await ask();
-  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: "An explanation", error: undefined }));
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: lessonShown("An explanation"), error: undefined }));
 });
 
 function livePicker() {
@@ -79,7 +80,7 @@ function livePicker() {
   const publish = vi.fn();
   const options = { active: true, key: true };
   const picker = new TopicPicker("/p", () => true,
-    () => options.key ? { chat, choose } as unknown as Sarvam : undefined, () => "english", publish,
+    () => options.key ? { chat, write: chat, choose } as unknown as Sarvam : undefined, () => "english", publish,
     async (_, __, ___, ____, capture) => {
       samples.forEach((text, id) => capture?.set(id, text));
       return structuredClone(result);
@@ -87,32 +88,36 @@ function livePicker() {
   return { samples, chat, choose, picker, options, latest: () => publish.mock.calls.at(-1)![0] };
 }
 
-it("uses AI alone, reuses discovery and forgets the answer when the same topic changes", async () => {
+it("uses AI alone, reuses discovery and keeps the lesson open while the chat moves on", async () => {
   const { chat, choose, samples, picker, latest } = livePicker();
   await picker.refresh(true);
   expect(latest().chats[0].labels).toEqual(["Redis"]);
-  chat.mockResolvedValueOnce("The menu is cached. What if it changes?");
+  chat.mockResolvedValueOnce(lessonReply("The menu is cached. What if it changes?"));
   await picker.explain("codex/2", "Redis");
   expect(choose.mock.calls[0]![0].conversation).toBe(samples.get("codex/2"));
   await picker.refresh(true, undefined, undefined, true);
   expect(latest().answer).toContain("menu");
   expect(chat).toHaveBeenCalledTimes(2);
-  samples.set("codex/2", "Redis for receipts");
+  samples.set("codex/2", "JWT for receipts");
+  chat.mockResolvedValueOnce('["JWT"]');
   await picker.refresh(true, undefined, undefined, true);
   expect(chat).toHaveBeenCalledTimes(3);
-  expect(latest().answer).toBeUndefined();
+  expect(latest().answer).toContain("menu");
+  expect(latest().chats[0].labels).toEqual(["Redis", "JWT"]);
   expect(JSON.stringify(chat.mock.calls)).not.toContain("carts");
+  await picker.select("claude/1");
+  expect(latest().answer).toBeUndefined();
 });
 
 it("uses only the new chat after a switch and stops checking the superseded draft", async () => {
   const { chat, choose, picker, latest } = livePicker();
   await picker.refresh(true);
-  chat.mockResolvedValueOnce("What if the menu changes?");
+  chat.mockResolvedValueOnce(lessonReply("What if the menu changes?"));
   const old = picker.explain("codex/2", "Redis");
   await picker.select("claude/1");
   await old;
   expect(choose).not.toHaveBeenCalled();
-  chat.mockResolvedValueOnce("The cart uses Redis. What if Redis fails?");
+  chat.mockResolvedValueOnce(lessonReply("The cart uses Redis. What if Redis fails?"));
   await picker.explain("claude/1", "Redis");
   expect(choose.mock.calls[0]![0].conversation).toBe("Redis for carts");
   expect(latest().answer).toContain("cart");
@@ -121,16 +126,16 @@ it("uses only the new chat after a switch and stops checking the superseded draf
 it("uses local keywords on discovery failure and a general explanation for empty excerpts", async () => {
   const { chat, choose, samples, picker, latest } = livePicker();
   chat.mockRejectedValueOnce(Error("offline"));
-  await picker.refresh(true);
+  await picker.refresh(true, undefined, undefined, true);
   expect(latest().chats[0].labels).toEqual(["OAuth"]);
-  await picker.refresh(true);
+  await picker.refresh(true, undefined, undefined, true);
   expect(chat).toHaveBeenCalledTimes(1);
   samples.clear();
   await picker.refresh(true);
-  chat.mockResolvedValueOnce("An explanation");
+  chat.mockResolvedValueOnce(lessonReply("An explanation"));
   await picker.explain("codex/2", "OAuth");
-  expect(choose.mock.calls[0]![0]).not.toHaveProperty("conversation");
-  expect(latest().answer).toBe("An explanation");
+  expect(choose.mock.calls[0]![0].conversation).toBeUndefined();
+  expect(latest().answer).toBe(lessonShown("An explanation"));
 });
 
 it("does no remote discovery without a key, while hidden or without trust", async () => {
@@ -147,7 +152,7 @@ it("does no remote discovery without a key, while hidden or without trust", asyn
 
 it("drops a grounded answer when consent is disabled even if the local label is identical", async () => {
   const { chat, picker, latest, options } = livePicker();
-  chat.mockResolvedValueOnce('["OAuth"]').mockResolvedValueOnce("OAuth for menus. What if access expires?");
+  chat.mockResolvedValueOnce('["OAuth"]').mockResolvedValueOnce(lessonReply("OAuth for menus. What if access expires?"));
   await picker.refresh(true);
   await picker.explain("codex/2", "OAuth");
   expect(latest().answer).toContain("menus");
@@ -156,4 +161,73 @@ it("drops a grounded answer when consent is disabled even if the local label is 
   await picker.refresh(true);
   expect(latest().answer).toBeUndefined();
   expect(chat).toHaveBeenCalledTimes(2);
+});
+
+it("reports the discovery failure until an explicit retry succeeds", async () => {
+  const { picker, chat, latest } = livePicker();
+  chat.mockRejectedValueOnce(Error("temporary"));
+  await picker.refresh(true);
+  expect(latest().finding).toBe("rejected");
+  await picker.refresh(true, undefined, undefined, true);
+  expect(chat).toHaveBeenCalledTimes(1);
+  await picker.refresh(true);
+  expect(latest().finding).toBe("ai");
+  expect(chat).toHaveBeenCalledTimes(2);
+});
+
+it("publishes local labels first and ignores slow discovery after a new message", async () => {
+  const { picker, chat, latest, samples } = livePicker();
+  let finish!: (text: string) => void;
+  chat.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce('["JWT"]');
+  const old = picker.refresh(true);
+  await vi.waitFor(() => expect(latest().finding).toBe("checking"));
+  samples.set("codex/2", "JWT validation");
+  await picker.refresh(true, undefined, undefined, true);
+  finish('["Redis"]');
+  await old;
+  expect(latest().chats[0].labels).toEqual(["JWT"]);
+  expect(latest().finding).toBe("ai");
+});
+
+it("keeps a matched chat when returning to code and distinguishes disconnected Claude", async () => {
+  const publish = vi.fn();
+  const picker = new TopicPicker("/p", () => false, () => undefined, () => "english", publish,
+    async () => ({ ...result, chats: chats.filter(c => c.source === "codex") }));
+  await picker.refresh(true, { source: "codex", title: "", session: "1" });
+  await picker.refresh(true, undefined, undefined, true);
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ selected: "codex/1", match: "last", finding: "no-key" }));
+  await picker.refresh(true, { source: "claude", title: "Unavailable" }, undefined, true);
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ match: "disconnected" }));
+});
+
+it("keeps a chosen explanation when focus moves from its tab to code", async () => {
+  const { picker, chat, latest } = livePicker();
+  const focus = { source: "codex" as const, title: "", session: "2" };
+  await picker.refresh(true, focus);
+  chat.mockResolvedValueOnce(lessonReply("A menu can have cached prices."));
+  await picker.explain("codex/2", "Redis");
+  await picker.refresh(true, undefined, undefined, true);
+  expect(latest()).toMatchObject({ selected: "codex/2", match: "last", answer: lessonShown("A menu can have cached prices.") });
+});
+
+it("preserves pending work and the mounted study across refreshes with only metadata changes", async () => {
+  const { picker, chat, latest, samples } = livePicker();
+  await picker.refresh(true);
+  let resolve!: (value: string) => void;
+  chat.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  const pending = picker.explain("codex/2", "Redis");
+  latest().chats[0].modified = 999;
+  await picker.refresh(true, undefined, undefined, true);
+  expect(latest().topic).toBe("Redis");
+  resolve(lessonReply("Cache the menu."));
+  await pending;
+  expect(latest().answer).toBe(lessonShown("Cache the menu."));
+  latest().chats[0].modified = 1000;
+  await picker.refresh(true);
+  expect(latest().answer).toBe(lessonShown("Cache the menu."));
+  expect(latest().chats[0].modified).toBe(3);
+  expect(chat).toHaveBeenCalledTimes(2);
+  samples.set("codex/2", "Redis for something different");
+  await picker.refresh(true);
+  expect(latest().answer).toBe(lessonShown("Cache the menu."));
 });

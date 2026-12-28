@@ -1,10 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { excerpt, extractTopics } from "../src/app/chat-topics";
+import { excerpt, prose } from "../src/app/chat-turns";
+import { extractTopics } from "../src/app/chat-topics";
 import type { Sarvam } from "../src/app/mentor";
 import { addHooks, parseEvent, removeHooks } from "../src/extension/claude-hooks";
 import { ancestry } from "../src/extension/terminal";
 import { TopicPicker } from "../src/extension/topic-picker";
+import { lessonReply, lessonShown } from "./topic-lesson";
 import type { ChatView } from "../src/shared/view";
 
 it("keeps existing Codex hooks and handles multi-file patches, moves and deletes", () => {
@@ -25,15 +27,15 @@ it("maps a CLI through intermediate processes without matching sibling shells", 
 });
 
 it("removes sensitive lines before sending and rejects ungrounded model suggestions", async () => {
-  const text = excerpt(["API_KEY=abc123\nmail user@example.org\n```\ncode();\n```\nExplain Bloom filters"]);
-  expect(text).toBe("Explain Bloom filters");
+  const text = excerpt([{ who: "learner", text: prose("API_KEY=abc123\nmail user@example.org\n```\ncode();\n```\nExplain Bloom filters") }]);
+  expect(text).toBe("Learner: Explain Bloom filters");
   const chat = vi.fn(async () => '["Bloom filters","bloom filters","Imaginary","<tag>"]');
   expect(await extractTopics({ chat } as unknown as Sarvam, text)).toEqual(["Bloom filters"]);
 });
 
 it("discovers a previously unknown topic, caches it and uses it for a checked explanation", async () => {
-  const chat = vi.fn().mockResolvedValueOnce('["Bloom filters"]').mockResolvedValueOnce("A probabilistic data structure. Could it give a false positive?");
-  const client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
+  const chat = vi.fn().mockResolvedValueOnce('["Bloom filters"]').mockResolvedValueOnce(lessonReply("A probabilistic data structure. Could it give a false positive?"));
+  const client = { chat, write: chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   const publish = vi.fn<(state: ChatView) => void>();
   let enabled = false;
   const picker = new TopicPicker("/p", () => false, () => client, () => "english", publish,
@@ -48,7 +50,7 @@ it("discovers a previously unknown topic, caches it and uses it for a checked ex
   await picker.refresh(true, undefined, undefined, true);
   expect(chat).toHaveBeenCalledTimes(1);
   await picker.explain("codex/1", "Bloom filters");
-  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: "A probabilistic data structure. Could it give a false positive?" }));
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: lessonShown("A probabilistic data structure. Could it give a false positive?") }));
   expect(JSON.stringify(publish.mock.calls)).not.toContain("Explain Bloom filters");
 });
 

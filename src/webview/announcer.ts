@@ -2,6 +2,7 @@ import type { LessonView, ViewState } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS } from "./strings";
 import { requestOf, type Request } from "./topic-state";
+import { studyProblem } from "./topic-study";
 
 export type Challenge = NonNullable<LessonView["challenge"]>;
 
@@ -31,10 +32,25 @@ function lessonNews(before: ViewState, now: ViewState): (string | undefined)[] {
   return checked ? [...replies, resultOf(challenge, now.language)] : replies;
 }
 
-function topicNews(before: ViewState, now: ViewState): string[] {
+function topicNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const request = requestOf(now.chat);
-  if (!request || JSON.stringify(request) === JSON.stringify(requestOf(before.chat))) return [];
-  return [wordsFor(request, now.language)];
+  if (!request) return [];
+  return JSON.stringify(request) === JSON.stringify(requestOf(before.chat)) ? studyNews(before, now) : [wordsFor(request, now.language)];
+}
+
+const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study) || { replies: [] };
+
+/** The learner's own questions about a topic, and the quiz. */
+function studyNews(before: ViewState, now: ViewState): (string | undefined)[] {
+  const [study, old] = [studyIn(now), studyIn(before)];
+  const { busy, topics } = STRINGS[now.language];
+  if (study.pending) return study.pending === old.pending ? [] : [busy.thinking];
+  const failed = study.failure !== old.failure || study.voiceFailure !== old.voiceFailure || !!old.pending;
+  return [
+    ...study.replies.slice(old.replies.length).map(({ answer }) => answer),
+    study.quiz?.question === old.quiz?.question ? undefined : study.quiz?.question,
+    failed ? studyProblem(study, topics) : undefined,
+  ];
 }
 
 function wordsFor(request: Request, language: ViewState["language"]): string {

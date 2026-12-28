@@ -1,9 +1,11 @@
 import { isKeyProblem, type AgentStatus, type Language, type LessonView } from "../shared/view";
 import { h, icon, iconButton, setText, speech } from "./dom";
 import { exampleButton, exampleButtons } from "./examples";
+import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { STRINGS, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { createStudyControls } from "./topic-study";
 
 /*
  * The chat topic picker described in docs/CHAT-TOPICS.md.
@@ -32,7 +34,7 @@ export interface TopicList {
   nearest(): HTMLElement | undefined;
 }
 
-export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void): TopicList {
+export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void, say: (text: string) => void): TopicList {
   let view: TopicView;
   let strings: Strings;
   let open = false;
@@ -42,8 +44,9 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   const toggle = h("button", { type: "button", class: "topics-toggle", "aria-controls": "topics-body", "data-focus": "chat-toggle", onclick: flip });
   const head = h("div");
   const result = h("div", { class: "topic-result" });
+  const study = createStudyControls(send, say);
   const foot = h("div");
-  const body = h("div", { id: "topics-body", class: "topics-body" }, head, result, foot);
+  const body = h("div", { id: "topics-body", class: "topics-body" }, head, result, study.element, foot);
   const status = h("p", { class: "sr-only", role: "status" });
   const element = h("section", { class: "topics", hidden: true }, toggle, body, status);
 
@@ -80,13 +83,14 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // One that arrives by itself does not close what they are reading.
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
+    study.update(chat, strings);
     if (!screen) return;
 
     const topics = screen.kind === "topics" ? screen : undefined;
     const request = topics?.request;
     toggle.replaceChildren(icon("chevron"), h("span", {}, strings.topics.title), h("span", { class: "label" }, request?.topic ?? topics?.chat.labels.join(", ")));
     head.replaceChildren(...(screen.kind === "topics" ? renderTopics(screen) : renderUnavailable(screen.kind)));
-    foot.replaceChildren(...(topics && request?.status === "failed" ? [renderRetry(topics.chat.id, request)] : []), ...(lessonOpen ? [] : renderFoot(screen.kind)));
+    foot.replaceChildren(...(topics && request?.status === "failed" ? [renderRetry(topics.chat.id, request)] : []), ...(lessonOpen ? [] : renderFoot(screen)));
     const message = screen.kind === "topics" ? "" : strings.topics.unavailable[screen.kind].title;
     setText(status, message);
     showOpen();
@@ -115,7 +119,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     return body.hidden ? toggle : (body.querySelector<HTMLElement>('[aria-pressed="true"]') ?? body.querySelector<HTMLElement>("button, select") ?? undefined);
   };
 
-  const button = (style: string, name: "refresh" | "key" | "connect" | "connect-codex", action: TopicAction, label: string) =>
+  const button = (style: string, name: TopicControl, action: TopicAction, label: string) =>
     h("button", { type: "button", class: style, "data-focus": `chat-${name}`, onclick: () => send(action) }, label);
 
   function renderHeading(text: string, hint?: string): HTMLElement {
@@ -147,14 +151,19 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     );
   }
 
-  function renderTopics({ chat, chats, match, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
+  function renderTopics({ chat, chats, match, finding, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
     const waiting = request?.status === "waiting";
-    const why = match === "recent" ? `${strings.topics.match.recent}, ${chatTime(chat.modified)}` : strings.topics.match[match];
+    const mostRecent = match === "recent" || match === "unmatched" || match === "disconnected";
+    const why = mostRecent ? `${strings.topics.match[match]}, ${chatTime(chat.modified)}` : strings.topics.match[match];
+    const { noTopics } = strings.topics;
+    const empty = chat.labels.length === 0;
     return [
       renderSource(h("span", {}, h("b", {}, SOURCES[chat.source]), ` · ${why}`), false),
       chats.length > 1 && renderSwitcher(chat, chats),
-      renderHeading(strings.topics.question, view.hasKey ? undefined : strings.topics.needsKey),
-      h(
+      // Offered beside the reason for it, which a lesson does not hide. The foot then leaves it out.
+      match === "disconnected" && h("div", { class: "choices" }, button("link", "connect", { type: "connect" }, strings.connect)),
+      empty ? renderHeading(noTopics.title, noTopics.hint) : renderHeading(strings.topics.question, view.hasKey ? undefined : strings.topics.needsKey),
+      !empty && h(
         "ul",
         { class: "topic-choices", "aria-label": strings.topics.title },
         ...chat.labels.map((label, index) => {
@@ -179,7 +188,29 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
           );
         }),
       ),
+      ...renderFinding(finding, empty, request?.status === "failed"),
     ].filter((part): part is HTMLElement => !!part);
+  }
+
+  /** How the labels were found, and what would find better ones. A failed explanation brings its own buttons, so they are not doubled. */
+  function renderFinding(finding: Extract<Screen, { kind: "topics" }>["finding"], empty: boolean, explanationFailed: boolean): HTMLElement[] {
+    if (!finding || finding === "ai") return [];
+    if (finding === "no-key") return empty ? [
+      button("link", "finding-key", { type: "addKey" }, strings.addKey)] : [h("p", { class: "label" }, strings.topics.keywordsOnly)];
+    const { topics } = strings;
+    const reason = topics.finding[finding];
+    const words = finding === "off" ? [!empty && topics.keywordsOnly, reason] : [reason, !empty && finding !== "checking" && topics.showingKeywords];
+    const parts = [h("p", { class: "label" }, words.filter(Boolean).join(" "))];
+    const action = findingAction(finding, explanationFailed);
+    if (action) parts.push(h("div", { class: "choices" }, action));
+    return parts;
+  }
+
+  function findingAction(finding: keyof Strings["topics"]["finding"], explanationFailed: boolean): HTMLElement | undefined {
+    if (finding === "off") return button("link", "enable-topics", { type: "enableTopics" }, strings.topics.enableTopics);
+    if (finding === "checking" || finding === "none" || finding === "filtered" || explanationFailed) return undefined;
+    if (isKeyProblem(finding)) return button("link", "finding-key", { type: "addKey" }, view.hasKey ? strings.replaceKey : strings.addKey);
+    return button("link", "finding-retry", { type: "refreshChats" }, strings.topics.retry);
   }
 
   function renderSwitcher(current: ChatSummary, chats: ChatSummary[]): HTMLElement {
@@ -227,7 +258,9 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   /** With no chat to pick from, the example is the way in, so it gets the light. */
   const exampleFirst = (kind: Screen["kind"]) => kind === "restricted" || kind === "empty";
 
-  function renderFoot(kind: Screen["kind"]): HTMLElement[] {
+  function renderFoot(screen: Screen): HTMLElement[] {
+    const { kind } = screen;
+    const connectOffered = screen.kind === "topics" && screen.match === "disconnected";
     const working = strings.agent[view.agent];
     const canConnect = view.agent === "off" && kind !== "restricted";
     const examples = exampleFirst(kind) ? exampleButtons(strings, view.hasKey, send) : [exampleButton(strings, view.hasKey, send, "link")];
@@ -241,7 +274,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
           h(
             "div",
             { class: "choices" },
-            button("link", "connect", { type: "connect" }, strings.connect),
+            !connectOffered && button("link", "connect", { type: "connect" }, strings.connect),
             button("link", "connect-codex", { type: "connectCodex" }, strings.connectCodex),
           ),
         !view.hasKey && keyNote(strings, view.agent),

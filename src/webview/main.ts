@@ -25,8 +25,8 @@ const noticeText = h("p", { role: "status" });
 const noticeKey = h("button", { class: "link", "data-focus": "notice-key", onclick: send({ type: "addKey" }) });
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar(post, keepReplyInView, (name) => focus.moveTo(name));
-const topics = createTopicList(mascotUrl, post);
 const announcer = createAnnouncer();
+const topics = createTopicList(mascotUrl, post, announcer.say);
 const picture = createPicture(announcer.say);
 const focus = createFocusKeeper(nextControl);
 app.append(top, topics.element, main, notice, ...voice.elements, announcer.element);
@@ -82,6 +82,7 @@ function nextControl(name: FocusName, sameLesson: boolean): HTMLElement | undefi
   // "Skip" on a new lesson is not the button they pressed on the last one.
   if (control && (sameLesson || name !== "next")) return control;
   if (state.lesson && OPENS_A_LESSON.includes(name)) return voice.field();
+  if (name === "chat-quiz") return find("chat-option-0") ?? topics.nearest();
   if (name.startsWith("chat-")) return topics.nearest();
   if (state.activity !== "idle") return undefined;
   if (state.lesson) return name === "sandbox" && sameLesson ? find("next") : voice.field();

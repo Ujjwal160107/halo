@@ -64,13 +64,13 @@ The hooks report session start, file edits and turn completion. Codex lessons us
 
 After you add a key, Halo asks once per trusted local workspace whether to send short, redacted pieces of the selected chat to Sarvam. If you already have a key, it asks when you open the sidebar. Choosing **No** or closing the dialog keeps local keywords and general explanations. Halo remembers earlier choices too. Use **Halo: Enable Dynamic Topics** or **Halo: Disable Dynamic Topics** to change your choice.
 
-With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic to get an explanation and a prediction question about the discussion. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
+With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic for an explanation, a worked example and a tradeoff. Ask your own follow-up below the explanation or choose **Quick quiz** for two choices and feedback. **Listen** reads the explanation or a reply aloud and replays it after you stop. Turn off automatic speech in the header to read quietly. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
 
 For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
 
 ### Codex
 
-To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 100 recent local Codex session headers, then looks for topics in the last MiB of matching project chats. Select a topic for a Sarvam explanation. Chats stored exclusively on the ChatGPT website are outside this flow.
+To filter to Codex, run **Halo: Learn from Codex Chat**. This command works independently of Claude Code. It checks up to 500 recently written local session headers and reads up to ten matching chats. Tool-heavy chats may need up to 8 MiB of recent history. Select a topic for a Sarvam explanation. Chats stored exclusively on the ChatGPT website are outside this flow.
 
 ## Connect Claude Code
 
@@ -113,7 +113,7 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 |---|---|
 | Saaras v4 | Hears code-mixed answers, with your function names as key terms |
 | Prism | Judges answers given in your own words, and checks AI-written lessons against the code |
-| Token Factory (GLM 5.3) | Writes a lesson from what Claude Code just did |
+| Token Factory (GLM 5.3) | Writes a lesson from what your agent just did, and teaches the topics found in your chats |
 | Sarvam 105B | Writes questions and explanations from your code, and answers follow-up questions |
 | Transliterate | Shows spoken Hindi in Roman script when the model's own Roman text does not match |
 | Bulbul v4 Flash | Speaks |
@@ -124,7 +124,7 @@ For the seven built-in concepts, Halo finds the pattern locally and computes the
 
 - Without a key, nothing leaves your machine.
 - With a key, Halo sends Sarvam the function being discussed and your answers. In a workspace you have not trusted, it sends nothing until you answer or press a button. Secret filtering can miss sensitive content.
-- For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 1,200 filtered characters from the last four messages of the selected chat for discovery, explanation and checking. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
+- For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 3,000 filtered characters from the last four messages of the selected chat for discovery, explanation, follow-ups and checking. Questions you type, the explanation and up to three recent exchanges can go to Sarvam for follow-ups. Quizzes use the explanation, and playback sends the text to speak. Choosing a quiz answer stays local. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
 - The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.

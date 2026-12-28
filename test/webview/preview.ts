@@ -60,8 +60,8 @@ setInterval(() => state.activity === "listening" && post({ type: "level", level:
 
 /** The current chats with no topic picked. */
 function unasked(): typeof ready {
-  const { status, selected, match, chats } = state.chat?.status === "ready" ? state.chat : ready;
-  return { status, selected, match, chats };
+  const { status, selected, match, finding, chats } = state.chat?.status === "ready" ? state.chat : ready;
+  return { status, selected, match, finding, chats };
 }
 
 function receive(message: Message): void {
@@ -88,6 +88,22 @@ function receive(message: Message): void {
       return answers.cancel ? undefined : show({ lesson: { ...SCENARIOS.lesson!.lesson!, asked: true } });
     case "recall":
       return show({ lesson: { ...recalling, asked: true }, recall: undefined });
+    case "askTopic":
+    case "quizTopic": {
+      const chat = state.chat;
+      if (chat?.status !== "ready") return;
+      const study = chat.study ?? { replies: [] };
+      if (message.type === "askTopic") return show({ chat: { ...chat, study: { ...study, replies: [...study.replies, {
+        question: message.text, answer: "A shorter TTL reduces the stale window but adds more reads.",
+      }] } } });
+      return show({ chat: { ...chat, study: { ...study, quiz: {
+        question: "What if a cached value expires?", options: ["The app must fetch it", "It refreshes itself"],
+        correct: 0, reason: "Expiry removes access to the cached copy.",
+      } } } });
+    }
+    case "stopTopic":
+      return post({ type: "stop" });
+    case "hearTopic":
     case "hear":
       return post({ type: "play", audio: tone() });
     case "answer":
@@ -111,6 +127,7 @@ function receive(message: Message): void {
       setTimeout(() => show({ chat: ready }), 700);
       return;
     case "selectChat":
+      post({ type: "stop" });
       return show({ chat: { ...unasked(), selected: message.id, match: "chosen" } });
     case "explainTopic": {
       const asked = { ...unasked(), topic: message.topic };

@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { TopicStudy, type TopicContext } from "../app/topic-study";
 import { Companion } from "../app/companion";
 import { LessonWriter } from "../app/lesson-writer";
 import { LiveLessons, type SavedWords, type WordStore } from "../app/live-lessons";
@@ -62,6 +63,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const exampleDir = vscode.Uri.joinPath(context.globalStorageUri, "chai-store/src/services");
   const sandbox = new Sandbox(vscode.Uri.joinPath(context.globalStorageUri, "sandbox"));
   let chat: ChatView | undefined;
+  let study: TopicStudy | undefined;
+  let topicAudio = false;
   let requestedSource: ChatSource | undefined;
   const panel = new Panel(context.extensionUri, (message) => void handle(message), visibility);
   const terminals = new TerminalSessions();
@@ -82,8 +85,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       status.show();
     },
     level: (level) => panel.send({ type: "level", level }),
-    play: (audio) => panel.send({ type: "play", audio }),
-    silence: () => panel.send({ type: "stop" }),
+    play: (audio) => {
+      study?.stop();
+      topicAudio = false;
+      panel.send({ type: "play", audio });
+    },
+    silence: () => {
+      study?.stop();
+      topicAudio = false;
+      panel.send({ type: "stop" });
+    },
     highlight: (finding, notes) => highlights.show(finding && uriOf(finding), finding, notes),
     openSandbox: (finding) => sandbox.start(finding, uriOf(finding)),
     verifyPractice: (finding, source) => {
@@ -117,13 +128,42 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(automatic), store));
   const companion = new Companion(session, new LessonWriter(automatic));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
+  function publishChat(state: ChatView) {
+    chat = state.status === "ready" && study ? { ...state, study: study.view } : state;
+    if (latest) {
+      latest = { ...latest, chat };
+      panel.render(latest);
+    }
+  }
+
+  function clearStudy() {
+    study = undefined;
+    if (topicAudio) host.silence();
+  }
+
+  function startStudy(topic: TopicContext) {
+    const current = () => study?.context === topic && panel.visible && vscode.workspace.isTrusted &&
+      !!apiKey && session.language === topic.language && (!topic.conversation || consent.enabled) &&
+      (!topic.id.startsWith("claude/") || claudeOn);
+    const auto = () => !!latest?.speakReplies && latest.activity === "idle";
+    study = new TopicStudy(topic, connect, current, () => {
+      if (current() && chat) publishChat(chat);
+    }, audio => {
+      if (latest?.activity !== "idle") return;
+      topicAudio = true;
+      panel.send({ type: "play", audio });
+    }, auto);
+    if (chat) publishChat(chat);
+    if (auto()) void study.listen(0);
+  }
+
   const picker = project?.scheme === "file"
-    ? new TopicPicker(project.fsPath, () => claudeOn, connect, () => session.language, state => {
-        chat = state;
-        if (latest) {
-          latest = { ...latest, chat };
-          panel.render(latest);
-        }
+    ? new TopicPicker(project.fsPath, () => claudeOn,
+      allowed => connect(() => panel.visible && vscode.workspace.isTrusted && allowed()),
+      () => session.language, state => {
+        if (state.status !== "ready" || !state.answer || study?.context.id !== state.selected ||
+            study.context.topic !== state.topic || study.context.line.text !== state.answer) clearStudy();
+        publishChat(state);
       }, undefined, () => consent.enabled && panel.visible && !!apiKey)
     : undefined;
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
@@ -134,7 +174,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   function visibility() {
     // Also draws the panel again: a recall can become due while it is closed.
     session.configure({ visible: panel.visible });
-    if (!panel.visible) return live?.dispose();
+    if (!panel.visible) {
+      clearStudy();
+      picker?.resetDiscovery();
+      chat = undefined;
+      return live?.dispose();
+    }
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
     void offerTopics();
     void refreshChats(requestedSource);
@@ -159,8 +204,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const claude = link("claude");
   const codex = link("codex");
 
+  let refreshId = 0;
   async function refreshChats(only?: ChatSource, background = false) {
     if (background && !panel.visible) return;
+    const request = ++refreshId;
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
     let focus: ChatFocus | undefined;
     if (tab?.input instanceof vscode.TabInputWebview) {
@@ -176,6 +223,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
         focus = { source: match.source, session: match.id, title: "" };
       }
     }
+    if (request !== refreshId || !panel.visible) return;
     return picker?.refresh(vscode.workspace.isTrusted, focus, only, background);
   }
 
@@ -259,13 +307,39 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
-      case "selectChat": return picker?.select(message.id);
+      case "selectChat":
+        if (panel.visible && vscode.workspace.isTrusted) {
+          refreshId++;
+          await picker?.select(message.id);
+        }
+        return;
       case "explainTopic":
-        if (panel.visible && vscode.workspace.isTrusted) await picker?.explain(message.id, message.topic);
+        if (panel.visible && vscode.workspace.isTrusted) {
+          const topic = await picker?.explain(message.id, message.topic);
+          if (topic && chat?.status === "ready" && chat.selected === topic.id && chat.answer === topic.line.text) startStudy(topic);
+        }
+        return;
+      case "quizTopic":
+      case "askTopic":
+      case "hearTopic":
+      case "stopTopic":
+        if (!study || study.context.id !== message.id || study.context.topic !== message.topic) return;
+        if (message.type === "quizTopic") return study.request();
+        if (message.type === "stopTopic") return session.silence();
+        if (message.type === "askTopic" && typeof message.text === "string" && message.text.trim()) {
+          if (topicAudio || study.view.loadingVoice !== undefined) session.silence();
+          return study.request(message.text);
+        }
+        if (message.type === "hearTopic" && latest?.activity === "idle") {
+          session.silence();
+          return study.listen(message.index);
+        }
         return;
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
-      case "hear": return session.hear();
+      case "hear":
+        if (topicAudio || study?.view.loadingVoice !== undefined) session.silence();
+        return session.hear();
       case "mic": return session.toggleMic();
       case "code": return showCode();
       case "sandbox": return session.openSandbox();
@@ -277,6 +351,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
       case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");
+      case "enableTopics": return void vscode.commands.executeCommand("halo.enableDynamicTopics");
       case "connect": return void vscode.commands.executeCommand("halo.connectClaude");
       case "connectCodex": return void vscode.commands.executeCommand("halo.connectCodex");
       case "example": return void vscode.commands.executeCommand("halo.openExample");
@@ -349,7 +424,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     vscode.window.onDidChangeActiveTerminal(() => { activeTerminal = true; live?.changed(); }),
     vscode.window.onDidCloseTerminal(t => void t.processId.then(pid => { if (pid) terminals.forget(pid); })),
     vscode.window.tabGroups.onDidChangeTabs(event => {
-      if (event.changed.some(tab => tab.isActive)) { activeTerminal = false; live?.changed(); }
+      if ([...event.changed, ...event.opened].some(tab => tab.isActive) || event.closed.length) { activeTerminal = false; live?.changed(); }
     }),
     vscode.window.onDidChangeVisibleTextEditors(() => highlights.refresh()),
     vscode.workspace.onDidSaveTextDocument((document) => {
@@ -359,12 +434,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       else if (!vscode.workspace.getWorkspaceFolder(document.uri)) lookSoon(document.uri);
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("halo.language")) {
+        clearStudy();
+        picker?.resetDiscovery();
+        chat = undefined;
+        if (panel.visible) void refreshChats();
+      }
       if (event.affectsConfiguration("halo")) session.configure(settings());
     }),
     context.secrets.onDidChange(async (event) => {
       if (event.key !== SECRET) return;
-      apiKey = await context.secrets.get(SECRET);
+      clearStudy();
       picker?.resetDiscovery();
+      apiKey = await context.secrets.get(SECRET);
       if (panel.visible) void refreshChats();
       session.configure(settings());
     }),
@@ -395,6 +477,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       else if (enabled && apiKey) await vscode.commands.executeCommand(Panel.id + ".focus");
     }),
     command("halo.disableDynamicTopics", async () => {
+      clearStudy();
       picker?.resetDiscovery();
       await consent.disable();
       if (panel.visible) await refreshChats();

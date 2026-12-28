@@ -1,4 +1,7 @@
-type TopicControl = "toggle" | "refresh" | "switcher" | "retry" | "key" | "connect" | "connect-codex" | `topic-${number}`;
+export type TopicControl =
+  | "toggle" | "refresh" | "switcher" | "retry" | "key" | "connect" | "connect-codex" | `topic-${number}`
+  | "enable-topics" | "finding-key" | "finding-retry"
+  | "quiz" | "question" | "send" | "study-key" | `hear-${number}` | `option-${number}`;
 
 /** Every control that keeps focus across a redraw. A name used twice is one control in two places. */
 export type FocusName =

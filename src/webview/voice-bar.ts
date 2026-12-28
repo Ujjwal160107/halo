@@ -33,6 +33,8 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const dock = h("form", { class: "dock", onsubmit: answer }, mic, voice, input, submit);
 
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
+  const playbackError = h("p", { role: "alert", class: "notice", hidden: true });
+  let errorMessage = "";
   const speakingText = h("span");
   const hush = iconButton("stop", "", stop);
   const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
@@ -51,6 +53,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
   function update({ activity: next, language, lesson, hasKey, recordingSupported }: ViewState): void {
     const strings = STRINGS[language];
+    errorMessage = strings.topics.playbackError;
     const previous = activity;
     activity = next;
     const listening = activity === "listening";
@@ -115,14 +118,29 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
       if (leaving) moveTo("mic");
     };
     next.addEventListener("playing", show(true));
-    for (const end of ["pause", "ended", "error"]) next.addEventListener(end, show(false));
-    // Refused when the learner has not touched the panel yet; the text is on screen anyway.
-    void next.play().catch(show(false));
+    const failed = () => {
+      if (playing !== next) return;
+      show(false)();
+      playing = undefined;
+      playbackError.textContent = errorMessage;
+      playbackError.hidden = false;
+    };
+    next.addEventListener("error", failed);
+    next.addEventListener("ended", show(false));
+    next.addEventListener("pause", show(false));
+    void next.play().catch(failed);
   }
 
   function stop(): void {
-    playing?.pause();
+    const clip = playing;
+    playing = undefined;
+    playbackError.hidden = true;
+    const leaving = speaking.contains(document.activeElement);
+    if (leaving) hush.blur();
+    if (!speaking.hidden) resize(() => (speaking.hidden = true));
+    clip?.pause();
+    if (leaving) moveTo("mic");
   }
 
-  return { elements: [speaking, dock, followUpKey], update, showLevel, play, stop, field };
+  return { elements: [playbackError, speaking, dock, followUpKey], update, showLevel, play, stop, field };
 }

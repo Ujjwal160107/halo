@@ -452,13 +452,13 @@ describe("when Bulbul cannot speak", () => {
     expect(t.log.played).toHaveLength(1);
   });
 
-  it("says nothing about a reply, which is already on screen", async () => {
+  it("reports a failed automatic voice request and keeps the written reply", async () => {
     const t = setup();
     t.change("orders.ts", orders);
     server.fail("/text-to-speech", 402);
     await t.session.submit("101");
     expect(t.state.lesson!.turns).toHaveLength(2);
-    expect(t.state.notice).toBeUndefined();
+    expect(t.state.notice).toMatch(/credits/);
   });
 });
 

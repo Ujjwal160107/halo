@@ -121,6 +121,12 @@ export type FromView =
   | { type: "refreshChats" }
   | { type: "selectChat"; id: string }
   | { type: "explainTopic"; id: string; topic: string }
+  | ({ id: string; topic: string } & (
+      | { type: "askTopic"; text: string }
+      | { type: "quizTopic" }
+      | { type: "hearTopic"; index: number }
+      | { type: "stopTopic" }
+    ))
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
@@ -135,6 +141,8 @@ export type FromView =
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }
   | { type: "addKey" }
+  /** Turn Dynamic Topics on. The host asks for consent. */
+  | { type: "enableTopics" }
   /** Connect Claude Code. The host checks trust and asks for consent. */
   | { type: "connect" }
   /** Connect Codex, with the same checks. */
@@ -155,13 +163,39 @@ export interface ChatSummary {
   modified: number;
   labels: string[];
 }
+/**
+ * Why Halo shows this chat. The last two are guesses made while a chat is open that Halo could not find:
+ * `unmatched` has no saved chat with that title or session, `disconnected` is a Claude chat without the connection.
+ * `last` is the chat that was open before the learner moved to something else, such as a code file.
+ */
+export type ChatMatch = "terminal" | "title" | "last" | "recent" | "chosen" | "unmatched" | "disconnected";
+/**
+ * Where the selected chat's labels came from. Only `ai` read the chat; everything else is the built-in keyword list,
+ * and says why: still asking, topics turned off, no key, the model named nothing, nothing left to send after
+ * filtering, or how the request failed.
+ */
+export type TopicFinding = "ai" | "checking" | "off" | "no-key" | "none" | "filtered" | SarvamFailure;
+/** How much of a chat may go to Sarvam at once. The learner agrees to this number, so a change asks them again. */
+export const EXCERPT_LIMIT = 3000;
+
+export interface TopicStudyView {
+  replies: { question: string; answer: string }[];
+  quiz?: { question: string; options: string[]; correct: number; reason: string };
+  pending?: "quiz" | "question";
+  loadingVoice?: number;
+  failure?: SarvamFailure;
+  voiceFailure?: SarvamFailure;
+}
 export type ChatView =
   | { status: "restricted" | "loading" | "empty" | "failed" }
   | {
       status: "ready";
       chats: ChatSummary[];
       selected: string;
-      match: "terminal" | "title" | "recent" | "chosen";
+      match: ChatMatch;
+      /** The host always sets it; only fixtures leave it out. */
+      finding?: TopicFinding;
+      study?: TopicStudyView;
       topic?: string;
       answer?: string;
       error?: SarvamFailure;

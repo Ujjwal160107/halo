@@ -2,13 +2,37 @@
 
 Halo asks once per trusted local workspace after a key is added, or when the sidebar opens with an existing key. No and dismissal both keep local keywords and general explanations. The Enable Dynamic Topics and Disable Dynamic Topics commands change that choice.
 
-With permission, Halo uses at most 1,200 characters from the last four messages of the selected chat. It removes likely secrets and fenced code. Private text can still get through. The extension keeps excerpts in memory. The sidebar gets the topics and the answer.
+With permission, Halo uses at most 3,000 characters from the last four messages of the selected chat. It removes likely secrets and fenced code. Private text can still get through. The extension keeps excerpts in memory. The sidebar gets the topics and the answer.
 
-Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again for a draft and a Prism check. Halo tries once more if a draft fails the checks. Hinglish adds a request to switch to Roman letters. An empty excerpt gets a general explanation.
+Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again. GLM 5.3 writes the lesson and a quiz in one call, and Prism checks each before the learner sees it. GLM also answers follow-up questions. It always writes in English, because it made mistakes in Hindi. Sarvam 105B then puts the checked text into spoken Hindi, and code refuses it if a number or a part changed. Halo tries once more if a draft fails. Hinglish adds four short requests to spell the lesson in Roman letters. The lesson stays open when the chat gets new messages. An empty excerpt gets a general explanation.
 
 Halo checks the permission again before every request, including a retry after Sarvam was busy. If you turned topics off, hid the sidebar or picked something else meanwhile, nothing more is sent.
 
-## Live check on 27 December 2026
+## Live check on 28 December 2026
+
+All chats were made up. The coding agent read every result; no person has. The table used 60 requests: 36 on the old prompts, 24 on the new ones.
+
+| Case | Sarvam 105B, old prompts | GLM 5.3, new prompts |
+| --- | --- | --- |
+| Debouncing lesson | Gave "sanitise untrusted data" as the best practice, copied from its own prompt | Best practice about the delay. One said three requests for two letters |
+| Menu caching topic | "database query optimization" | "caching" |
+| "What happens after ten minutes?" | Said the old menu still shows | Said the entry expires and the next request reads the database |
+| "What if the first request times out?" | Correct on the second draft, with a rule written for this question | Correct without that rule |
+| "What if I type slowly?" | Correct on the second draft, with a rule | First draft wrong and refused (0.53). The second was correct at 0.79 |
+| Two admins overwrite each other | Not tried | Named optimistic concurrency control. Lesson and quiz correct |
+
+Topics took 0.2 to 0.4 seconds, a lesson 3.6 to 6.7 seconds, an answer 1.8 to 3.5 seconds per draft, and a prepared quiz 0.1 seconds. Hinglish lessons were refused twice because GLM wrote Hindi in Roman letters. After the script rule moved to the end of the prompt, two Hindi lessons came back in Devanagari.
+
+### The Hinglish lesson that changed the design
+
+A further 20 requests went to one full Hinglish lesson. It failed. GLM wrote "user एक पा thermometer रुक जाए", said slow typing never searches, and its quiz was refused. The lesson took 14 seconds. Prism gave the two bad texts 0.76 and 0.74, so the limit is back at 0.8.
+
+The last three requests tried English first. GLM answered the slow typing question correctly in 2.2 seconds, and Prism gave it 0.82. Sarvam 105B put a checked lesson and quiz into natural Hindi in 1 second, with every fact and number kept. It split the lines, so each text now carries a number. 
+### The same lesson after the change
+
+Another 20 requests on 28 December. The first try refused two faithful translations for saying आप, so Halo now accepts that on the second try. The next lesson was correct and natural in 5.5 seconds, with 85 seconds of speech. A right follow-up answer scored 0.793 and was refused, so answers now need 0.78. Every wrong text that day scored 0.755 or less. The quiz passed its check at 0.88, but the request limit stopped its translation. A follow-up and a quiz have not yet reached the learner in Hinglish in a live run.
+
+## Live check on 27 December 2026, before the change above
 
 The coding agent read every result. No person has reviewed them. A separate counter stopped spending at 30 requests. All six chats were made up for this check. No saved chats were used.
 
