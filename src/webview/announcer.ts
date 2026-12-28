@@ -42,10 +42,11 @@ const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study
 /** The learner's own questions about a topic, and the quiz. */
 function studyNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const [study, old] = [studyIn(now), studyIn(before)];
-  const { busy, topics } = stringsFor(now);
+  const { busy, listening, topics } = stringsFor(now);
+  if (study.mic && study.mic !== old.mic) return [study.mic === "listening" ? listening : busy[study.mic]];
   if (study.pending && study.pending !== old.pending) return [busy.thinking];
   const { problem } = study;
-  const failed = problem && (problem.kind !== old.problem?.kind || problem.reason !== old.problem.reason);
+  const failed = problem && JSON.stringify(problem) !== JSON.stringify(old.problem);
   return [
     ...study.replies.slice(old.replies.length).map(({ answer }) => answer),
     study.quiz?.question === old.quiz?.question ? undefined : study.quiz?.question,

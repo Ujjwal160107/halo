@@ -62,7 +62,8 @@ function reply(text: string, seconds?: number): void {
 }
 
 // A made-up level, so the waveform can be seen without a microphone.
-setInterval(() => state.activity === "listening" && post({ type: "level", level: Math.random() }), 100);
+const studying = () => (state.chat?.status === "ready" && state.chat.study) || { replies: [] };
+setInterval(() => (state.activity === "listening" || studying().mic === "listening") && post({ type: "level", level: Math.random() }), 100);
 
 /** The current chats with no topic picked. */
 function unasked(): typeof ready {
@@ -114,7 +115,21 @@ function receive(message: Message): void {
         correct: 0, reason: "Expiry removes access to the cached copy.",
       } } } });
     }
+    case "micTopic": {
+      const { chat } = state;
+      if (chat?.status !== "ready") return;
+      const { id, topic } = message;
+      const study = (mic?: "listening" | "transcribing") => show({ chat: { ...chat, study: { ...studying(), mic } } });
+      if (studying().mic !== "listening") return study("listening");
+      study("transcribing");
+      setTimeout(() => {
+        study();
+        receive({ type: "askTopic", id, topic, text: "When should I not use a cache?" });
+      }, 700);
+      return;
+    }
     case "stopTopic":
+      if (state.chat?.status === "ready" && studying().mic) show({ chat: { ...state.chat, study: { ...studying(), mic: undefined } } });
       return post({ type: "stop" });
     case "hearTopic":
     case "hear":

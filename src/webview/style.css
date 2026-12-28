@@ -204,14 +204,14 @@ header, .notice, .speaking, .dock { flex: none; }
 .credit { grid-area: credit; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .voice > :is(.time, .meter, .credit) { display: none; }
 [data-activity="listening"] .time { display: block; }
-.dock:is([data-activity="listening"], [data-activity="transcribing"]) .credit { display: block; }
-.dock:not([data-activity="listening"]) .doing { grid-column: 1 / -1; }
+[data-activity]:is([data-activity="listening"], [data-activity="transcribing"]) .credit { display: block; }
+[data-activity]:not([data-activity="listening"]) .doing { grid-column: 1 / -1; }
 .meter { grid-area: meter; align-items: center; gap: 3px; height: 20px; max-width: 120px; overflow: hidden; }
 .meter i { flex: 1; min-width: 2px; height: 12%; border-radius: 2px; background: var(--mark); }
 .doing { grid-area: doing; }
 /* While Halo is listening or thinking, say so in place of the text field. */
-.dock:not([data-activity="idle"]) :is(input, .send) { display: none; }
-.dock:not([data-activity="idle"]) .voice { display: grid; }
+[data-activity]:not([data-activity="idle"]) :is(input, [type="submit"]) { display: none; }
+[data-activity]:not([data-activity="idle"]) .voice { display: grid; }
 [data-activity="listening"] .voice > .meter { display: flex; }
 
 .speaking { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px calc(var(--gutter) - 6px) 4px var(--gutter); border-top: 1px solid var(--line); color: var(--soft); font-size: 15px; }
@@ -232,7 +232,7 @@ header, .notice, .speaking, .dock { flex: none; }
   .speaking .credit { display: none; }
   .speaking .quiet { margin-left: auto; }
   .voice { grid-template: "doing doing" auto "meter time" auto / 1fr auto; font-size: 15px; }
-  .dock[data-activity="listening"] .credit { display: none; }
+  [data-activity][data-activity="listening"] .credit { display: none; }
   .meter { gap: 1px; }
 }
 
@@ -264,6 +264,7 @@ header, .notice, .speaking, .dock { flex: none; }
 .topic-study button[aria-pressed="true"] { border-color: var(--butter); color: var(--butter); }
 .topic-study button[aria-pressed="true"]::before { content: "● "; }
 .topic-study > div:empty { display: none; }
-.topic-form { display: flex; flex-wrap: wrap; gap: 8px; }
-.topic-form input { background: var(--raise); border: 1px solid var(--line); padding: 10px; width: 100%; min-width: 0; }
+.topic-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.topic-form .label:first-child { width: 100%; }
+.topic-form input { background: var(--raise); border: 1px solid var(--line); padding: 10px; flex: 1 1 130px; min-width: 0; min-height: 44px; }
 .topic-form input::placeholder { color: var(--muted); }

@@ -93,6 +93,7 @@ interface TopicStrings {
   correct: string;
   incorrect: string;
   ask: string;
+  askAloud: string;
   playbackError: string;
   preparing: string;
   unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
@@ -110,7 +111,7 @@ export const LANGUAGES: Record<Language, { name: string; tag: string }> = {
 export const STRINGS: Record<Language, Strings> = {
   hinglish: {
     listening: "Sun raha hoon…",
-    busy: { transcribing: "Samajh raha hoon…", thinking: "Soch raha hoon…" },
+    busy: { opening: "Mic khol raha hoon…", transcribing: "Samajh raha hoon…", thinking: "Soch raha hoon…" },
     placeholder: "Apna jawab likho",
     askMore: "Aur kuch poocho",
     followUpKey: "Aur sawaal poochne ke liye Sarvam key daalo",
@@ -203,6 +204,7 @@ export const STRINGS: Record<Language, Strings> = {
       correct: "Bilkul sahi.",
       incorrect: "Sahi jawab hai",
       ask: "Is topic par apna sawaal poochho",
+      askAloud: "Bolkar poochho",
       playbackError: "Awaaz nahi chali. Audio output check karke phir suno.",
       preparing: "Awaaz taiyaar ho rahi hai…",
       generated: "AI ne banaya. Galti ho sakti hai.",
@@ -224,7 +226,7 @@ export const STRINGS: Record<Language, Strings> = {
   },
   hindi: {
     listening: "सुन रहा हूँ…",
-    busy: { transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
+    busy: { opening: "Mic खोल रहा हूँ…", transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
     placeholder: "अपना जवाब लिखो",
     askMore: "और कुछ पूछो",
     followUpKey: "और सवाल पूछने के लिए Sarvam key डालो",
@@ -317,6 +319,7 @@ export const STRINGS: Record<Language, Strings> = {
       correct: "बिल्कुल सही।",
       incorrect: "सही जवाब है",
       ask: "इस topic पर अपना सवाल पूछो",
+      askAloud: "बोलकर पूछो",
       playbackError: "आवाज़ नहीं चली। Audio output जाँचकर फिर सुनो।",
       preparing: "आवाज़ तैयार हो रही है…",
       generated: "AI ने बनाया। गलती हो सकती है।",
@@ -338,7 +341,7 @@ export const STRINGS: Record<Language, Strings> = {
   },
   english: {
     listening: "Listening…",
-    busy: { transcribing: "Working out what you said…", thinking: "Thinking…" },
+    busy: { opening: "Opening the mic…", transcribing: "Working out what you said…", thinking: "Thinking…" },
     placeholder: "Type your answer",
     askMore: "Ask a follow-up",
     followUpKey: "Add a Sarvam key to ask follow-ups",
@@ -431,6 +434,7 @@ export const STRINGS: Record<Language, Strings> = {
       correct: "Correct.",
       incorrect: "The correct answer is",
       ask: "Ask your own question about this topic",
+      askAloud: "Ask by voice",
       playbackError: "Playback failed. Check your audio output and try listening again.",
       preparing: "Preparing audio…",
       generated: "AI-generated. It can be wrong.",

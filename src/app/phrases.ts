@@ -1,4 +1,5 @@
 import type { Line } from "../core/concept";
+import type { Unheard } from "./dictation";
 import { isKeyProblem, type Language, type SarvamFailure, type Verdict } from "../shared/view";
 
 type PerLanguage<T> = Record<Language, T>;
@@ -152,4 +153,11 @@ export function sarvamNotice(language: Language, failure: SarvamFailure): Notice
 /** The learner can act on a key or credit problem, so it is named. Anything else gets the notice for what they were doing. */
 export function failureNotice(language: Language, failure: SarvamFailure, otherwise: keyof Notices): Notice {
   return isKeyProblem(failure) ? sarvamNotice(language, failure) : noticeOf(language, otherwise);
+}
+
+/** Why Halo has no words from the microphone. */
+export function unheardNotice(language: Language, why: Unheard): Notice {
+  if ("failure" in why) return failureNotice(language, why.failure, "notTranscribed");
+  const notice = noticeOf(language, why.notice);
+  return why.detail ? { ...notice, text: `${notice.text} (${why.detail})` } : notice;
 }

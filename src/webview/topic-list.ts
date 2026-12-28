@@ -1,10 +1,11 @@
-import { isKeyProblem, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
+import { isKeyProblem, type Activity, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
 import { h, haloSays, icon, iconButton, setText, speech } from "./dom";
 import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { stringsFor, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { canRecord } from "./mic";
 import { createStudyControls } from "./topic-study";
 
 /*
@@ -20,6 +21,8 @@ export interface TopicView {
   chat?: ChatState;
   language: Language;
   hasKey: boolean;
+  recordingSupported?: boolean;
+  activity: Activity;
   freeAccess?: ViewState["freeAccess"];
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
@@ -31,6 +34,7 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
+  showLevel(level: number): void;
   /** Where to go on once a control in here is gone, for example "Try again" once a retry starts. */
   nearest(): HTMLElement | undefined;
 }
@@ -60,6 +64,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     toggle.hidden = !view.lesson;
     toggle.setAttribute("aria-expanded", String(open));
     body.hidden = !!view.lesson && !open;
+    if (body.hidden) study.stopRecording();
   }
 
   function update(next: TopicView): void {
@@ -84,7 +89,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     // One that arrives by itself does not close what they are reading.
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
-    study.update(chat, strings);
+    study.update(chat, strings, canRecord(view) && view.activity === "idle");
     if (!screen) return;
 
     const topics = screen.kind === "topics" ? screen : undefined;
@@ -284,5 +289,5 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     ];
   }
 
-  return { element, update, nearest };
+  return { element, update, showLevel: study.showLevel, nearest };
 }

@@ -1,8 +1,9 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { NoRecorder, type Recording } from "../app/session";
+import { NoRecorder, type Recording } from "../app/dictation";
 import { RECORDING_LIMIT_SECONDS } from "../shared/view";
 
 const RATE = 16_000;
+const LIMIT_MS = RECORDING_LIMIT_SECONDS * 1000;
 
 const RAW = ["-f", "s16le", "-ac", "1", "-ar", String(RATE), "-"];
 const SOX = ["-q", "-d", "-t", "raw", "-r", String(RATE), "-c", "1", "-b", "16", "-e", "signed-integer", "-"];
@@ -43,13 +44,19 @@ function tryStart(command: string, args: string[]): Promise<ChildProcessWithoutN
 function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number) => void, onEnd: () => void): Recording {
   const chunks: Buffer[] = [];
   let problem = "";
+  let stopping = false;
+  let limit = setTimeout(onEnd, LIMIT_MS);
+  // The learner's time starts with the first sound, not while macOS asks for permission.
+  child.stdout.once("data", () => {
+    clearTimeout(limit);
+    if (!stopping) limit = setTimeout(onEnd, LIMIT_MS);
+  });
   child.stdout.on("data", (chunk: Buffer) => {
     chunks.push(chunk);
     onLevel(loudness(chunk));
   });
   child.stderr.on("data", (text: Buffer) => (problem = (problem + text).slice(0, 300)));
   child.on("error", (error) => (problem = error.message));
-  let stopping = false;
   const closed = new Promise<void>((resolve) =>
     child.once("close", () => {
       resolve();
@@ -57,7 +64,6 @@ function capture(child: ChildProcessWithoutNullStreams, onLevel: (level: number)
       if (!stopping) onEnd();
     }),
   );
-  const limit = setTimeout(onEnd, RECORDING_LIMIT_SECONDS * 1000);
   return {
     async stop() {
       stopping = true;

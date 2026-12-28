@@ -43,6 +43,9 @@ export interface HaloApi {
   connectCodex(): Promise<void>;
 }
 
+/** After these the lesson listens or speaks, and there is one microphone. */
+const USES_LESSON_VOICE: ReadonlySet<FromView["type"]> = new Set<FromView["type"]>(["mic", "hear", "answer", "reveal"]);
+
 export async function activate(context: vscode.ExtensionContext): Promise<HaloApi> {
   const access = new Access(context.secrets, context.globalState);
   await access.load();
@@ -77,8 +80,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const host: Host = {
     render(state) {
-      latest = { ...state, chat, freeAccess: access.free, recordingSupported: recordingSupported() };
-      panel.render(latest);
+      draw({ ...state, chat, freeAccess: access.free, recordingSupported: recordingSupported() });
       const { count, label } = unread(state);
       status.text = count === 0 ? "Halo" : `Halo: ${label}`;
       status.tooltip = "Open Halo";
@@ -86,6 +88,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     },
     level: (level) => panel.send({ type: "level", level }),
     play: (audio) => {
+      // It would be recorded.
+      if (study?.view.mic) return;
       study?.stop();
       topicAudio = false;
       panel.send({ type: "play", audio });
@@ -133,14 +137,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   function publishChat(state: ChatView) {
     chat = state.status === "ready" && study ? { ...state, study: study.view } : state;
-    if (latest) {
-      latest = { ...latest, chat };
-      panel.render(latest);
-    }
+    if (latest) draw({ ...latest, chat });
+  }
+
+  /** Everything that ends a topic, such as a new language or a removed key, is followed by a redraw. */
+  function draw(state: ViewState) {
+    study?.closeStaleMic();
+    latest = state;
+    panel.render(state);
+  }
+
+  /** The study goes first, so closing its microphone draws nothing. */
+  function dropStudy() {
+    const old = study;
+    study = undefined;
+    old?.closeMic();
   }
 
   function clearStudy() {
-    study = undefined;
+    dropStudy();
     if (topicAudio) host.silence();
   }
 
@@ -155,7 +170,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       if (latest?.activity !== "idle") return;
       topicAudio = true;
       panel.send({ type: "play", audio });
-    }, auto);
+    }, auto, host);
     if (chat) publishChat(chat);
     if (auto()) void study.listen(0);
   }
@@ -310,6 +325,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   }
 
   async function handle(message: FromView): Promise<void> {
+    if (USES_LESSON_VOICE.has(message.type)) study?.closeMic();
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
@@ -329,9 +345,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "askTopic":
       case "hearTopic":
       case "stopTopic":
+      case "micTopic":
         if (!study || study.context.id !== message.id || study.context.topic !== message.topic) return;
         if (message.type === "quizTopic") return study.request();
-        if (message.type === "stopTopic") return session.silence();
+        if (message.type === "stopTopic") {
+          study.closeMic();
+          return session.silence();
+        }
+        if (message.type === "micTopic") {
+          if (!study.view.mic) {
+            if (latest?.activity !== "idle") return;
+            session.silence();
+          }
+          return study.toggleMic();
+        }
         if (message.type === "askTopic" && typeof message.text === "string" && message.text.trim()) {
           if (topicAudio || study.view.loadingVoice !== undefined) session.silence();
           return study.request(message.text);
@@ -414,7 +441,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlights,
     status,
     watcher,
-    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
+    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), dropStudy(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
     schemas,

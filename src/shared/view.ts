@@ -83,7 +83,8 @@ export interface LessonView {
   };
 }
 
-export type Activity = "idle" | "listening" | "transcribing" | "thinking";
+/** "opening" is before the microphone sends sound: what is said then would be lost. */
+export type Activity = "idle" | "opening" | "listening" | "transcribing" | "thinking";
 
 /** The connected coding agent. "reading" means Halo is working out what it did. */
 export type AgentStatus = "off" | "ready" | "working" | "reading";
@@ -129,6 +130,8 @@ export type FromView =
       | { type: "quizTopic" }
       | { type: "hearTopic"; index: number }
       | { type: "stopTopic" }
+      /** Start asking aloud, or stop and send what was said. */
+      | { type: "micTopic" }
     ))
   | { type: "answer"; text: string }
   | { type: "mic" }
@@ -189,8 +192,13 @@ export interface TopicStudyView {
   replies: { question: string; answer: string }[];
   quiz?: { question: string; options: string[]; correct: number; reason: string };
   pending?: StudyRequest;
+  /** What the microphone is doing, while the learner asks aloud. */
+  mic?: Extract<Activity, "opening" | "listening" | "transcribing">;
+  /** The spoken question, until it is answered. */
+  heard?: string;
   loadingVoice?: number;
-  problem?: { kind: StudyRequest | "voice"; reason: SarvamFailure };
+  /** A microphone problem comes in words, because what helps depends on this computer. */
+  problem?: { kind: StudyRequest | "voice"; reason: SarvamFailure } | { kind: "mic"; text: string };
 }
 export type ChatView =
   | { status: "restricted" | "loading" | "empty" | "failed" }
