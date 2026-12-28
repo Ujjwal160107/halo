@@ -4,11 +4,8 @@ import type { Strings } from "./strings";
 
 type Send = (message: Extract<FromView, { type: "example" | "raceExample" }>) => void;
 
-export const exampleButton = (strings: Strings, hasKey: boolean, send: Send, style: "primary" | "link" = "primary") =>
-  h("button", { type: "button", class: style, "data-focus": "example", onclick: () => send({ type: "example" }) }, strings.example(hasKey));
-
-/** Both ways in for a learner with nothing else to do. The first is the one lit button. */
+/** For a learner with no agent chat yet. Quiet, because their own project is the way in, and left out with free access. */
 export const exampleButtons = (strings: Strings, hasKey: boolean, send: Send) => [
-  exampleButton(strings, hasKey, send),
-  h("button", { type: "button", class: "secondary", "data-focus": "race", onclick: () => send({ type: "raceExample" }) }, strings.raceExample),
+  h("button", { type: "button", class: "link", "data-focus": "example", onclick: () => send({ type: "example" }) }, strings.example(hasKey)),
+  h("button", { type: "button", class: "link", "data-focus": "race", onclick: () => send({ type: "raceExample" }) }, strings.raceExample),
 ];

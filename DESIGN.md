@@ -81,7 +81,7 @@ in the learner's own code. Only the line that loses the error is butter.
 animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
 While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
 
-**Ways in.** The Chai Store example is the one lit button on an empty screen. The last item race is outlined beside it.
+**Ways in.** The learner's own project comes first: **Connect Claude Code** is the one lit button when there are no topics, and **Open your project** when there is no folder. The examples are plain links, and free access leaves them out.
 Connect Claude Code and Connect Codex are equal links, only in a trusted project.
 
 **Primary button.** One per screen, butter fill, says what happens: "Try a fix in sandbox".

@@ -5,5 +5,5 @@
     "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true,
     "skipLibCheck": true, "noEmit": true, "isolatedModules": true
   },
-  "include": ["src", "test", "scripts/*.ts"]
+  "include": ["src", "server", "test", "scripts/*.ts"]
 }

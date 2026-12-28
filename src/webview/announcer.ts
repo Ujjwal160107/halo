@@ -1,6 +1,6 @@
 import type { LessonView, ViewState } from "../shared/view";
 import { h } from "./dom";
-import { STRINGS } from "./strings";
+import { STRINGS, stringsFor } from "./strings";
 import { requestOf, type Request } from "./topic-state";
 import { studyProblem } from "./topic-study";
 
@@ -35,7 +35,7 @@ function lessonNews(before: ViewState, now: ViewState): (string | undefined)[] {
 function topicNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const request = requestOf(now.chat);
   if (!request) return [];
-  return JSON.stringify(request) === JSON.stringify(requestOf(before.chat)) ? studyNews(before, now) : [wordsFor(request, now.language)];
+  return JSON.stringify(request) === JSON.stringify(requestOf(before.chat)) ? studyNews(before, now) : [wordsFor(request, now)];
 }
 
 const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study) || { replies: [] };
@@ -43,7 +43,7 @@ const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study
 /** The learner's own questions about a topic, and the quiz. */
 function studyNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const [study, old] = [studyIn(now), studyIn(before)];
-  const { busy, topics } = STRINGS[now.language];
+  const { busy, topics } = stringsFor(now);
   if (study.pending) return study.pending === old.pending ? [] : [busy.thinking];
   const failed = study.failure !== old.failure || study.voiceFailure !== old.voiceFailure || !!old.pending;
   return [
@@ -53,8 +53,8 @@ function studyNews(before: ViewState, now: ViewState): (string | undefined)[] {
   ];
 }
 
-function wordsFor(request: Request, language: ViewState["language"]): string {
-  const { topics } = STRINGS[language];
+function wordsFor(request: Request, state: ViewState): string {
+  const { topics } = stringsFor(state);
   switch (request.status) {
     case "waiting":
       return topics.explaining(request.topic);

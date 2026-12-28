@@ -1,4 +1,4 @@
-import type { Activity, AgentStatus, ChatMatch, ConceptStatus, Language, SarvamFailure, TopicFinding } from "../shared/view";
+import type { Activity, AgentStatus, ChatMatch, ConceptStatus, Language, SarvamFailure, TopicFinding, ViewState } from "../shared/view";
 
 export interface Strings {
   listening: string;
@@ -16,6 +16,7 @@ export interface Strings {
   live: string;
   example: (hasKey: boolean) => string;
   raceExample: string;
+  openFolder: string;
   /** Where Halo cannot record. */
   typeOnly: string;
   language: string;
@@ -114,7 +115,7 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Aur kuch poocho",
     followUpKey: "Aur sawaal poochne ke liye Sarvam key daalo",
     empty: "Code likhte raho. Kuch seekhne layak dikha toh bataunga.",
-    emptyHint: "Example try karo ya apna project folder kholo. Jab tum JavaScript ya TypeScript file save karte ho, main uska code dekhta hoon.",
+    emptyHint: "Woh project kholo jismein tum Claude Code ya Codex use karte ho. Agent jo banayega, main usi se sikhaunga.",
     agent: { working: "Agent kaam kar raha hai. Khatam hote hi poochhunga.", reading: "Dekh raha hoon agent ne kya banaya…" },
     connectedHint: "Coding agent se juda hoon.",
     connect: "Claude Code se jodo",
@@ -122,6 +123,7 @@ export const STRINGS: Record<Language, Strings> = {
     written: "Agent ke kaam se AI ne banaya. Galti ho sakti hai.",
     live: "AI ne likha. Galti ho sakti hai.",
     example: (hasKey) => hasKey ? "Chai Store example try karo" : "Key ke bina Chai Store try karo",
+    openFolder: "Project folder kholo",
     raceExample: "Aakhri item ki race try karo",
     typeOnly: "Is computer par Halo awaaz record nahi kar sakta. Jawab type karo.",
     language: "Bhasha",
@@ -205,9 +207,9 @@ export const STRINGS: Record<Language, Strings> = {
       preparing: "Awaaz taiyaar ho rahi hai…",
       generated: "AI ne banaya. Galti ho sakti hai.",
       unavailable: {
-        restricted: { title: "Folder Restricted Mode mein hai.", hint: "Source par bharosa hai toh status bar mein Restricted Mode se Trust chuno. Warna example try karo." },
+        restricted: { title: "Folder Restricted Mode mein hai.", hint: "Source par bharosa hai toh status bar mein Restricted Mode se Trust chuno." },
         loading: { title: "Recent chats dekh raha hoon…", hint: "Dynamic Topics chalu ho toh Halo chat ke kuch hisse Sarvam ko bhej sakta hai." },
-        empty: { title: "Abhi koi topic nahi dikha.", hint: "Example try karo, ya apni JavaScript ya TypeScript file save karo. Codex ya Claude Code se baat karoge toh uske topics yahan dikhenge." },
+        empty: { title: "Abhi koi topic nahi dikha.", hint: "Claude Code ya Codex connect karo aur hamesha ki tarah kaam karo. Us chat ke topics yahan dikhenge." },
         failed: { title: "Chats padh nahi paaya.", hint: "Refresh karke phir try karo." },
       },
       errors: {
@@ -227,7 +229,7 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "और कुछ पूछो",
     followUpKey: "और सवाल पूछने के लिए Sarvam key डालो",
     empty: "Code लिखते रहो। कुछ सीखने लायक दिखा तो बताऊँगा।",
-    emptyHint: "Example आज़माओ या अपना project folder खोलो। जब तुम JavaScript या TypeScript file save करते हो, मैं उसका code देखता हूँ।",
+    emptyHint: "वह project खोलो जिसमें तुम Claude Code या Codex use करते हो। Agent जो बनाएगा, मैं उसी से सिखाऊँगा।",
     agent: { working: "Agent काम कर रहा है। खत्म होते ही पूछूँगा।", reading: "देख रहा हूँ agent ने क्या बनाया…" },
     connectedHint: "Coding agent से जुड़ा हूँ।",
     connect: "Claude Code से जोड़ो",
@@ -235,6 +237,7 @@ export const STRINGS: Record<Language, Strings> = {
     written: "Agent के काम से AI ने बनाया। गलती हो सकती है।",
     live: "AI ने लिखा। गलती हो सकती है।",
     example: (hasKey) => hasKey ? "Chai Store का example try करो" : "बिना key के Chai Store try करो",
+    openFolder: "Project folder खोलो",
     raceExample: "आखिरी item की race आज़माओ",
     typeOnly: "इस computer पर Halo आवाज़ record नहीं कर सकता। जवाब type करो।",
     language: "भाषा",
@@ -318,9 +321,9 @@ export const STRINGS: Record<Language, Strings> = {
       preparing: "आवाज़ तैयार हो रही है…",
       generated: "AI ने बनाया। गलती हो सकती है।",
       unavailable: {
-        restricted: { title: "Folder Restricted Mode में है।", hint: "Source पर भरोसा है तो status bar में Restricted Mode से Trust चुनो। वरना example try करो।" },
+        restricted: { title: "Folder Restricted Mode में है।", hint: "Source पर भरोसा है तो status bar में Restricted Mode से Trust चुनो।" },
         loading: { title: "Recent chats देख रहा हूँ…", hint: "Dynamic Topics चालू हो तो Halo chat के कुछ हिस्से Sarvam को भेज सकता है।" },
-        empty: { title: "अभी कोई topic नहीं दिखा।", hint: "Example try करो, या अपनी JavaScript या TypeScript file save करो। Codex या Claude Code से बात करोगे तो उसके topics यहाँ दिखेंगे।" },
+        empty: { title: "अभी कोई topic नहीं दिखा।", hint: "Claude Code या Codex connect करो और हमेशा की तरह काम करो। उस chat के topics यहाँ दिखेंगे।" },
         failed: { title: "Chats पढ़ नहीं पाया।", hint: "Refresh करके फिर try करो।" },
       },
       errors: {
@@ -340,7 +343,7 @@ export const STRINGS: Record<Language, Strings> = {
     askMore: "Ask a follow-up",
     followUpKey: "Add a Sarvam key to ask follow-ups",
     empty: "Keep building. I'll tell you when there's something worth learning.",
-    emptyHint: "Try an example or open your project folder. I read JavaScript and TypeScript files when you save them.",
+    emptyHint: "Open the project where you use Claude Code or Codex. I'll teach you from what your agent builds there.",
     agent: { working: "Your agent is working. I'll ask when it finishes.", reading: "Looking at what your agent built…" },
     connectedHint: "Connected to a coding agent.",
     connect: "Connect Claude Code",
@@ -348,6 +351,7 @@ export const STRINGS: Record<Language, Strings> = {
     written: "Written by AI from your agent's work. It can be wrong.",
     live: "Written by AI. It can be wrong.",
     example: (hasKey) => hasKey ? "Try the Chai Store example" : "Try Chai Store without a key",
+    openFolder: "Open your project",
     raceExample: "Try the last item race",
     typeOnly: "Halo cannot record on this computer. Type your answer.",
     language: "Language",
@@ -431,9 +435,9 @@ export const STRINGS: Record<Language, Strings> = {
       preparing: "Preparing audio…",
       generated: "AI-generated. It can be wrong.",
       unavailable: {
-        restricted: { title: "This folder is in Restricted Mode.", hint: "Only if you trust its source, select Restricted Mode in the status bar and choose Trust. You can try the example either way." },
+        restricted: { title: "This folder is in Restricted Mode.", hint: "Only if you trust its source, select Restricted Mode in the status bar and choose Trust." },
         loading: { title: "Looking at your recent chats…", hint: "If you enable Dynamic Topics, Halo can send chat excerpts to Sarvam." },
-        empty: { title: "No topics to show yet.", hint: "Try the example, or save a JavaScript or TypeScript file of yours. Topics from your Codex or Claude Code chats show up here too." },
+        empty: { title: "No topics to show yet.", hint: "Connect Claude Code or Codex, then work as usual. Topics from that chat show up here." },
         failed: { title: "I could not read your chats.", hint: "Refresh to try again." },
       },
       errors: {
@@ -450,3 +454,68 @@ export const STRINGS: Record<Language, Strings> = {
 
 /** Said wherever a learner without a key starts. */
 export const keyPrivacy = (strings: Strings, agent: AgentStatus) => (agent === "off" ? strings.keyShares : `${strings.keyShares} ${strings.keySharesAgent}`);
+
+type FreeWords = Pick<Strings, "followUpKey" | "keyGives" | "keySharesTitle" | "keyShares"> & {
+  start: string;
+  ownKey: string;
+  needsStart: string;
+  usedUp: string;
+  searchUsedUp: string;
+};
+
+/** Said instead of the words about a key while Halo's free access is on offer or in use. */
+export const FREE: Record<Language, FreeWords> = {
+  hinglish: {
+    start: "Free mein shuru karo",
+    ownKey: "Apni key daalo",
+    followUpKey: "Aur sawaal poochne ke liye free mein shuru karo",
+    keyGives: "Claude Code ya Codex ne tumhare project mein jo kiya, Halo woh bolkar ya likhkar samjhata hai. Key ya sign-up nahi chahiye.",
+    keySharesTitle: "Shuru karne par kya share hota hai?",
+    keyShares: "Shuru karne se pehle sab local hai. Uske baad function, jawab, topic names aur chuni hui chat se har baar 3,000 characters tak Halo ke server se hokar Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Halo ka server yeh save nahi karta, sirf daily limit ke liye requests ginta hai. Filter kuch secrets miss kar sakta hai.",
+    needsStart: "Topic chuno aur shuru karo. Free hai.",
+    usedUp: "Aaj ke free lessons khatam ho gaye. Apni Sarvam key daalo ya kal aao.",
+    searchUsedUp: "Aaj ke free lessons khatam hain, isliye topic search nahi hua.",
+  },
+  hindi: {
+    start: "Free में शुरू करो",
+    ownKey: "अपनी key डालो",
+    followUpKey: "और सवाल पूछने के लिए free में शुरू करो",
+    keyGives: "Claude Code या Codex ने तुम्हारे project में जो किया, Halo वह बोलकर या लिखकर समझाता है। Key या sign-up नहीं चाहिए।",
+    keySharesTitle: "शुरू करने पर क्या share होता है?",
+    keyShares: "शुरू करने से पहले सब local है। उसके बाद function, जवाब, topic names और चुनी हुई chat से हर बार 3,000 characters तक Halo के server से होकर Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Halo का server यह save नहीं करता, सिर्फ़ daily limit के लिए requests गिनता है। Filter से कुछ निजी जानकारी छूट सकती है।",
+    needsStart: "Topic चुनो और शुरू करो। Free है।",
+    usedUp: "आज के free lessons खत्म हो गए। अपनी Sarvam key डालो या कल आओ।",
+    searchUsedUp: "आज के free lessons खत्म हैं, इसलिए topic search नहीं हुआ।",
+  },
+  english: {
+    start: "Start free",
+    ownKey: "Add your own key",
+    followUpKey: "Start free to ask follow-ups",
+    keyGives: "Halo explains what Claude Code or Codex did in your project, by voice or in text. No key or sign-up needed.",
+    keySharesTitle: "What is shared when I start?",
+    keyShares: "Until you start, everything stays local. After that, the function, your answers, topic names and up to 3,000 characters from the selected chat per request go to Sarvam through Halo's server. Voice recordings go too, for transcription. Halo's server does not save any of it, and only counts requests to keep a daily limit. Filtering can miss secrets.",
+    needsStart: "Pick a topic to start. It's free.",
+    usedUp: "Today's free lessons are used up. Add your own Sarvam key, or come back tomorrow.",
+    searchUsedUp: "Topic search stopped: today's free lessons are used up.",
+  },
+};
+
+/** The one place that decides whether the panel talks about a key or about free access. */
+export function stringsFor({ language, freeAccess }: Pick<ViewState, "language" | "freeAccess">): Strings {
+  const strings = STRINGS[language];
+  if (!freeAccess) return strings;
+  const { start, ownKey, needsStart, usedUp, searchUsedUp, ...words } = FREE[language];
+  const { topics } = strings;
+  return {
+    ...strings,
+    ...words,
+    addKey: start,
+    replaceKey: ownKey,
+    topics: {
+      ...topics,
+      needsKey: needsStart,
+      finding: { ...topics.finding, credits: searchUsedUp },
+      errors: { ...topics.errors, credits: usedUp },
+    },
+  };
+}

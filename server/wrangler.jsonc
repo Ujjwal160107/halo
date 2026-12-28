@@ -1,0 +1,11 @@
+{
+  "name": "halo-free-access",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  // Requests hold people's code and voice, so nothing is logged.
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+  // Sarvam credit, not money: it is prepaid. A topic lesson with voice counts as roughly 5 to 7 rupees.
+  "vars": { "REQUESTS_PER_MINUTE": 60, "RUPEES_PER_DAY": 40, "EVERYONE_RUPEES_PER_DAY": 250 }
+}

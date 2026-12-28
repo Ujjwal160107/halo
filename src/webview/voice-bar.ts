@@ -1,7 +1,7 @@
 import { RECORDING_LIMIT_SECONDS, type Activity, type FromView, type ViewState } from "../shared/view";
 import { clockTime, h, icon, iconButton, setText } from "./dom";
 import type { FocusName } from "./focus";
-import { STRINGS } from "./strings";
+import { stringsFor } from "./strings";
 
 export interface VoiceBar {
   /** The "Speaking…" row, then the dock. They stay in the page, so typing is never interrupted. */
@@ -51,8 +51,8 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     send({ type: "answer", text });
   }
 
-  function update({ activity: next, language, lesson, hasKey, recordingSupported }: ViewState): void {
-    const strings = STRINGS[language];
+  function update({ activity: next, language, freeAccess, lesson, hasKey, recordingSupported }: ViewState): void {
+    const strings = stringsFor({ language, freeAccess });
     errorMessage = strings.topics.playbackError;
     const previous = activity;
     activity = next;

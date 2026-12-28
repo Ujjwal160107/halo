@@ -4,14 +4,24 @@
 
 **Your AI writes the code. Halo teaches you what it wrote.**
 
-Halo is a VS Code extension for people learning to build software with AI coding agents.
-It spots a concept in the code you just generated, asks you to predict what happens, then
-explains it in Hinglish, Hindi or English using your own lines. Built with Sarvam AI for the
+Halo is a live teacher for people who build with Claude Code or Codex. Keep working in your own
+project. Halo picks up the concepts from your real chat, explains them out loud in Hinglish, Hindi
+or English, takes your questions and gives you a quick quiz. Built with Sarvam AI for the
 Sarvam Year-End Hackathon.
 
 ![Halo in VS Code explaining an N+1 query](docs/screenshot.png)
 
-## How a lesson works
+## Start in your own project
+
+1. Install the `.vsix`: **Extensions → … → Install from VSIX**.
+2. Open a project where you use Claude Code or Codex, and click the Halo icon in the activity bar.
+3. Press **Connect Claude Code** or **Connect Codex**, read what is shared and agree.
+4. Chat with your agent as usual. Pick a topic when it appears, listen, ask a question, take the quiz.
+
+A build with free access needs no key: requests go through [Halo's own server](server/README.md), which has a daily limit.
+Otherwise run **Halo: Add Sarvam API Key**.
+
+## How a code lesson works
 
 1. **Notice.** Claude Code, Codex, Cursor or you save a JavaScript or TypeScript file. Halo reads it on your machine.
 2. **Predict.** Halo asks one question about your code. Answer by voice or by typing.
@@ -102,8 +112,8 @@ code --install-extension halo-mentor-0.1.0.vsix
 
 Then, from the command palette:
 
-1. **Halo: Try the Chai Store Example** opens a small chai store with one lesson in each service.
-2. **Halo: Add Sarvam API Key** turns on voice and personal explanations. Halo still teaches without a key, using built-in lessons.
+1. **Halo: Add Sarvam API Key** turns on voice and personal explanations. Halo still teaches without a key, using built-in lessons.
+2. **Halo: Try the Chai Store Example** opens a small sample project, for when you have no agent chat yet.
 
 Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answers for now.
 
@@ -122,7 +132,8 @@ For the seven built-in concepts, Halo finds the pattern locally and computes the
 
 ## Privacy
 
-- Without a key, nothing leaves your machine.
+- Without a key or free access, nothing leaves your machine.
+- Free access starts only after you agree. It sends the same things as a key does, listed below, through Halo's own server to Sarvam. The server does not save or log them. It keeps how much each network address used that day, to hold the daily limit. Stop with **Halo: Stop Free Access**.
 - With a key, Halo sends Sarvam the function being discussed and your answers. In a workspace you have not trusted, it sends nothing until you answer or press a button. Secret filtering can miss sensitive content.
 - For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 3,000 filtered characters from the last four messages of the selected chat for discovery, explanation, follow-ups and checking. Questions you type, the explanation and up to three recent exchanges can go to Sarvam for follow-ups. Quizzes use the explanation, and playback sends the text to speak. Choosing a quiz answer stays local. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
