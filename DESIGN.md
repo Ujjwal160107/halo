@@ -46,7 +46,7 @@ Sentence case everywhere. No all-caps labels.
 
 ## Layout
 
-- One column, 20px gutters (34px when the panel is wider than 480px). No cards: sections are separated by space or one line.
+- One column, 20px gutters (34px when the panel is wider than 480px). Speech sits in bubbles. Everything else has no card: sections are separated by space or one line.
 - Order never changes: **question, conversation, picture, challenge, dock.**
 - The dock (mic and text input) is always visible at the bottom.
 - In a short panel the topics scroll inside themselves first, so the question and the dock can always be seen. Under 560px
@@ -55,8 +55,13 @@ Sentence case everywhere. No all-caps labels.
 
 ## Components
 
-**Mascot.** Pixel art at whole-number scales with `image-rendering: pixelated`. Appears once per screen, beside
+**Mascot.** Pixel art at whole-number scales with `image-rendering: pixelated`. The large one appears once per screen, beside
 the question or on the empty screen. Floats gently; stays still under reduced motion. It never blocks content.
+
+**Chat.** Halo is beside everything it says: replies, explanations, quiz questions and verdicts, and fix results. Its face is
+40px, the art's own size, and stays still. Its words sit in a `--raise` bubble that points at it. The learner's words sit on
+the right, in an outlined bubble with no face, labelled "You". Under 300px wide, Halo sits above its bubble. Buttons, pictures
+and code stay outside the bubbles.
 
 **Ticks.** One tick is one trip to the database. Never decorative. Ivory runs once, butter repeats. More than 200 are
 summarised in words, so a tick always equals exactly one trip.

@@ -1,6 +1,6 @@
 import { CONCEPT_STEPS, type FromView, type LessonView, type ToView, type Turn, type ViewState } from "../shared/view";
 import { createAnnouncer, resultOf, type Challenge } from "./announcer";
-import { clockTime, h, icon, iconButton, mascot, setText, speech } from "./dom";
+import { clockTime, h, haloSays, icon, iconButton, learnerSays, mascot, setText, speech } from "./dom";
 import { exampleButtons } from "./examples";
 import { createFocusKeeper, find, type FocusName } from "./focus";
 import { createPicture } from "./picture";
@@ -204,9 +204,9 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
 }
 
 function renderTurn(turn: Turn): HTMLElement {
-  const you = turn.who === "you";
   const time = turn.seconds === undefined ? "" : ` ${clockTime(Math.round(turn.seconds))}`;
-  return h("div", { class: `turn ${turn.who}` }, you && h("p", { class: "label" }, stringsFor(state).you + time), h("p", {}, turn.text));
+  const message = turn.who === "you" ? learnerSays(stringsFor(state).you + time, turn.text) : haloSays(mascotUrl, h("p", {}, turn.text));
+  return h("div", { class: "turn" }, message);
 }
 
 const nextButton = () =>
@@ -239,14 +239,13 @@ function renderSteps(lesson: LessonView): HTMLElement[] {
 function renderChallenge(challenge: Challenge): HTMLElement {
   const strings = stringsFor(state);
   if (challenge.status === "fixed") {
-    return h("section", { class: "challenge" }, h("h2", {}, challenge.message!), h("div", { class: "choices" }, nextButton(), waitingNote()));
+    return h("section", { class: "challenge" }, haloSays(mascotUrl, h("h2", {}, challenge.message!)), h("div", { class: "choices" }, nextButton(), waitingNote()));
   }
   const open = challenge.status === "ready" ? strings.sandbox : strings.openAgain;
   return h(
     "section",
     { class: "challenge" },
-    h("h2", {}, challenge.title),
-    h("p", { class: "label" }, resultOf(challenge, state.language) ?? challenge.body),
+    haloSays(mascotUrl, h("h2", {}, challenge.title), h("p", { class: "label" }, resultOf(challenge, state.language) ?? challenge.body)),
     h(
       "div",
       { class: "choices" },

@@ -1,5 +1,5 @@
 import { isKeyProblem, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
-import { h, icon, iconButton, setText, speech } from "./dom";
+import { h, haloSays, icon, iconButton, setText, speech } from "./dom";
 import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
@@ -45,7 +45,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   const toggle = h("button", { type: "button", class: "topics-toggle", "aria-controls": "topics-body", "data-focus": "chat-toggle", onclick: flip });
   const head = h("div");
   const result = h("div", { class: "topic-result" });
-  const study = createStudyControls(send, say);
+  const study = createStudyControls(mascotUrl, send, say);
   const foot = h("div");
   const body = h("div", { id: "topics-body", class: "topics-body" }, head, result, study.element, foot);
   const status = h("p", { class: "sr-only", role: "status" });
@@ -125,7 +125,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
 
   function renderHeading(text: string, hint?: string): HTMLElement {
     const words = [h(view.lesson ? "h2" : "h1", {}, text), hint && h("p", { class: "label" }, hint)];
-    // The lesson below already has the mascot, and there is only ever one.
+    // The lesson below already has the large mascot, and there is only ever one.
     return view.lesson ? h("div", {}, ...words) : speech(mascotUrl, ...words);
   }
 
@@ -234,11 +234,11 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   function renderResult(request: Request): HTMLElement[] {
     switch (request.status) {
       case "waiting":
-        return [h("p", { class: "label" }, strings.topics.explaining(request.topic))];
+        return [haloSays(mascotUrl, h("p", { class: "label" }, strings.topics.explaining(request.topic)))];
       case "answered":
-        return [h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer), h("p", { class: "label" }, strings.topics.generated)];
+        return [haloSays(mascotUrl, h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer)), h("p", { class: "label" }, strings.topics.generated)];
       case "failed":
-        return [h("p", {}, strings.topics.errors[request.error])];
+        return [haloSays(mascotUrl, h("p", {}, strings.topics.errors[request.error]))];
     }
   }
 

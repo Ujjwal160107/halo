@@ -1,5 +1,5 @@
 import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
-import { h } from "./dom";
+import { h, haloSays, learnerSays } from "./dom";
 import type { TopicControl } from "./focus";
 import type { Strings } from "./strings";
 import { studyProblem, type TopicAction } from "./topic-state";
@@ -10,7 +10,7 @@ type Send = (action: TopicAction) => void;
 type Say = (text: string) => void;
 
 /** The quiz and the question box under an explanation. Each explanation gets new ones, so nothing carries over. */
-export function createStudyControls(send: Send, say: Say) {
+export function createStudyControls(mascotUrl: string, send: Send, say: Say) {
   const element = h("div", { class: "topic-study", hidden: true });
   let shown = "";
   let study: ReturnType<typeof createStudy> | undefined;
@@ -25,7 +25,7 @@ export function createStudyControls(send: Send, say: Say) {
     const target = { id: chat.selected, topic: chat.topic };
     const explanation = JSON.stringify([target, chat.answer]);
     if (!study || shown !== explanation) {
-      study = createStudy(target, send, say);
+      study = createStudy(mascotUrl, target, send, say);
       element.replaceChildren(...study.elements);
       shown = explanation;
     }
@@ -36,7 +36,7 @@ export function createStudyControls(send: Send, say: Say) {
   return { element, update };
 }
 
-function createStudy(target: Target, send: Send, say: Say) {
+function createStudy(mascotUrl: string, target: Target, send: Send, say: Say) {
   const discussion = h("div");
   const quiz = h("div");
   const notice = h("p", { class: "label" });
@@ -90,8 +90,8 @@ function createStudy(target: Target, send: Send, say: Say) {
         ? button(`hear-${index}`, `${preparing} ${strings.hush}`, () => send({ type: "stopTopic", ...target }))
         : button(`hear-${index}`, listen, () => send({ type: "hearTopic", ...target, index }));
     const replies = study.replies.flatMap(({ question, answer }, i) => [
-      h("p", { class: "label" }, `${strings.you} · ${question}`),
-      h("p", { class: "topic-answer" }, answer),
+      learnerSays(strings.you, question),
+      haloSays(mascotUrl, h("p", { class: "topic-answer" }, answer)),
       hear(i + 1),
     ]);
     return [hear(0), ...replies];
@@ -105,9 +105,12 @@ function createStudy(target: Target, send: Send, say: Say) {
     }
     const { question, options, correct, reason } = study.quiz;
     const feedback = h("p");
+    const verdict = haloSays(mascotUrl, feedback);
+    verdict.hidden = true;
     const pick = (choice: number) => {
       picked = choice;
       feedback.textContent = `${choice === correct ? topics.correct : `${topics.incorrect} “${options[correct]}”.`} ${reason}`;
+      verdict.hidden = false;
       buttons.forEach((option, i) => option.setAttribute("aria-pressed", String(i === choice)));
     };
     const buttons = options.map((option, i) =>
@@ -117,7 +120,7 @@ function createStudy(target: Target, send: Send, say: Say) {
       }),
     );
     if (picked !== undefined) pick(picked);
-    return [h("b", {}, question), ...buttons, feedback];
+    return [haloSays(mascotUrl, h("b", {}, question)), ...buttons, verdict];
   }
 
   function renderNotice(strings: Strings): void {
