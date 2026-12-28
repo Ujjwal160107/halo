@@ -6,6 +6,7 @@ import type { Sarvam } from "../src/app/mentor";
 import { addHooks, parseEvent, removeHooks } from "../src/extension/claude-hooks";
 import { ancestry } from "../src/extension/terminal";
 import { TopicPicker } from "../src/extension/topic-picker";
+import { lessonReply, lessonShown } from "./topic-lesson";
 import type { ChatView } from "../src/shared/view";
 
 it("keeps existing Codex hooks and handles multi-file patches, moves and deletes", () => {
@@ -33,8 +34,8 @@ it("removes sensitive lines before sending and rejects ungrounded model suggesti
 });
 
 it("discovers a previously unknown topic, caches it and uses it for a checked explanation", async () => {
-  const chat = vi.fn().mockResolvedValueOnce('["Bloom filters"]').mockResolvedValueOnce("A probabilistic data structure. Could it give a false positive?");
-  const client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
+  const chat = vi.fn().mockResolvedValueOnce('["Bloom filters"]').mockResolvedValueOnce(lessonReply("A probabilistic data structure. Could it give a false positive?"));
+  const client = { chat, write: chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   const publish = vi.fn<(state: ChatView) => void>();
   let enabled = false;
   const picker = new TopicPicker("/p", () => false, () => client, () => "english", publish,
@@ -49,7 +50,7 @@ it("discovers a previously unknown topic, caches it and uses it for a checked ex
   await picker.refresh(true, undefined, undefined, true);
   expect(chat).toHaveBeenCalledTimes(1);
   await picker.explain("codex/1", "Bloom filters");
-  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: "A probabilistic data structure. Could it give a false positive?" }));
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: lessonShown("A probabilistic data structure. Could it give a false positive?") }));
   expect(JSON.stringify(publish.mock.calls)).not.toContain("Explain Bloom filters");
 });
 

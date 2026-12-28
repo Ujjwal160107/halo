@@ -173,6 +173,9 @@ export type ChatMatch = "terminal" | "title" | "last" | "recent" | "chosen" | "u
  * filtering, or how the request failed.
  */
 export type TopicFinding = "ai" | "checking" | "off" | "no-key" | "none" | "filtered" | SarvamFailure;
+/** How much of a chat may go to Sarvam at once. The learner agrees to this number, so a change asks them again. */
+export const EXCERPT_LIMIT = 3000;
+
 export interface TopicStudyView {
   replies: { question: string; answer: string }[];
   quiz?: { question: string; options: string[]; correct: number; reason: string };

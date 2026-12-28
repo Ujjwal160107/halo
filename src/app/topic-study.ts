@@ -1,15 +1,14 @@
 import type { Line } from "../core/concept";
 import { redact } from "../core/redact";
 import type { Language, TopicStudyView } from "../shared/view";
-import { teachTopic, topicQuiz } from "./chat-topics";
 import { failureOf, locale, type Sarvam } from "./mentor";
+import { answerQuestion, topicQuiz, type TopicLesson } from "./topic-teacher";
 
-export interface TopicContext {
+export interface TopicContext extends TopicLesson {
   id: string;
   topic: string;
   language: Language;
   conversation?: string;
-  line: Line;
 }
 
 /** Lives only for the selected explanation. The transcript and spoken script never enter view state. */
@@ -32,7 +31,7 @@ export class TopicStudy {
 
   async request(question?: string) {
     if (this.view.pending || !this.current()) return;
-    const { topic, conversation, language, line } = this.context;
+    const { topic, conversation, language, line, quiz } = this.context;
     const client = this.client(this.current);
     this.view.failure = undefined;
     this.view.pending = question === undefined ? "quiz" : "question";
@@ -41,13 +40,13 @@ export class TopicStudy {
     try {
       if (!client) { this.view.failure = "key"; return; }
       if (question === undefined) {
-        this.view.quiz = await topicQuiz(client, language, topic, line.speech, this.current);
+        this.view.quiz = await topicQuiz(client, language, topic, line.speech, quiz, this.current);
       } else {
         const text = redact(question.trim().slice(0, 600));
         if (!text) return;
-        const reply = await teachTopic(client, language, topic, [topic], conversation, this.current, {
+        const reply = await answerQuestion(client, language, { topic, conversation }, {
           explanation: line.speech, recent: this.view.replies.slice(-3), question: text,
-        });
+        }, this.current);
         if (!this.current()) return;
         this.view.replies.push({ question: text, answer: reply.text });
         this.lines.push(reply);

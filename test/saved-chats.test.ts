@@ -64,7 +64,7 @@ it("keeps the latest question in bounded context while omitting injected editor 
     line({ type: "response_item", payload: { type: "message", role: "assistant", phase: "final_answer",
       content: [{ type: "output_text", text: "A long answer. ".repeat(500) + "Cache expiry." }] } });
   const text = excerpt(codexTranscript(log).turns);
-  expect(text.length).toBeLessThanOrEqual(1200);
+  expect(text.length).toBeLessThanOrEqual(3000);
   expect(text).toContain("Learner: Why use Redis?");
   expect(text).toContain("Cache expiry.");
   expect(text).not.toMatch(/Python|Git|made-up|private-file|tool-only/);

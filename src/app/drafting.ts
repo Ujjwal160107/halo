@@ -10,6 +10,8 @@ export interface Drafting<Draft> {
   read(reply: string): Draft | undefined;
   /** How sure a second model is, from 0 to 1. It catches what the writer gets wrong. */
   trust(draft: Draft): Promise<number>;
+  /** The least trust that is enough. */
+  minTrust?: number;
   /** Written at the same time. The most trusted one wins. */
   drafts: number;
   /** How many times to try before giving up. */
@@ -19,7 +21,7 @@ export interface Drafting<Draft> {
 }
 
 /** Everything a model writes for the learner comes through here: draft, check, try again, or nothing. */
-export async function acceptedDraft<Draft>({ write, read, trust, drafts, rounds, wanted = () => true }: Drafting<Draft>): Promise<Draft | undefined> {
+export async function acceptedDraft<Draft>({ write, read, trust, minTrust = MIN_TRUST, drafts, rounds, wanted = () => true }: Drafting<Draft>): Promise<Draft | undefined> {
   const attempt = async () => {
     const draft = read(await write());
     return draft && wanted() ? { draft, trust: await trust(draft) } : undefined;
@@ -28,7 +30,7 @@ export async function acceptedDraft<Draft>({ write, read, trust, drafts, rounds,
     const tries = await Promise.allSettled(Array.from({ length: drafts }, attempt));
     if (tries.every((t) => t.status === "rejected")) throw (tries[0] as PromiseRejectedResult).reason;
     const best = tries
-      .flatMap((t) => (t.status === "fulfilled" && t.value && t.value.trust >= MIN_TRUST ? [t.value] : []))
+      .flatMap((t) => (t.status === "fulfilled" && t.value && t.value.trust >= minTrust ? [t.value] : []))
       .sort((x, y) => y.trust - x.trust)[0];
     if (best) return wanted() ? best.draft : undefined;
   }

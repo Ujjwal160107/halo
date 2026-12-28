@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { teachTopic, extractTopics } from "../app/chat-topics";
+import { extractTopics } from "../app/chat-topics";
 import { failureOf, type Sarvam } from "../app/mentor";
+import { teachTopic } from "../app/topic-teacher";
 import type { ChatSource, ChatSummary, ChatView, Language, TopicFinding } from "../shared/view";
 import { codexChoices } from "./codex-chats";
 import { topicChoices } from "./chats";
@@ -78,7 +79,7 @@ export class TopicPicker {
     this.lastFocus = focus;
     const scan = ++this.scanId;
     const leavingChat = !focus && previous?.status === "ready" && ["terminal", "title", "last"].includes(previous.match);
-    // Do not unmount the study while rescanning. A different selection or excerpt replaces it below.
+    // Do not unmount the study while rescanning. A different chat replaces it below.
     const studying = previous?.status === "ready" && previous.topic && !previous.error;
     if ((!live || !sameFocus) && !(studying && (sameFocus || leavingChat))) {
       this.revision++;
@@ -109,10 +110,8 @@ export class TopicPicker {
       const id = next.selected;
       const text = samples?.get(id);
       const current = this.state;
-      const same = current?.status === "ready" && current.selected === id &&
-        this.samples?.get(id) === text &&
-        (text !== undefined || JSON.stringify(current.chats.find(c => c.id === id)?.labels) ===
-          JSON.stringify(next.chats.find(c => c.id === id)?.labels));
+      // An agent keeps writing while the learner reads, so new messages in this chat leave the lesson open.
+      const same = current?.status === "ready" && current.selected === id;
       this.samples = samples;
       // File events for other chats should not cancel an explanation in progress.
       if ((sameFocus || leavingChat) && same && current.topic && !current.answer && !current.error) return;
@@ -186,11 +185,10 @@ export class TopicPicker {
     this.set(pending);
     try {
       const language = this.language();
-      const line = await teachTopic(client, language, topic, chat.labels, conversation, wanted);
-      if (!line.text.trim()) throw new Error("Empty topic explanation");
+      const lesson = await teachTopic(client, language, { topic, conversation }, wanted);
       if (!wanted() || this.language() !== language) return;
-      this.set({ ...pending, answer: line.text });
-      return { id, topic, language, line, conversation };
+      this.set({ ...pending, answer: lesson.line.text });
+      return { id, topic, language, conversation, ...lesson };
     } catch (error) {
       if (wanted()) this.set({ ...pending, error: failureOf(error) });
     }

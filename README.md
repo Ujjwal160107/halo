@@ -113,7 +113,7 @@ Voice needs `arecord`, `sox` or `ffmpeg` installed. On Windows, type your answer
 |---|---|
 | Saaras v4 | Hears code-mixed answers, with your function names as key terms |
 | Prism | Judges answers given in your own words, and checks AI-written lessons against the code |
-| Token Factory (GLM 5.3) | Writes a lesson from what Claude Code just did |
+| Token Factory (GLM 5.3) | Writes a lesson from what your agent just did, and teaches the topics found in your chats |
 | Sarvam 105B | Writes questions and explanations from your code, and answers follow-up questions |
 | Transliterate | Shows spoken Hindi in Roman script when the model's own Roman text does not match |
 | Bulbul v4 Flash | Speaks |
@@ -124,7 +124,7 @@ For the seven built-in concepts, Halo finds the pattern locally and computes the
 
 - Without a key, nothing leaves your machine.
 - With a key, Halo sends Sarvam the function being discussed and your answers. In a workspace you have not trusted, it sends nothing until you answer or press a button. Secret filtering can miss sensitive content.
-- For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 1,200 filtered characters from the last four messages of the selected chat for discovery, explanation, follow-ups and checking. Questions you type, the explanation and up to three recent exchanges can go to Sarvam for follow-ups. Quizzes use the explanation, and playback sends the text to speak. Choosing a quiz answer stays local. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
+- For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 3,000 filtered characters from the last four messages of the selected chat for discovery, explanation, follow-ups and checking. Questions you type, the explanation and up to three recent exchanges can go to Sarvam for follow-ups. Quizzes use the explanation, and playback sends the text to speak. Choosing a quiz answer stays local. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
 - The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.

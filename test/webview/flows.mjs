@@ -386,7 +386,7 @@ export const FLOWS = {
     await page.open({ scenario: "welcome, no key" });
     check("before a key is added", (await text()).includes("sends Sarvam the function"));
     const privacy = await text();
-    check("covers audio, optional excerpts and filtering limits", privacy.includes("transcription") && privacy.includes("Dynamic Topics") && privacy.includes("1,200") && privacy.includes("can miss secrets"));
+    check("covers audio, optional excerpts and filtering limits", privacy.includes("transcription") && privacy.includes("Dynamic Topics") && privacy.includes("3,000") && privacy.includes("can miss secrets"));
     check("agent details are left out until connected", !(await text()).includes("closing message"));
     await page.open({ scenario: "connected, no key" });
     check("covers either connected agent", (await text()).includes("Claude Code or Codex") && (await text()).includes("closing message"));

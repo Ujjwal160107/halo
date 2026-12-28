@@ -1,4 +1,5 @@
 import { redact } from "../core/redact";
+import { EXCERPT_LIMIT } from "../shared/view";
 import { patterns } from "./topic-keywords";
 
 /** One side's part of an exchange. Everything an agent says in one go is a single turn. */
@@ -51,10 +52,9 @@ function withoutSecrets(text: string): string {
   }).filter(Boolean).join("\n");
 }
 
-const LIMIT = 1200;
 const NAMES = { learner: "Learner: ", agent: "Agent: " };
 /** The question is what the learner cares about, so an agent's long answer cannot push it out. */
-const SHARE = { learner: 600, agent: 450 };
+const SHARE = { learner: 700, agent: 1500 };
 const FILLER = /^(?:ok(?:ay)?|y(?:es|eah|ep)|no|sure|thanks?|thank you|continue|go ahead|do it|please do|haan|theek hai|हाँ|ठीक है)[\s.!,]*$/i;
 
 function shorten(text: string, room: number): string {
@@ -70,7 +70,7 @@ export function excerpt(turns: ChatTurn[]): string {
     .filter(({ text }) => text && !FILLER.test(text))
     .slice(-4);
   const parts: string[] = [];
-  let room = LIMIT;
+  let room = EXCERPT_LIMIT;
   for (const { who, text } of recent.reverse()) {
     if (room < 40) break;
     const part = NAMES[who] + shorten(text, Math.min(SHARE[who], room) - NAMES[who].length);

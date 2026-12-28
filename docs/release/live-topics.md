@@ -2,13 +2,28 @@
 
 Halo asks once per trusted local workspace after a key is added, or when the sidebar opens with an existing key. No and dismissal both keep local keywords and general explanations. The Enable Dynamic Topics and Disable Dynamic Topics commands change that choice.
 
-With permission, Halo uses at most 1,200 characters from the last four messages of the selected chat. It removes likely secrets and fenced code. Private text can still get through. The extension keeps excerpts in memory. The sidebar gets the topics and the answer.
+With permission, Halo uses at most 3,000 characters from the last four messages of the selected chat. It removes likely secrets and fenced code. Private text can still get through. The extension keeps excerpts in memory. The sidebar gets the topics and the answer.
 
-Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again for a draft and a Prism check. Halo tries once more if a draft fails the checks. Hinglish adds a request to switch to Roman letters. An empty excerpt gets a general explanation.
+Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again. GLM 5.3 writes the lesson and a quiz in one call, and Prism checks each before the learner sees it. GLM also answers follow-up questions. Halo tries once more if a draft fails. Hinglish adds four short requests to spell the lesson in Roman letters. The lesson stays open when the chat gets new messages. An empty excerpt gets a general explanation.
 
 Halo checks the permission again before every request, including a retry after Sarvam was busy. If you turned topics off, hid the sidebar or picked something else meanwhile, nothing more is sent.
 
-## Live check on 27 December 2026
+## Live check on 28 December 2026
+
+All chats were made up. The coding agent read every result; no person has. The check used 60 requests: 36 on the old prompts, 24 on the new ones.
+
+| Case | Sarvam 105B, old prompts | GLM 5.3, new prompts |
+| --- | --- | --- |
+| Debouncing lesson | Gave "sanitise untrusted data" as the best practice, copied from its own prompt | Best practice about the delay. One said three requests for two letters |
+| Menu caching topic | "database query optimization" | "caching" |
+| "What happens after ten minutes?" | Said the old menu still shows | Said the entry expires and the next request reads the database |
+| "What if the first request times out?" | Correct on the second draft, with a rule written for this question | Correct without that rule |
+| "What if I type slowly?" | Correct on the second draft, with a rule | First draft wrong and refused (0.53). The second was correct at 0.79, so the limit for topics is 0.7 |
+| Two admins overwrite each other | Not tried | Named optimistic concurrency control. Lesson and quiz correct |
+
+Topics took 0.2 to 0.4 seconds, a lesson 3.6 to 6.7 seconds, an answer 1.8 to 3.5 seconds per draft, and a prepared quiz 0.1 seconds. Hinglish lessons were refused twice because GLM wrote Hindi in Roman letters. After the script rule moved to the end of the prompt, two Hindi lessons came back in Devanagari. A full Hinglish lesson has not been tried live since.
+
+## Live check on 27 December 2026, before the change above
 
 The coding agent read every result. No person has reviewed them. A separate counter stopped spending at 30 requests. All six chats were made up for this check. No saved chats were used.
 

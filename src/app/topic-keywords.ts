@@ -1,4 +1,3 @@
-import { mechanism } from "./topic-precision";
 import type { ChatTurn } from "./chat-turns";
 
 // Offline catalogue, also used when remote discovery is disabled.
@@ -51,4 +50,17 @@ export function rankTopics(turns: ChatTurn[]) {
     }
   });
   return [...scores.keys()].sort((a, b) => scores.get(b)! - scores.get(a)!).slice(0, 5);
+}
+
+/** Match the behaviour, independently of tool names or the domain of the example. */
+export function mechanism(text: string) {
+  const reset = /\b(?:reset|restart|cancel|reschedule)\w*\b.{0,32}\b(?:timer|timeout|delay)\b/i;
+  const quiet = /\b(?:silence|inactivity|quiet period|pause in|stops? (?:typing|scrolling)|(?:typing|scrolling|events?|input) stops?)\b/i;
+  const repeated = /\b(?:each|every|another|new|last) (?:\w+ )?(?:event|input|change|keystroke|keypress|call|update|click)\b/i;
+  const stream = /\b(?:typing|scrolling|events?|keystrokes?|inputs?|clicks?|updates?)\b/i;
+  if ((reset.test(text) && (quiet.test(text) || repeated.test(text))) ||
+      (quiet.test(text) && stream.test(text) && /\b(?:wait|only|until|after)\b/i.test(text))) return "Debouncing";
+  if (/\b(?:operation|request|transaction|deduplication|idempotency)[ _-]?(?:id|identifier|key)\b/i.test(text) &&
+      /\b(?:duplicat\w*|retries|retry|replay\w*|repeated)\b/i.test(text) &&
+      /\b(?:return|reuse|store|save|ignore|reject|skip|prevent|avoid)\w*\b/i.test(text)) return "Idempotency";
 }
