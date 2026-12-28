@@ -129,6 +129,7 @@ function receive(message: Message): void {
       return;
     }
     case "stopTopic":
+      if (state.chat?.status === "ready" && studying().mic) show({ chat: { ...state.chat, study: { ...studying(), mic: undefined } } });
       return post({ type: "stop" });
     case "hearTopic":
     case "hear":

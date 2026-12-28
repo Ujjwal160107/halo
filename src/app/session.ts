@@ -146,6 +146,11 @@ export class Session {
       this.active.turns[index] = { who: "halo", text: builtIn(this.context(this.active), verdict).text };
     }
     if (languageChanged || settings.speakReplies === false || settings.visible === false || settings.hasKey === false) this.silence();
+    // The microphone never stays on out of sight, or when nothing can be sent.
+    if (this.dictation.isOpen && (settings.visible === false || settings.hasKey === false)) {
+      this.dictation.cancel();
+      this.activity = "idle";
+    }
     if (settings.hasKey || languageChanged) this.notice = undefined;
     if (settings.hasKey) this.lessons.retry();
     if (this.active?.preparing) void this.prepare(this.active);
@@ -246,7 +251,7 @@ export class Session {
   }
 
   async toggleMic(): Promise<void> {
-    if (this.activity === "listening") return this.dictation.toggle();
+    if (this.dictation.isOpen) return this.dictation.toggle();
     if (!this.active || this.active.preparing || this.activity !== "idle") return;
     this.silence();
     this.notice = undefined;

@@ -14,6 +14,9 @@ export interface TopicContext extends TopicLesson {
   conversation?: string;
 }
 
+/** What may be sent and shown of a question. */
+const questionIn = (text: string) => redact(text.trim().slice(0, 600));
+
 /** Lives only for the selected explanation. The transcript and spoken script never enter view state. */
 export class TopicStudy {
   readonly view: TopicStudyView = { replies: [] };
@@ -46,7 +49,8 @@ export class TopicStudy {
       },
       heard: (text) => {
         this.view.mic = undefined;
-        return this.request(text);
+        this.view.heard = questionIn(text);
+        return this.request(this.view.heard);
       },
       failed: (why) => {
         this.view.mic = undefined;
@@ -63,6 +67,7 @@ export class TopicStudy {
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
     const kind = question === undefined ? "quiz" : "question";
+    if (question !== this.view.heard) this.view.heard = undefined;
     this.view.problem = undefined;
     this.view.pending = kind;
     this.publish();
@@ -72,12 +77,13 @@ export class TopicStudy {
       if (question === undefined) {
         this.view.quiz = await topicQuiz(client, language, topic, explanation, quiz, this.current);
       } else {
-        const text = redact(question.trim().slice(0, 600));
+        const text = questionIn(question);
         if (!text) return;
         const { line, answer } = await answerQuestion(client, language, { topic, conversation }, {
           explanation, recent: this.recent.slice(-3), question: text,
         }, this.current);
         if (!this.current()) return;
+        this.view.heard = undefined;
         this.view.replies.push({ question: text, answer: line.text });
         this.recent.push({ question: text, answer });
         this.lines.push(line);
@@ -96,15 +102,16 @@ export class TopicStudy {
   /** Starts asking aloud, or stops and sends what was said. */
   async toggleMic() {
     if (this.view.mic === "transcribing" || this.view.pending || !this.current()) return;
-    if (!this.view.mic) this.view.problem = undefined;
+    if (!this.view.mic) this.view.problem = this.view.heard = undefined;
     return this.dictation.toggle();
   }
 
-  /** Closes the microphone without asking anything. The caller draws the panel. */
+  /** Closes the microphone without asking anything. */
   closeMic() {
     if (!this.view.mic) return;
     this.dictation.cancel();
     this.view.mic = undefined;
+    if (this.current()) this.publish();
   }
 
   /** Nothing may be recorded once it can no longer be sent. */

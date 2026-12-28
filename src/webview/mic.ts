@@ -33,9 +33,10 @@ export function createMic(name: FocusName, press: () => void, live: boolean, spe
   function update(activity: Activity, strings: Strings, waiting = false): void {
     const was = listening;
     listening = activity === "listening";
+    const open = listening || activity === "opening";
     busy = waiting || activity === "transcribing" || activity === "thinking";
-    button.replaceChildren(icon(listening ? "stop" : "mic"));
-    nameControl(button, listening ? strings.stop : speak(strings));
+    button.replaceChildren(icon(open ? "stop" : "mic"));
+    nameControl(button, open ? strings.stop : speak(strings));
     // Not `disabled`, which would drop keyboard focus as soon as the learner stops recording.
     button.setAttribute("aria-disabled", String(busy));
     setText(doing, listening ? strings.listening : (strings.busy[activity] ?? ""));

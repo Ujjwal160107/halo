@@ -12,7 +12,7 @@ function setup() {
   const settings = { current: true, auto: false };
   const transcribe = vi.fn().mockResolvedValue("Why expire it?");
   const stop = vi.fn().mockResolvedValue({ wav: new Uint8Array([1]), seconds: 3 });
-  const microphone = { record: vi.fn<Microphone["record"]>(async () => ({ stop })), level: vi.fn() };
+  const microphone = { record: vi.fn<Microphone["record"]>(async (onLevel) => (onLevel(0.5), { stop })), level: vi.fn() };
   const client = { write: chat, choose, speak, transcribe } as unknown as Sarvam;
   const study = new TopicStudy({
     id: "codex/demo", topic: "Redis", language: "english",
@@ -230,6 +230,44 @@ describe("asking aloud", () => {
     await opening;
     expect(stop).toHaveBeenCalledTimes(1);
     expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("listens only once sound arrives, and an earlier stop is not a failure", async () => {
+    const { study, microphone, stop, transcribe } = setup();
+    let sound!: (level: number) => void;
+    microphone.record.mockImplementation(async (onLevel) => (sound = onLevel, { stop }));
+    await study.toggleMic();
+    expect(study.view.mic).toBe("opening");
+    await study.toggleMic();
+    expect(study.view).toEqual({ replies: [] });
+    expect(stop).toHaveBeenCalledTimes(1);
+    sound(0.5);
+    expect(study.view.mic).toBeUndefined();
+    await study.toggleMic();
+    sound(0.5);
+    expect(study.view.mic).toBe("listening");
+    expect(microphone.level).toHaveBeenCalledTimes(1);
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("explains a recorder that gives up before any sound", async () => {
+    const { study, microphone, stop } = setup();
+    stop.mockRejectedValue(new Error("no microphone"));
+    microphone.record.mockImplementation(async () => ({ stop }));
+    await study.toggleMic();
+    microphone.record.mock.calls[0]![1]();
+    await vi.waitFor(() => expect(study.view.problem).toMatchObject({ kind: "mic", text: expect.stringContaining("no microphone") }));
+  });
+
+  it("keeps the spoken question when it could not be answered", async () => {
+    const { study, chat } = setup();
+    chat.mockRejectedValueOnce(new SarvamError("busy", "busy"));
+    await study.toggleMic();
+    await study.toggleMic();
+    expect(study.view).toMatchObject({ heard: "Why expire it?", problem: { kind: "question", reason: "busy" }, replies: [] });
+    await study.request("Why expire it?");
+    expect(study.view.heard).toBeUndefined();
+    expect(study.view.replies).toHaveLength(1);
   });
 
   it("says what went wrong, and forgets it at the next try", async () => {

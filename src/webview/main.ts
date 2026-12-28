@@ -85,6 +85,7 @@ function nextControl(name: FocusName, sameLesson: boolean): HTMLElement | undefi
   if (control && (sameLesson || name !== "next")) return control;
   if (state.lesson && OPENS_A_LESSON.includes(name)) return voice.field();
   if (name === "chat-quiz") return find("chat-option-0") ?? topics.nearest();
+  if (name === "chat-mic") return find("chat-question") ?? topics.nearest();
   if (name.startsWith("chat-")) return topics.nearest();
   if (state.activity !== "idle") return undefined;
   if (state.lesson) return name === "sandbox" && sameLesson ? find("next") : voice.field();

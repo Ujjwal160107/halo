@@ -103,14 +103,23 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     service.replies["/speech-to-text"] = { transcript: "Who clears the cache?" };
     try {
       const mic = () => halo.send({ type: "micTopic", ...target });
+      // A lesson is open, so the topics are folded away. The real panel does not let the microphone stay on there.
+      assert.ok(halo.state()!.lesson);
       await mic();
-      assert.equal(chat()!.study!.mic, "listening");
-      await until("the recorder to send sound", () => existsSync(join(tools, "ready")));
+      await until("the panel to close a microphone that is out of sight", () => !chat()!.study!.mic);
+      while (halo.state()!.lesson) await halo.send({ type: "next", id: halo.state()!.lesson!.id });
+      await mic();
+      assert.equal(chat()!.study!.mic, "opening", "nothing is heard yet");
+      await until("sound to arrive", () => chat()!.study!.mic === "listening");
+      await until("all of it", () => existsSync(join(tools, "ready")));
       await new Promise((resolve) => setTimeout(resolve, 200));
       await mic();
       assert.equal(chat()!.study!.replies.at(-1)!.question, "Who clears the cache?", JSON.stringify(chat()!.study!.problem));
       const heard = () => service.calls.filter((c) => c.path === "/speech-to-text").length;
       assert.equal(heard(), 1);
+      await mic();
+      await halo.send({ type: "stopTopic", ...target });
+      assert.equal(chat()!.study!.mic, undefined, "folding the topics closes it");
       await mic();
       await vscode.commands.executeCommand("workbench.action.closeSidebar");
       await until("the microphone to close with the sidebar", () => !chat()?.study?.mic);

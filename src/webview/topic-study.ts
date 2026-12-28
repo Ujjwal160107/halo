@@ -34,7 +34,7 @@ export function createStudyControls(send: Send, say: Say) {
     study.update(chat.study ?? { replies: [] }, strings, canSpeak);
   }
 
-  return { element, update, showLevel: (level: number) => study?.showLevel(level) };
+  return { element, update, stopRecording: () => study?.stopRecording(), showLevel: (level: number) => study?.showLevel(level) };
 }
 
 function createStudy(target: Target, send: Send, say: Say) {
@@ -52,6 +52,12 @@ function createStudy(target: Target, send: Send, say: Say) {
   /** The option they picked, and the question they last sent. The host knows neither. */
   let picked: number | undefined;
   let sent = "";
+
+  /** The microphone never stays on out of sight. */
+  function stopRecording(): void {
+    // Not during a redraw: the answer is another one.
+    if (study.mic === "opening" || study.mic === "listening") queueMicrotask(() => send({ type: "stopTopic", ...target }));
+  }
 
   function ask(event: Event): void {
     event.preventDefault();
@@ -71,6 +77,7 @@ function createStudy(target: Target, send: Send, say: Say) {
     if (key === drawn) return;
     drawn = key;
     const replied = next.replies.length > study.replies.length;
+    const failed = !!next.problem && !study.problem;
     const newQuiz = !!next.quiz && !study.quiz;
     study = next;
     canSpeak = speakable;
@@ -84,6 +91,8 @@ function createStudy(target: Target, send: Send, say: Say) {
     submit.setAttribute("aria-disabled", String(!!study.pending));
     // Not when they have already started on the next question.
     if (replied && field.value === sent) field.value = "";
+    // They need not say it again.
+    if (failed && next.heard && !field.value) field.value = next.heard;
     form.dataset.activity = study.mic ?? "idle";
     mic.update(study.mic ?? "idle", strings, !!study.pending);
     showMic();
@@ -108,7 +117,7 @@ function createStudy(target: Target, send: Send, say: Say) {
       haloSays(h("p", { class: "topic-answer" }, answer)),
       hear(i + 1),
     ]);
-    return [hear(0), ...replies];
+    return [hear(0), ...replies, ...(study.pending && study.heard ? [learnerSays(strings.you, study.heard)] : [])];
   }
 
   function renderQuiz({ topics }: Strings): HTMLElement[] {
@@ -146,5 +155,5 @@ function createStudy(target: Target, send: Send, say: Say) {
     if (problem && problem.kind !== "mic" && isKeyProblem(problem.reason)) notice.append(button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
   }
 
-  return { elements: [discussion, quiz, notice, form], update, showLevel: mic.showLevel };
+  return { elements: [discussion, quiz, notice, form], update, stopRecording, showLevel: mic.showLevel };
 }

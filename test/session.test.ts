@@ -35,7 +35,7 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
     silence: () => void log.silenced++,
     highlight: (_, notes) => void (log.notes = notes),
     openSandbox: async (f) => void log.sandboxes.push(f),
-    record: async () => ({ stop: async () => ({ wav: new Uint8Array([1, 2, 3]), seconds: 6 }) }),
+    record: async (onLevel) => (onLevel(0.5), { stop: async () => ({ wav: new Uint8Array([1, 2, 3]), seconds: 6 }) }),
   };
   let written: SavedLesson[] = [];
   const store: Store = {
@@ -319,7 +319,7 @@ describe("with Sarvam", () => {
 
 it("says why the microphone failed and lets the learner carry on", async () => {
   const t = setup();
-  t.host.record = async () => ({ stop: async () => { throw new Error("device busy"); } });
+  t.host.record = async (onLevel) => (onLevel(0.5), { stop: async () => { throw new Error("device busy"); } });
   t.change("orders.ts", orders);
   await t.session.toggleMic();
   await t.session.toggleMic();
@@ -335,6 +335,17 @@ it("closes the microphone when the learner asks for the answer instead", async (
   await t.session.reveal();
   expect(stop).toHaveBeenCalledTimes(1);
   expect(t.state.lesson!.turns).toHaveLength(2);
+});
+
+it.each([["hidden", { visible: false }], ["left without a key", { hasKey: false }]])("closes the microphone when the panel is %s", async (_, change) => {
+  const t = setup();
+  const stop = vi.fn(async () => ({ wav: new Uint8Array([1]), seconds: 6 }));
+  t.host.record = async (onLevel) => (onLevel(0.5), { stop });
+  t.change("orders.ts", orders);
+  await t.session.toggleMic();
+  t.session.configure(change);
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(t.state).toMatchObject({ activity: "idle", lesson: { turns: [] } });
 });
 
 it("cancels when the mic is stopped before it has opened", async () => {

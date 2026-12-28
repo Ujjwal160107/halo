@@ -1,4 +1,4 @@
-import { isKeyProblem, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
+import { isKeyProblem, type Activity, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
 import { h, haloSays, icon, iconButton, setText, speech } from "./dom";
 import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
@@ -22,6 +22,7 @@ export interface TopicView {
   language: Language;
   hasKey: boolean;
   recordingSupported?: boolean;
+  activity: Activity;
   freeAccess?: ViewState["freeAccess"];
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
@@ -63,6 +64,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     toggle.hidden = !view.lesson;
     toggle.setAttribute("aria-expanded", String(open));
     body.hidden = !!view.lesson && !open;
+    if (body.hidden) study.stopRecording();
   }
 
   function update(next: TopicView): void {
@@ -87,7 +89,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     // One that arrives by itself does not close what they are reading.
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
-    study.update(chat, strings, canRecord(view));
+    study.update(chat, strings, canRecord(view) && view.activity === "idle");
     if (!screen) return;
 
     const topics = screen.kind === "topics" ? screen : undefined;

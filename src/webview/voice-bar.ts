@@ -48,14 +48,14 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     const strings = stringsFor({ language, freeAccess });
     errorMessage = strings.topics.playbackError;
     activity = next;
-    const listening = activity === "listening";
+    const recording = activity === "opening" || activity === "listening";
 
     // The first answer works locally. Asking another question requires Sarvam. A recording can always be stopped.
-    const needsKey = !!lesson?.answered && !hasKey && !listening;
+    const needsKey = !!lesson?.answered && !hasKey && !recording;
     followUpKey.hidden = !needsKey;
     followUpKey.textContent = strings.followUpKey;
     dock.hidden = !lesson || needsKey;
-    mic.button.hidden = !listening && !canRecord({ hasKey, recordingSupported });
+    mic.button.hidden = !recording && !canRecord({ hasKey, recordingSupported });
     dock.dataset.activity = activity;
     mic.update(activity, strings);
     speakingText.textContent = strings.speaking;

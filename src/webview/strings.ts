@@ -111,7 +111,7 @@ export const LANGUAGES: Record<Language, { name: string; tag: string }> = {
 export const STRINGS: Record<Language, Strings> = {
   hinglish: {
     listening: "Sun raha hoon…",
-    busy: { transcribing: "Samajh raha hoon…", thinking: "Soch raha hoon…" },
+    busy: { opening: "Mic khol raha hoon…", transcribing: "Samajh raha hoon…", thinking: "Soch raha hoon…" },
     placeholder: "Apna jawab likho",
     askMore: "Aur kuch poocho",
     followUpKey: "Aur sawaal poochne ke liye Sarvam key daalo",
@@ -226,7 +226,7 @@ export const STRINGS: Record<Language, Strings> = {
   },
   hindi: {
     listening: "सुन रहा हूँ…",
-    busy: { transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
+    busy: { opening: "Mic खोल रहा हूँ…", transcribing: "समझ रहा हूँ…", thinking: "सोच रहा हूँ…" },
     placeholder: "अपना जवाब लिखो",
     askMore: "और कुछ पूछो",
     followUpKey: "और सवाल पूछने के लिए Sarvam key डालो",
@@ -341,7 +341,7 @@ export const STRINGS: Record<Language, Strings> = {
   },
   english: {
     listening: "Listening…",
-    busy: { transcribing: "Working out what you said…", thinking: "Thinking…" },
+    busy: { opening: "Opening the mic…", transcribing: "Working out what you said…", thinking: "Thinking…" },
     placeholder: "Type your answer",
     askMore: "Ask a follow-up",
     followUpKey: "Add a Sarvam key to ask follow-ups",
