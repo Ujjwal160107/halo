@@ -90,8 +90,12 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       await until("topics to be read again", () => own.calls.length > 0);
       assert.equal(own.calls[0]!.key, "test-key");
       assert.equal(service.calls.length, before);
+      // VS Code reports a saved key twice, 100 ms apart, and until then a read can return the old one.
+      await new Promise((resolve) => setTimeout(resolve, 500));
       await vscode.commands.executeCommand("halo.removeApiKey");
       await until("free access again", () => halo.state()!.freeAccess === "on");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      assert.equal(halo.state()!.freeAccess, "on");
     } finally {
       delete process.env.HALO_SARVAM_URL;
       await own.close();
