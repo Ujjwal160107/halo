@@ -143,3 +143,13 @@ it("lets a different clip take over and ignores the earlier failure", async () =
   expect(play).toHaveBeenCalledExactlyOnceWith("reply");
   expect(study.view.problem).toBeUndefined();
 });
+
+it("does not leave a clip failure beside a quiz that arrived", async () => {
+  const { study, chat, speak } = setup();
+  const q = { question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "Expired values are unavailable." };
+  chat.mockResolvedValueOnce(JSON.stringify(q));
+  speak.mockRejectedValueOnce(new Error("No audio"));
+  await Promise.all([study.request(), study.listen(0)]);
+  expect(study.view.quiz).toBeDefined();
+  expect(study.view.problem).toBeUndefined();
+});

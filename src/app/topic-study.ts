@@ -55,8 +55,8 @@ export class TopicStudy {
         this.recent.push({ question: text, answer });
         this.lines.push(line);
         speak = this.auto();
-        this.view.problem = undefined;
       }
+      this.view.problem = undefined;
     } catch (error) {
       this.view.problem = { kind, reason: failureOf(error) };
     } finally {
