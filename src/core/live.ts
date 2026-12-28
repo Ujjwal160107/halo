@@ -40,8 +40,11 @@ const FORMAL = /(?<!अपने )(?<![\p{L}\p{M}])आप(?:के|का|की
 /** Technical words stay English in Hindi. Words like these mean a whole English sentence was copied in. */
 const ENGLISH_SENTENCE = /(?<![.\w])(?:the|is|are|was|has|have|can|no|it|its|with|before|after|either|then|and|would|when|which|that|not)(?![.\w(])/;
 
+/** Hindi a friend would use. Technical words in English are fine. */
+export const everydayHindi = (text: string): boolean => DEVANAGARI.test(text) && !FORMAL.test(text);
+
 export const soundsRight = (text: string, language: Language): boolean =>
-  language === "english" ? !DEVANAGARI.test(text) : DEVANAGARI.test(text) && !FORMAL.test(text) && !ENGLISH_SENTENCE.test(text);
+  language === "english" ? !DEVANAGARI.test(text) : everydayHindi(text) && !ENGLISH_SENTENCE.test(text);
 
 /** A model counts lines from the start of the function it was given, not of the file. */
 export const namesALine = (text: string): boolean => /(?:\bline|लाइन)\s*(?:no\.?|number|नंबर)?\s*\d/iu.test(text);

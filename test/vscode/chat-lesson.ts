@@ -6,10 +6,10 @@ import type { HaloApi } from "../../src/extension/extension";
 import { fakeSarvam } from "../fake-sarvam";
 import { until } from "./until";
 
-const QUIZ = { question: "एक edit cache को छोड़ दे तो क्या दिखेगा?", options: ["पुराना menu", "नया menu"], correct: 0, reason: "Copy अभी पुरानी है।" };
+const QUIZ = { question: "An edit skips the cache. What do readers see?", options: ["The old menu", "The new menu"], correct: 0, reason: "The copy is old." };
 const LESSON = {
-  what: "Caching यानी data की copy पास रखना।", why: "हर बार पढ़ना slow है।", how: "पहली request copy बनाती है। बाकी copy पढ़ती हैं।",
-  practice: "Edit के बाद copy हटाओ।", tradeoff: "Copy पुरानी हो सकती है।", quiz: QUIZ,
+  what: "A cache keeps a copy.", why: "Reading it each time is slow.", how: "The first request makes the copy. The rest read it.",
+  practice: "Remove the copy after an edit.", tradeoff: "A copy can be old.", quiz: QUIZ,
 };
 
 /** The whole path a learner takes from a saved Claude chat, with only Sarvam's side of the network replaced. */
@@ -21,8 +21,10 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       const topic = messages[1]!.content.includes("jitter") ? "Exponential backoff" : "Caching";
       return say(JSON.stringify([{ topic, quote: topic === "Caching" ? "cache the menu for ten minutes" : "backoff with jitter after a failure" }]));
     }
+    const numbered = messages[1]!.content.match(/^\[\d+\]/gm);
+    if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है।`).join("\n"));
     if (model !== "glm5.3") return say("Roman");
-    return say(messages[0]!.content.includes("Return only JSON") ? JSON.stringify(LESSON) : "Copy हट जाती है, फिर नई बनती है।");
+    return say(messages[0]!.content.includes("Return only JSON") ? JSON.stringify(LESSON) : "The copy goes, and the next request makes a new one.");
   };
   const window = vscode.window as unknown as Record<string, unknown>;
   const real = { ask: window.showInformationMessage, box: window.createInputBox };
@@ -56,7 +58,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     const answer = await until("the lesson", () => chat()?.answer);
     assert.equal(answer.split("\n\n").length, 4);
     await until("the lesson to be read aloud", () => service.calls.some((c) => c.path === "/text-to-speech"));
-    assert.match(service.calls.find((c) => c.path === "/text-to-speech")!.body, /Caching यानी/, "Bulbul reads Devanagari");
+    assert.match(service.calls.find((c) => c.path === "/text-to-speech")!.body, /यह cache की copy है/, "Bulbul reads Devanagari");
 
     // Claude carries on while the learner is reading.
     await appendFile(log, row("user", "And when the bank is down?") + row("assistant", "Use backoff with jitter after a failure."));

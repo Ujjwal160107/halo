@@ -1,0 +1,24 @@
+{
+  "english": [
+    "Optimistic concurrency control means each saved change must match the version of the data the editor originally loaded; if someone else changed the row first, the save is rejected as a conflict. Without it, Rahul's save silently sends back the old price he never touched, and Priya's price change disappears with no error and nothing in the logs.",
+    "Add a version column that starts at 1 and grows by one on every update. When Priya opens the form, it stores the version it loaded, say 3. Her save runs one update that sets the new price and version 4 only where the row still has version 3, in the same statement. Rahul's earlier save already moved the row to version 4, so Priya's update matches zero rows. The handler sees no row was updated and returns a conflict instead of writing anything, and the form offers to reload the fresh data.",
+    "Best practice: An experienced engineer updates the version and checks the affected-row count in one atomic statement, and shows the user a clear conflict message with a way to reload rather than silently dropping their edit.",
+    "Trade-off: It adds a version column and conflict handling to every write, so it is not worth it for data where lost edits do not matter or only one writer exists.",
+    "The bulk import updates products with a plain write and ignores the version column. What can still happen?",
+    "An import silently overwrites changes an admin made moments before",
+    "The import fails with a version conflict error and rolls back",
+    "The import renumbers all version columns to start over",
+    "A write that does not check the version can stomp on newer edits without any error, which is exactly what the version check exists to prevent."
+  ],
+  "hindi": [
+    "Optimistic concurrency control का मतलब है कि हर saved change को data के उस version से match करना होगा जो editor ने originally load किया था; अगर किसी और ने पहले row change कर दी, तो save को conflict मानकर reject कर दिया जाता है।\nइसके बिना, Rahul का save चुपचाप वो पुरानी price वापस भेज देता है जिसे उसने कभी touch नहीं किया, और Priya का price change बिना किसी error और logs में कुछ भी लिखे गायब हो जाता है।",
+    "एक version column add करो जो 1 से शुरू हो और हर update पर एक बढ़े।\nजब Priya form open करती है, तो यह उस version को store करता है जो उसने load किया था, मान लो 3।\nउसका save एक ही update run करता है जो नई price और version 4 सिर्फ वहीं set करता है जहाँ row में अभी भी version 3 है, उसी statement में।\nRahul का पहले का save पहले ही row को version 4 पर ले गया है, इसलिए Priya का update zero rows से match करता है।\nHandler देखता है कि कोई row update नहीं हुई और कुछ भी लिखने के बजाय conflict return करता है, और form fresh data को reload करने का option देती है।",
+    "Best practice यह है कि एक experienced engineer version update और affected-row count को एक ही atomic statement में check करता है, और user को चुपचाप edit drop करने के बजाय reload करने का तरीका देकर एक clear conflict message दिखाता है।",
+    "Trade-off यह है कि यह हर write में एक version column और conflict handling add करता है, इसलिए यह उस data के लिए worth it नहीं है जहाँ खोए हुए edits से कोई फर्क नहीं पड़ता या सिर्फ एक ही writer मौजूद है।",
+    "Bulk import products को एक plain write से update करता है और version column को ignore करता है।\nफिर भी क्या हो सकता है?",
+    "एक import चुपचाप उन changes को overwrite कर देता है जो एक admin ने कुछ पल पहले किए थे।",
+    "Import एक version conflict error के साथ fail हो जाता है और roll back हो जाता है।",
+    "Import सभी version columns को फिर से शुरू करने के लिए renumber करता है।",
+    "एक write जो version check नहीं करता, वह बिना किसी error के नए edits को stomp कर सकता है, और version check ठीक इसी चीज़ को रोकने के लिए मौजूद है।"
+  ]
+}

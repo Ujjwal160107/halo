@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import packageJson from "../package.json";
-import { answerQuestion } from "../src/app/topic-teacher";
 import { LessonWriter } from "../src/app/lesson-writer";
 import type { Sarvam } from "../src/app/mentor";
 import { NOTICES, OPENERS, sarvamNotice } from "../src/app/phrases";
@@ -108,19 +107,13 @@ describe("text a model writes", () => {
 
   it.each([["hindi", "पुराना price।", 0], ["hinglish", "Roman", 1], ["english", "The old price.", 0]] as const)("is shown in the right script in %s", async (language, shown, times) => {
     const draft = { ...hindi, explanation: language === "english" ? shown : hindi.explanation };
-    const topic = sarvam(draft.explanation);
-    const asked = { explanation: "", recent: [], question: "Why?" };
-    expect((await answerQuestion(topic.client, language, { topic: "Redis" }, asked)).text).toBe(shown);
-    expect(topic.toRoman).toHaveBeenCalledTimes(times);
-
     const lesson = sarvam(JSON.stringify(draft));
     const change = { file: "a.ts", source, regions: regionsOf(source, [source]) };
     const finding = await new LessonWriter(() => lesson.client).write({ message: "", changes: [change] }, language, []);
     expect(finding!.written!.explanation).toEqual({ text: shown, speech: draft.explanation });
 
-    const inDevanagari = ({ model }: typeof topic) => model.mock.calls[0]![0][0]!.content.includes("Write it in Devanagari, never in Roman letters");
-    // The thinking model takes "Hinglish" to mean Roman letters, which cannot be spoken, so topics are asked for in Hindi.
-    expect(inDevanagari(topic)).toBe(language !== "english");
-    expect(inDevanagari(lesson)).toBe(language === "hindi");
+    const system = lesson.model.mock.calls[0]![0][0]!.content;
+    expect(system.includes("Write it in Devanagari, never in Roman letters")).toBe(language === "hindi");
+    expect(lesson.toRoman).toHaveBeenCalledTimes(times * 2);
   });
 });

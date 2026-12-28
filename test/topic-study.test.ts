@@ -12,7 +12,7 @@ function setup() {
   const client = { write: chat, choose, speak } as unknown as Sarvam;
   const study = new TopicStudy({
     id: "codex/demo", topic: "Redis", language: "english",
-    line: { text: "A fast store", speech: "A fast store" }, conversation: "Redis for stock",
+    line: { text: "A fast store", speech: "A fast store" }, explanation: "A fast store", conversation: "Redis for stock",
   }, () => client, () => settings.current, vi.fn(), play, () => settings.auto);
   return { study, chat, choose, speak, play, settings, client };
 }

@@ -2,7 +2,7 @@ import type { Line } from "../core/concept";
 import { redact } from "../core/redact";
 import type { Language, TopicStudyView } from "../shared/view";
 import { failureOf, locale, type Sarvam } from "./mentor";
-import { answerQuestion, topicQuiz, type TopicLesson } from "./topic-teacher";
+import { answerQuestion, topicQuiz, type Exchange, type TopicLesson } from "./topic-teacher";
 
 export interface TopicContext extends TopicLesson {
   id: string;
@@ -15,6 +15,8 @@ export interface TopicContext extends TopicLesson {
 export class TopicStudy {
   readonly view: TopicStudyView = { replies: [] };
   private lines: Line[];
+  /** What was said so far, in the English it was checked in. */
+  private recent: Exchange[] = [];
   private clip = 0;
   private last?: { index: number; audio: string };
 
@@ -31,7 +33,7 @@ export class TopicStudy {
 
   async request(question?: string) {
     if (this.view.pending || !this.current()) return;
-    const { topic, conversation, language, line, quiz } = this.context;
+    const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
     this.view.failure = undefined;
     this.view.pending = question === undefined ? "quiz" : "question";
@@ -40,16 +42,17 @@ export class TopicStudy {
     try {
       if (!client) { this.view.failure = "key"; return; }
       if (question === undefined) {
-        this.view.quiz = await topicQuiz(client, language, topic, line.speech, quiz, this.current);
+        this.view.quiz = await topicQuiz(client, language, topic, explanation, quiz, this.current);
       } else {
         const text = redact(question.trim().slice(0, 600));
         if (!text) return;
-        const reply = await answerQuestion(client, language, { topic, conversation }, {
-          explanation: line.speech, recent: this.view.replies.slice(-3), question: text,
+        const { line, answer } = await answerQuestion(client, language, { topic, conversation }, {
+          explanation, recent: this.recent.slice(-3), question: text,
         }, this.current);
         if (!this.current()) return;
-        this.view.replies.push({ question: text, answer: reply.text });
-        this.lines.push(reply);
+        this.view.replies.push({ question: text, answer: line.text });
+        this.recent.push({ question: text, answer });
+        this.lines.push(line);
         speak = this.auto();
       }
     } catch (error) {
