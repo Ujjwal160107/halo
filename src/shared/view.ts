@@ -119,8 +119,10 @@ export interface ViewState {
 export interface Clip {
   /** Left out when the clip that was promised could not be made. */
   audio?: string;
-  /** Said after the clips before it. Any other clip replaces what is playing. */
-  follows?: boolean;
+  /** Which reading of a topic it belongs to. A lesson's voice has none. The panel sends it back, so both sides can ignore what is out of date. */
+  voice?: number;
+  /** Its place in that reading. After the first, a clip waits for the one before it. Any other clip replaces what is playing. */
+  part?: number;
   /** Another clip follows. The panel reports `clipPlaying`, and only then is that one paid for. */
   more?: boolean;
 }
@@ -149,9 +151,9 @@ export type FromView =
   | { type: "mic" }
   | { type: "hear" }
   /** A clip with `more` after it has started, so it is time to fetch the next. */
-  | { type: "clipPlaying" }
+  | { type: "clipPlaying"; voice: number; part: number }
   /** The learner stopped the voice, or it could not be played. Nothing more should be fetched for it. */
-  | { type: "voiceStopped" }
+  | { type: "voiceStopped"; voice: number }
   /** Show the lesson's line in the editor. */
   | { type: "code" }
   | { type: "sandbox" }

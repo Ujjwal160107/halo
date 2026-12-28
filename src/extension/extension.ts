@@ -376,8 +376,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           return study.listen(message.index);
         }
         return;
-      case "clipPlaying": return study?.clipPlaying();
-      case "voiceStopped": return study?.stop();
+      case "clipPlaying": return study?.clipPlaying(message.voice, message.part);
+      case "voiceStopped": return study?.voiceStopped(message.voice);
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
       case "hear":
@@ -392,7 +392,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
         return showCode();
       case "recall": return session.startRecall();
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
-      case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
+      case "speakReplies":
+        // Muting ends the voice at once. Saving the setting takes a moment.
+        session.configure({ speakReplies: message.on });
+        return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return access.free === "offered" ? startFree() : void vscode.commands.executeCommand("halo.setApiKey");
       case "openFolder": return void vscode.commands.executeCommand("vscode.openFolder");
       case "enableTopics": return void vscode.commands.executeCommand("halo.enableDynamicTopics");

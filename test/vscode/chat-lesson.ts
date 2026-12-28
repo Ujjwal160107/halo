@@ -17,6 +17,8 @@ const LESSON = {
 /** The whole path a learner takes from a saved Claude chat, with only Sarvam's side of the network replaced. */
 export async function teachesFromChat(halo: HaloApi, root: string): Promise<void> {
   const service = await fakeSarvam();
+  /** No two sentences are the same, or one clip would do for both. */
+  let sentences = 0;
   const say = (content: string) => ({ choices: [{ message: { content } }] });
   service.replies["/v2/chat/completions"] = ({ model, messages }: { model: string; messages: { content: string }[] }) => {
     if (messages[0]!.content.includes("Name up to three")) {
@@ -27,7 +29,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     if (numbered && messages[1]!.content.includes(QUIZ.question)) {
       return say("[1] क्या दिखेगा?\n[2] पुरानी copy है।\n[3] Old menu\n[4] New menu");
     }
-    if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है।`).join("\n"));
+    if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है, ${"हाँ ".repeat(++sentences)}।`).join("\n"));
     const menu = messages[1]!.content.match(/<text>((?:Old|New) menu)<\/text>/);
     if (menu) return say(menu[1]!);
     if (model !== "glm5.3") return say("Roman");
@@ -76,8 +78,10 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     const listen = (index: number) => halo.send({ type: "hearTopic", ...target, index });
     for (let playing = 1; playing <= 4; playing++) {
       await listen(0);
+      // Voices are numbered from 1, and the panel already refused the first.
+      const voice = playing + 1;
       // In place of the panel, which reports each clip it plays.
-      for (let part = 1; part <= playing; part++) await halo.send({ type: "clipPlaying" });
+      for (let part = 0; part < playing; part++) await halo.send({ type: "clipPlaying", voice, part });
       assert.equal(speechCalls(), Math.min(playing + 1, 4), "the next paragraph, and no more after the last");
     }
 
@@ -127,7 +131,9 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(speechCalls(), paid, "a replay costs nothing");
 
     const spoken = speechCalls();
-    await halo.send({ type: "speakReplies", on: false });
+    const muting = halo.send({ type: "speakReplies", on: false });
+    assert.equal(halo.state()!.speakReplies, false, "muting does not wait for the setting to be saved");
+    await muting;
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
 

@@ -6,8 +6,8 @@ import type { Clip, Language, TopicStudyView } from "../shared/view";
 import { Dictation, type Microphone } from "./dictation";
 import { failureOf, locale, type Sarvam } from "./mentor";
 import { unheardNotice } from "./phrases";
-import { spokenParts } from "./spoken-parts";
 import { answerQuestion, topicQuiz, type Exchange, type TopicLesson } from "./topic-teacher";
+import { TopicVoice } from "./topic-voice";
 
 export interface TopicContext extends TopicLesson {
   id: string;
@@ -25,12 +25,7 @@ export class TopicStudy {
   private lines: Line[];
   /** What was said so far, in the English it was checked in. */
   private recent: Exchange[] = [];
-  /** Changes whenever the voice starts or stops, so a clip that arrives late can be dropped. */
-  private voice = 0;
-  /** What to fetch once the panel plays the clip before it. */
-  private upcoming?: { index: number; part: number };
-  /** Every clip fetched so far, by line and part. Replaying costs nothing. */
-  private readonly clips: string[][] = [];
+  private readonly voice: TopicVoice;
   private readonly dictation: Dictation;
 
   constructor(
@@ -38,11 +33,12 @@ export class TopicStudy {
     private client: (allowed: () => boolean) => Sarvam | undefined,
     private current: () => boolean,
     private publish: () => void,
-    private play: (clip: Clip) => void,
+    play: (clip: Clip) => void,
     private auto: () => boolean,
     microphone: Microphone,
   ) {
     this.lines = [context.line];
+    this.voice = new TopicVoice(async (text, allowed) => this.client(allowed)?.speak(text, locale(context.language)), current, play);
     this.dictation = new Dictation(microphone, {
       changed: (activity) => {
         this.view.mic = activity === "idle" ? undefined : activity;
@@ -128,8 +124,7 @@ export class TopicStudy {
 
   /** Ends the voice. What was not fetched yet never will be. */
   stop() {
-    this.voice++;
-    this.upcoming = undefined;
+    this.voice.stop();
     if (this.view.loadingVoice !== undefined) {
       this.view.loadingVoice = undefined;
       this.publish();
@@ -138,40 +133,31 @@ export class TopicStudy {
 
   /** Reads a line aloud from its start: 0 for the explanation, then the replies. */
   async listen(index: number) {
-    if (!Number.isInteger(index) || !this.lines[index] || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
+    const line = this.lines[index];
+    if (!Number.isInteger(index) || !line || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
     this.stop();
     this.view.loadingVoice = index;
     this.view.problem = undefined;
     this.publish();
-    await this.say(index, 0);
+    await this.follow(this.voice.read(line.speech));
   }
 
   /** The panel started a clip, which leaves time to fetch the one after it. */
-  async clipPlaying() {
-    const next = this.upcoming;
-    this.upcoming = undefined;
-    if (next && this.current()) await this.say(next.index, next.part);
+  clipPlaying(voice: number, part: number) {
+    return this.follow(this.voice.clipPlaying(voice, part));
   }
 
-  private async say(index: number, part: number) {
-    const { voice } = this;
-    const wanted = () => this.current() && this.voice === voice;
-    const parts = spokenParts(this.lines[index]!.speech);
-    const saved = (this.clips[index] ??= []);
-    const follows = part > 0;
+  /** The panel no longer plays this voice. */
+  voiceStopped(voice: number) {
+    if (this.voice.isReading(voice)) this.stop();
+  }
+
+  /** Shows how a clip went, unless nobody was waiting for it. */
+  private async follow(clip: Promise<boolean>) {
     try {
-      const audio = saved[part] ?? await this.client(wanted)?.speak(parts[part]!, locale(this.context.language));
-      if (audio) saved[part] = audio;
-      if (!wanted()) return;
-      if (!audio) throw new Error("No audio");
-      const more = part + 1 < parts.length;
-      if (more) this.upcoming = { index, part: part + 1 };
-      this.play({ audio, follows, more });
+      if (!await clip) return;
     } catch (error) {
-      if (!wanted()) return;
       this.view.problem = { kind: "voice", reason: failureOf(error) };
-      // What is playing may finish, but nothing comes after it.
-      if (follows) this.play({ follows });
     }
     this.view.loadingVoice = undefined;
     this.publish();

@@ -128,41 +128,51 @@ export const FLOWS = {
         return play.call(this);
       };
       new MutationObserver((changes) => (rows += changes.length)).observe(document.querySelector(".speaking"), { attributeFilter: ["hidden"] });
-      window.clip = (data, seconds = 0.4) => window.dispatchEvent(new MessageEvent("message", { data: { type: "play", ...data, audio: seconds ? preview.tone(seconds) : undefined } }));
+      window.clip = ({ voice = 1, ...data }, seconds = 0.4) => window.dispatchEvent(new MessageEvent("message", { data: { type: "play", voice, ...data, audio: seconds ? preview.tone(seconds) : undefined } }));
       window.asked = (type) => preview.log.filter((message) => message.type === type).length;
     });
     const started = (count) => page.until((count) => window.started.length === count, count);
     const asked = (type) => page.run((type) => window.asked(type), type);
-    await page.run(() => clip({ more: true }, 1));
+    await page.run(() => clip({ part: 0, more: true }, 1));
     check("the first starts at once", await speaking(page, true));
     check("then the next is asked for", await page.until(() => asked("clipPlaying") === 1));
-    await page.run(() => clip({ follows: true, more: true }));
+    await page.run(() => clip({ part: 1, more: true }));
     check("the next waits its turn", await page.run(() => window.started.length === 1));
     check("and follows by itself", await started(2) && await page.until(() => asked("clipPlaying") === 2));
     await page.until(() => window.started[1].ended);
     check("Halo is still speaking while a late one loads", await page.run(() => !document.querySelector(".speaking").hidden));
-    await page.run(() => clip({ follows: true }));
+    await page.run(() => clip({ part: 2 }));
     check("a late one plays when it arrives", await started(3));
     check("the row goes after the last", await speaking(page, false));
     check("it came and went once", await page.run(() => rows === 2));
     check("nothing overlapped", await page.run(() => overlaps === 0));
     check("the last asks for nothing", await asked("clipPlaying") === 2 && await asked("voiceStopped") === 0);
 
-    await page.run(() => clip({ more: true }));
+    await page.run(() => clip({ voice: 2, part: 0, more: true }));
     await speaking(page, true);
     await focus(page, ".speaking button");
     await page.press("Enter");
     check("stopping tells the host", await speaking(page, false) && await asked("voiceStopped") === 1);
-    await page.run(() => clip({ follows: true }));
+    await page.run(() => clip({ voice: 2, part: 1 }));
     check("a clip that was on its way is dropped", await page.run(() => window.started.length === 4));
 
-    await page.run(() => clip({ more: true }));
+    await page.run(() => clip({ voice: 3, part: 0, more: true }));
     await speaking(page, true);
     await page.until(() => window.started[4].ended);
-    await page.run(() => clip({ follows: true }, 0));
+    await page.run(() => clip({ voice: 3, part: 1 }, 0));
     check("the wait ends when the next could not be made", await speaking(page, false));
-    await page.run(() => (clip({ more: true }), window.dispatchEvent(new MessageEvent("message", { data: { type: "play", follows: true, audio: "bad" } }))));
+    await page.run(() => (clip({ voice: 4, part: 0, more: true }), window.dispatchEvent(new MessageEvent("message", { data: { type: "play", voice: 4, part: 1, audio: "bad" } }))));
     check("a clip that cannot be played says so", await shows(page, "p.notice", "Playback failed") && await asked("voiceStopped") === 2);
+    const reports = (type) => page.run((type) => preview.log.filter((message) => message.type === type).map(({ voice, part }) => [voice, part]), type);
+    check("each report names its clip", JSON.stringify(await reports("clipPlaying")) === "[[1,0],[1,1],[2,0],[3,0]]");
+    check("and its voice", JSON.stringify(await reports("voiceStopped")) === "[[2,null],[4,null]]");
+
+    await page.run(() => clip({ voice: 5, part: 0, more: true }));
+    await speaking(page, true);
+    const before = await page.run(() => window.started.length);
+    await page.run(() => clip({ voice: 4, part: 1 }));
+    await page.until((n) => window.started[n - 1].ended, before);
+    check("a late clip of an older voice is dropped", await page.run((n) => window.started.length === n, before));
   },
 
   async "asks about a topic aloud"(page, check) {

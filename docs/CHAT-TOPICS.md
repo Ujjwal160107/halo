@@ -31,7 +31,7 @@ Example of the chat portion of a snapshot
 
 Treat IDs as opaque. Times are Unix milliseconds. The host sets `match` to `terminal` for an integrated terminal linked by a CLI hook, `title` for a unique active editor tab title match, `recent` for the latest eligible chat from the active provider or project, and `chosen` after manual selection. Never label a recent fallback as the active conversation.
 
-`fresh` lists the labels of the selected chat that its newest messages brought. The host works it out from label lists it already has, so it costs no request. The first scan of a chat marks nothing, and the marks go once the learner opens one of them or the chat changes.
+`fresh` lists the labels of the selected chat that its newest messages brought. The host marks a label only when the newest excerpt mentions it and the one before did not, whatever name the model gives it. That comparison stays in memory and costs no request. The first scan of a chat marks nothing, and the marks go once the learner opens one of them or the chat changes.
 
 For a ready snapshot, an absent `topic` means the learner can pick. A `topic` without `answer` or `error` means the request is in progress, and `stage` names the step that is running. The host sets it when a step really starts, so show it as it is and never on a timer. `rewriting` means the first draft was not good enough. Announce the request once, not each stage. Show the answer as text. A failed request has an `error`: `key`, `credits`, `busy`, `offline` or `rejected` (`SarvamFailure` in `shared/view.ts`). Offer key replacement for a key error and retry for a transient failure. Explain that Halo could not verify an answer when appropriate.
 
@@ -54,13 +54,13 @@ Send one message per user action through the existing `postMessage` bridge.
 | Accept the current recall offer | `{ type: "recall" }` |
 | Listen or replay | `{ type: "hearTopic", id, topic, index }` (0 for the explanation, then replies from 1) |
 | Cancel pending speech | `{ type: "stopTopic", id, topic }` |
-| A clip with `more` has started | `{ type: "clipPlaying" }`. The host then fetches the next one |
-| The voice was stopped, or could not be played | `{ type: "voiceStopped" }`. The host fetches nothing more |
+| A clip with `more` has started | `{ type: "clipPlaying", voice, part }`. The host then fetches the next one |
+| The voice was stopped, or could not be played | `{ type: "voiceStopped", voice }`. The host fetches nothing more |
 | Request the consent dialog | `{ type: "enableTopics" }` |
 | No API key | `{ type: "addKey" }`, then let the learner pick again |
 | Connect Claude Code | `{ type: "connect" }` |
 
-The host reads a text aloud one paragraph at a time, as `{ type: "play", audio, follows, more }`. A clip with `follows` waits for the one before it, and is dropped if the learner has stopped the voice. Any other clip replaces what is playing. `more` promises another clip. If that one cannot be made, the host sends `{ type: "play", follows: true }` without audio and sets `study.problem`. Clips already fetched are used again for a replay.
+The host reads a text aloud one paragraph at a time, as `{ type: "play", audio, voice, part, more }`. `voice` numbers one reading and `part` counts from 0 within it. A later part waits for the one before it, and is dropped once its voice was stopped or replaced. Part 0 replaces what is playing. The panel sends the numbers back, and the host ignores reports about an older voice or clip. `more` promises another clip. If that one cannot be made, the host sends the same message without `audio` and sets `study.problem`. Clips already fetched are used again for a replay.
 
 Opening the view already triggers discovery. Avoid sending another refresh on every render. The host checks topic membership and ignores obsolete responses after switching chats. Chat topics are independent of the code lesson's `answer`, `next` and `sandbox` actions.
 
