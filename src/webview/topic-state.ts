@@ -32,9 +32,8 @@ function requestIn({ topic, answer, error }: Ready): Request | undefined {
 }
 
 /** Why the last question, quiz or clip did not work. */
-export function studyProblem({ failure, voiceFailure }: TopicStudyView, { errors, playbackError }: Strings["topics"]): string | undefined {
-  if (failure) return errors[failure];
-  return voiceFailure && (voiceFailure === "rejected" ? playbackError : errors[voiceFailure]);
+export function studyProblem({ kind, reason }: NonNullable<TopicStudyView["problem"]>, { errors, playbackError }: Strings["topics"]): string {
+  return kind === "voice" && reason === "rejected" ? playbackError : errors[reason];
 }
 
 export const SOURCES: Record<ChatSource, string> = { codex: "Codex", claude: "Claude Code" };

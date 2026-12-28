@@ -35,12 +35,13 @@ export class TopicStudy {
     if (this.view.pending || !this.current()) return;
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
-    this.view.failure = this.view.voiceFailure = undefined;
-    this.view.pending = question === undefined ? "quiz" : "question";
+    const kind = question === undefined ? "quiz" : "question";
+    this.view.problem = undefined;
+    this.view.pending = kind;
     this.publish();
     let speak = false;
     try {
-      if (!client) { this.view.failure = "key"; return; }
+      if (!client) { this.view.problem = { kind, reason: "key" }; return; }
       if (question === undefined) {
         this.view.quiz = await topicQuiz(client, language, topic, explanation, quiz, this.current);
       } else {
@@ -56,7 +57,7 @@ export class TopicStudy {
         speak = this.auto();
       }
     } catch (error) {
-      this.view.failure = failureOf(error);
+      this.view.problem = { kind, reason: failureOf(error) };
     } finally {
       this.view.pending = undefined;
       if (this.current()) this.publish();
@@ -72,13 +73,15 @@ export class TopicStudy {
     }
   }
 
-  async listen(index: number) {
+  async listen(index: number, silence?: () => void) {
     const line = this.lines[index];
-    if (!Number.isInteger(index) || !line || !this.current()) return;
+    if (!Number.isInteger(index) || !line || !this.current() || this.view.loadingVoice === index) return;
+    // Silencing the session also cancels any clip still loading. Keep a matching one.
+    silence?.();
     const clip = ++this.clip;
     const wanted = () => this.current() && this.clip === clip;
     this.view.loadingVoice = index;
-    this.view.voiceFailure = undefined;
+    this.view.problem = undefined;
     this.publish();
     try {
       const audio = this.last?.index === index ? this.last.audio :
@@ -88,7 +91,7 @@ export class TopicStudy {
       this.last = { index, audio };
       this.play(audio);
     } catch (error) {
-      if (wanted()) this.view.voiceFailure = failureOf(error);
+      if (wanted()) this.view.problem = { kind: "voice", reason: failureOf(error) };
     } finally {
       if (wanted()) this.stop();
     }

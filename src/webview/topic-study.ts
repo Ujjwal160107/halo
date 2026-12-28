@@ -1,7 +1,7 @@
-import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
+import { isKeyProblem, type ChatView, type Language, type TopicStudyView } from "../shared/view";
 import { h } from "./dom";
 import type { TopicControl } from "./focus";
-import type { Strings } from "./strings";
+import { STRINGS, type Strings } from "./strings";
 import { studyProblem, type TopicAction } from "./topic-state";
 
 type Target = { id: string; topic: string };
@@ -15,7 +15,7 @@ export function createStudyControls(send: Send, say: Say) {
   let shown = "";
   let study: ReturnType<typeof createStudy> | undefined;
 
-  function update(chat: ChatView | undefined, strings: Strings): void {
+  function update(chat: ChatView | undefined, language: Language): void {
     if (chat?.status !== "ready" || !chat.topic || !chat.answer) {
       element.hidden = true;
       element.replaceChildren();
@@ -30,7 +30,7 @@ export function createStudyControls(send: Send, say: Say) {
       shown = explanation;
     }
     element.hidden = false;
-    study.update(chat.study ?? { replies: [] }, strings);
+    study.update(chat.study ?? { replies: [] }, language);
   }
 
   return { element, update };
@@ -58,10 +58,11 @@ function createStudy(target: Target, send: Send, say: Say) {
     send({ type: "askTopic", ...target, text: sent });
   }
 
-  function update(next: TopicStudyView, strings: Strings): void {
-    const key = JSON.stringify([next, strings.topics.ask]);
+  function update(next: TopicStudyView, language: Language): void {
+    const key = JSON.stringify([next, language]);
     if (key === drawn) return;
     drawn = key;
+    const strings = STRINGS[language];
     const replied = next.replies.length > study.replies.length;
     const newQuiz = !!next.quiz && !study.quiz;
     study = next;
@@ -121,9 +122,13 @@ function createStudy(target: Target, send: Send, say: Say) {
   }
 
   function renderNotice(strings: Strings): void {
-    const error = study.failure ?? study.voiceFailure;
-    notice.textContent = study.pending ? strings.busy.thinking! : (studyProblem(study, strings.topics) ?? "");
-    if (!study.pending && error && isKeyProblem(error)) {
+    const { problem, pending } = study;
+    if (!problem) {
+      notice.textContent = pending ? strings.busy.thinking! : "";
+      return;
+    }
+    notice.textContent = studyProblem(problem, strings.topics);
+    if (isKeyProblem(problem.reason)) {
       notice.append(" ", button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
     }
   }

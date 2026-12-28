@@ -331,8 +331,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           return study.request(message.text);
         }
         if (message.type === "hearTopic" && latest?.activity === "idle") {
-          session.silence();
-          return study.listen(message.index);
+          return study.listen(message.index, () => session.silence());
         }
         return;
       case "answer": return session.submit(message.text);

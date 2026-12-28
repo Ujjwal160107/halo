@@ -83,7 +83,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // One that arrives by itself does not close what they are reading.
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
-    study.update(chat, strings);
+    study.update(chat, view.language);
     if (!screen) return;
 
     const topics = screen.kind === "topics" ? screen : undefined;

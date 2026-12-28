@@ -66,15 +66,29 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(chat()!.answer, answer, "the lesson stays open");
 
     await halo.send({ type: "askTopic", ...target, text: "What happens after ten minutes?" });
-    assert.equal(chat()!.study!.replies.length, 1, String(chat()!.study!.failure));
+    assert.equal(chat()!.study!.replies.length, 1, chat()!.study!.problem?.reason);
     await halo.send({ type: "quizTopic", ...target });
-    assert.equal(chat()!.study!.quiz?.correct, 0, String(chat()!.study!.failure));
+    assert.equal(chat()!.study!.quiz?.correct, 0, chat()!.study!.problem?.reason);
     await halo.send({ type: "hearTopic", ...target, index: 1 });
-    assert.equal(chat()!.study!.voiceFailure, undefined);
-    const spoken = service.calls.filter((c) => c.path === "/text-to-speech").length;
+    assert.equal(chat()!.study!.problem, undefined);
+
+    service.fail("/v2/chat/completions", 400, 1);
+    await halo.send({ type: "askTopic", ...target, text: "What could go wrong?" });
+    assert.deepEqual(chat()!.study!.problem, { kind: "question", reason: "rejected" });
+    const listen = () => halo.send({ type: "hearTopic", ...target, index: 0 });
+    const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
+    service.fail("/text-to-speech", 400, 1);
+    await listen();
+    assert.deepEqual(chat()!.study!.problem, { kind: "voice", reason: "rejected" });
+    const before = speechCalls();
+    await Promise.all([listen(), listen()]);
+    assert.equal(chat()!.study!.problem, undefined);
+    assert.equal(speechCalls(), before + 1, "two presses while loading only request one clip");
+
+    const spoken = speechCalls();
     await halo.send({ type: "speakReplies", on: false });
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
-    assert.equal(service.calls.filter((c) => c.path === "/text-to-speech").length, spoken, "reading only stays silent");
+    assert.equal(speechCalls(), spoken, "reading only stays silent");
   } finally {
     await vscode.commands.executeCommand("halo.removeApiKey");
     await vscode.commands.executeCommand("halo.disconnectClaude");
