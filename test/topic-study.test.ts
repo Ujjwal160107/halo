@@ -74,6 +74,36 @@ it.each([0, 1])("grades only the first choice (%i) against the displayed quiz", 
   }]);
 });
 
+it("drops an older recall once the same topic is answered in a new quiz", async () => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const at = "2026-01-01T00:00:00.000Z";
+  const old = { title: "REDIS", language: "hindi", quiz: { ...quiz, question: "पुराना?" }, status: "met", at, recall: { at, step: 0 } };
+  const saveTopics = vi.fn().mockResolvedValue(undefined);
+  const reviews = new Reviews({ topics: () => [old], saveTopics }, () => new Date());
+  reviews.start({});
+  const { quizId } = reviews.view({}, false).topicRecall!.quiz;
+  await reviews.pick({ type: "pickQuiz", quizId: study.view.quiz!.quizId, index: 0 }, study);
+  expect(reviews.view({}, false).topicRecall).toBeUndefined();
+  await reviews.pick({ type: "pickQuiz", quizId, index: 1 }, study);
+  expect(saveTopics).toHaveBeenCalledTimes(1);
+  expect(saveTopics.mock.calls[0]![0]).toEqual([expect.objectContaining({ language: "english", status: "understood" })]);
+});
+
+it("reports a failed save, and forgets nothing it could not delete", async () => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const reviews = new Reviews({ topics: () => [], saveTopics: () => Promise.reject(new Error("disk full")) }, () => new Date());
+  await expect(reviews.pick({ type: "pickQuiz", quizId: study.view.quiz!.quizId, index: 0 }, study)).rejects.toThrow("disk full");
+  expect(study.view.quiz!.picked).toEqual({ index: 0, right: true });
+  await expect(reviews.forget()).rejects.toThrow("disk full");
+  expect(reviews.view({}, false).progress).toEqual([{ title: "Redis", status: "understood" }]);
+});
+
 it("speaks the original Hindi script, cancels pending audio and can retry failures", async () => {
   const { study, speak, play } = setup();
   study.context.language = "hinglish";

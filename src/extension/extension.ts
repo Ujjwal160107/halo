@@ -344,9 +344,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           if (topic && chat?.status === "ready" && chat.selected === topic.id && chat.answer === topic.line.text) startStudy(topic);
         }
         return;
-      case "pickQuiz":
-        await session.reviews.pick(message, study);
-        return session.render();
+      case "pickQuiz": {
+        const saved = session.reviews.pick(message, study);
+        session.render();
+        return saved.catch(topicsProblem);
+      }
       case "quizTopic":
       case "askTopic":
       case "hearTopic":
@@ -510,8 +512,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.forgetChatTopics", async () => {
       if (!await confirmForgetTopics(session.language)) return;
-      await session.reviews.forget();
-      session.render();
+      await session.reviews.forget().then(() => session.render(), topicsProblem);
     }),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
@@ -647,6 +648,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
 const settingsProblem = (error: Error) =>
   void vscode.window.showErrorMessage(`Halo could not update the project hooks: ${error.message}`);
+
+const topicsProblem = (error: Error) =>
+  void vscode.window.showErrorMessage(`Halo could not update your saved topics: ${error.message}`);
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();

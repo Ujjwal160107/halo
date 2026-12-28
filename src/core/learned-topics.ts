@@ -14,6 +14,7 @@ export interface LearnedTopic {
 
 const LIMIT = 100;
 const key = (title: string) => title.trim().toLowerCase();
+export const sameTopic = (a: string, b: string) => key(a) === key(b);
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 // Translation and Roman spelling can expand the original English quiz.
@@ -59,7 +60,7 @@ export function readTopics(value: unknown): LearnedTopic[] {
 export function recordPick(
   topics: LearnedTopic[], title: string, language: Language, quiz: Quiz, correct: boolean, recall: boolean, now: Date,
 ): LearnedTopic[] {
-  const previous = topics.find((topic) => key(topic.title) === key(title));
+  const previous = topics.find((topic) => sameTopic(topic.title, title));
   const status = correct || previous?.status === "understood" ? "understood" : "met";
   const at = now.toISOString();
   const step = nextStep(recall && previous ? previous.recall.step : 0, correct ? "correct" : "incorrect");

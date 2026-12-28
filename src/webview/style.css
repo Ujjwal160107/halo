@@ -133,7 +133,7 @@ header, .notice, .speaking, .dock { flex: none; }
 
 .empty { display: grid; justify-items: start; gap: 14px; }
 .empty .primary { margin-top: 6px; }
-.progress, .recall { margin-top: 40px; }
+.progress, .recall { margin-top: 40px; overflow-wrap: anywhere; }
 .progress ul { list-style: none; padding: 0; margin-top: 8px; }
 .progress li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 

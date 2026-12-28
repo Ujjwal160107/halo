@@ -114,6 +114,8 @@ const live: LessonView = {
 
 const progress: ViewState["progress"] = [{ title: "Waiting one by one", status: "practised" }, { title: "N+1 queries", status: "understood" }];
 const recall = { title: "Waiting one by one" };
+/** A name from a real library, with nowhere to break. */
+const LONG_NAME = "WebAssembly.instantiateStreaming";
 /** Recall asks about Halo's own code, so there is no file to open and no fix to try. */
 export const recalling: LessonView = {
   ...lesson,
@@ -233,6 +235,12 @@ export const SCENARIOS: Record<string, PreviewState> = {
     title: "Redis", language: "english", quiz: {
       quizId: "offline-demo", question: "What happens when a cached value expires?",
       options: ["The app must fetch it again", "It refreshes itself"], correct: 0, reason: "The copy is no longer available.",
+    },
+  } },
+  "long topic names": { ...base, chat: ready, recall: { title: LONG_NAME }, progress: [{ title: LONG_NAME, status: "understood" }], topicRecall: {
+    title: LONG_NAME, language: "english", quiz: {
+      quizId: "long-demo", question: `What does ${LONG_NAME} return?`, options: [LONG_NAME, "A module"], correct: 0, reason: LONG_NAME,
+      picked: { index: 0, right: true },
     },
   } },
   answer: { ...base, chat: { ...ready, topic: "Redis", answer: ANSWERS.english } },

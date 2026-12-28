@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { nextRecall, progressList, readTopics, recordPick, type LearnedTopic } from "../core/learned-topics";
+import { nextRecall, progressList, readTopics, recordPick, sameTopic, type LearnedTopic } from "../core/learned-topics";
 import type { Progress } from "../core/progress";
 import type { FromView, ViewState } from "../shared/view";
 import type { TopicStudy } from "./topic-study";
@@ -53,12 +53,14 @@ export class Reviews {
         !Number.isInteger(index) || index < 0 || index >= quiz.options.length) return;
     quiz.picked = { index, right: index === quiz.correct };
     this.topics = recordPick(this.topics, target.title, target.language, quiz, quiz.picked.right, recall, this.now());
+    // The recall on screen asks an older quiz on this topic. Answering it later would undo this one.
+    if (!recall && this.open && sameTopic(this.open.title, target.title)) this.open = undefined;
     await this.store.saveTopics(this.topics);
   }
 
   async forget() {
+    await this.store.saveTopics(undefined);
     this.topics = [];
     this.open = undefined;
-    await this.store.saveTopics(undefined);
   }
 }
