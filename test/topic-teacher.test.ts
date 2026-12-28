@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import type { Sarvam } from "../src/app/mentor";
 import { readFileSync } from "node:fs";
 import { inHindi } from "../src/app/in-hindi";
+import { spokenParts } from "../src/app/spoken-parts";
 import { answerQuestion, teachTopic, topicQuiz } from "../src/app/topic-teacher";
 
 const quiz = { question: "An edit skips the cache. What do readers see?", options: ["The old menu", "The new menu"], correct: 0, reason: "The entry is still there." };
@@ -94,6 +95,7 @@ it("writes and checks in English, then speaks Hindi and spells it for Hinglish",
   expect(line.text).toContain("roman(");
   expect(line.speech).toContain("पहले पढ़ो। फिर copy रखो।");
   expect(line.speech).not.toContain("roman(");
+  expect(spokenParts(line.speech)).toHaveLength(4);
 });
 
 it("keeps the answer key when the quiz is put into Hindi", async () => {

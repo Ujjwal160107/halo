@@ -114,10 +114,20 @@ export interface ViewState {
   progress: { title: string; status: ConceptStatus }[];
 }
 
+/** One stretch of Halo's voice. A long text comes as several clips. */
+export interface Clip {
+  /** Left out when the clip that was promised could not be made. */
+  audio?: string;
+  /** Said after the clips before it. Any other clip replaces what is playing. */
+  follows?: boolean;
+  /** Another clip follows. The panel reports `clipPlaying`, and only then is that one paid for. */
+  more?: boolean;
+}
+
 export type ToView =
   | { type: "state"; state: ViewState }
   | { type: "level"; level: number }
-  | { type: "play"; audio: string }
+  | ({ type: "play" } & Clip)
   | { type: "stop" };
 
 export type FromView =
@@ -136,6 +146,10 @@ export type FromView =
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
+  /** A clip with `more` after it has started, so it is time to fetch the next. */
+  | { type: "clipPlaying" }
+  /** The learner stopped the voice, or it could not be played. Nothing more should be fetched for it. */
+  | { type: "voiceStopped" }
   /** Show the lesson's line in the editor. */
   | { type: "code" }
   | { type: "sandbox" }

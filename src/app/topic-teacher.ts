@@ -4,6 +4,7 @@ import type { Language } from "../shared/view";
 import { acceptedDraft, jsonIn, trustIn } from "./drafting";
 import { inHindi } from "./in-hindi";
 import { plain, spell, toLine, type Sarvam } from "./mentor";
+import { PARAGRAPH } from "./spoken-parts";
 
 export interface Quiz { question: string; options: string[]; correct: number; reason: string }
 
@@ -159,5 +160,6 @@ async function localized(client: Sarvam, language: Language, texts: string[]): P
 
 async function paragraphs(client: Sarvam, language: Language, texts: string[]): Promise<Line> {
   const lines = await localized(client, language, texts);
-  return { text: lines.map((line) => line.text).join("\n\n"), speech: lines.map((line) => line.speech).join(" ") };
+  const joined = (part: keyof Line) => lines.map((line) => line[part]).join(PARAGRAPH);
+  return { text: joined("text"), speech: joined("speech") };
 }

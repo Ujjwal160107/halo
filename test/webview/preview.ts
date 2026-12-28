@@ -24,10 +24,10 @@ function show(change: Partial<PreviewState> = {}): void {
   window.dispatchEvent(new MessageEvent("message", { data: { type: "state", state } }));
 }
 
-/** Two seconds of a quiet tone, standing in for Bulbul. */
-function tone(): string {
+/** A quiet tone, standing in for Bulbul. */
+function tone(seconds = 2): string {
   const rate = 8000;
-  const samples = rate * 2;
+  const samples = rate * seconds;
   const wav = new DataView(new ArrayBuffer(44 + samples));
   const text = (at: number, value: string) => [...value].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
   text(0, "RIFF");
@@ -170,7 +170,7 @@ function receive(message: Message): void {
   }
 }
 
-Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, state: () => state, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
+Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, tone, state: () => state, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
 
 const bar = document.getElementById("controls")!;
 const control = (name: string, values: string[], fallback: string) => {

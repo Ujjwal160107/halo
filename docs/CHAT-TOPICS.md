@@ -46,9 +46,13 @@ Send one message per user action through the existing `postMessage` bridge.
 | Request a quiz | `{ type: "quizTopic", id, topic }` |
 | Listen or replay | `{ type: "hearTopic", id, topic, index }` (0 for the explanation, then replies from 1) |
 | Cancel pending speech | `{ type: "stopTopic", id, topic }` |
+| A clip with `more` has started | `{ type: "clipPlaying" }`. The host then fetches the next one |
+| The voice was stopped, or could not be played | `{ type: "voiceStopped" }`. The host fetches nothing more |
 | Request the consent dialog | `{ type: "enableTopics" }` |
 | No API key | `{ type: "addKey" }`, then let the learner pick again |
 | Connect Claude Code | `{ type: "connect" }` |
+
+The host reads a text aloud one paragraph at a time, as `{ type: "play", audio, follows, more }`. A clip with `follows` waits for the one before it, and is dropped if the learner has stopped the voice. Any other clip replaces what is playing. `more` promises another clip. If that one cannot be made, the host sends `{ type: "play", follows: true }` without audio and sets `study.problem`. Clips already fetched are used again for a replay.
 
 Opening the view already triggers discovery. Avoid sending another refresh on every render. The host checks topic membership and ignores obsolete responses after switching chats. Chat topics are independent of the code lesson's `answer`, `next` and `sandbox` actions.
 

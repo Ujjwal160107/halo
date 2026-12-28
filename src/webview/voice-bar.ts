@@ -1,4 +1,4 @@
-import type { Activity, FromView, ViewState } from "../shared/view";
+import type { Activity, Clip, FromView, ViewState } from "../shared/view";
 import { h, icon, iconButton } from "./dom";
 import type { FocusName } from "./focus";
 import { canRecord, createMic, credit, nameControl } from "./mic";
@@ -9,7 +9,7 @@ export interface VoiceBar {
   elements: HTMLElement[];
   update(state: ViewState): void;
   showLevel(level: number): void;
-  play(audio: string): void;
+  play(clip: Clip): void;
   stop(): void;
   /** Where the learner carries on: the text field, or the way to unlock it. */
   field(): HTMLElement;
@@ -19,7 +19,11 @@ export interface VoiceBar {
 export function createVoiceBar(send: (message: FromView) => void, resize: (change: () => void) => void, moveTo: (name: FocusName) => void): VoiceBar {
   let activity: Activity = "idle";
   let lessonId: string | undefined;
-  let playing: HTMLAudioElement | undefined;
+  /** The clip being heard, then those that follow it. */
+  let clips: HTMLAudioElement[] = [];
+  /** From the first clip to the end of the last, with any wait in between. */
+  let talking = false;
+  let moreToCome = false;
 
   const mic = createMic("mic", () => send({ type: "mic" }), true);
   const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000, "data-focus": "answer" }) as HTMLInputElement;
@@ -31,7 +35,10 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const playbackError = h("p", { role: "alert", class: "notice", hidden: true });
   let errorMessage = "";
   const speakingText = h("span");
-  const hush = iconButton("stop", "", stop);
+  const hush = iconButton("stop", "", () => {
+    stop();
+    send({ type: "voiceStopped" });
+  });
   const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
 
   function answer(event: Event): void {
@@ -70,41 +77,57 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
 
   const field = () => (dock.hidden ? followUpKey : input);
 
-  function play(audio: string): void {
-    stop();
-    const next = new Audio(`data:audio/wav;base64,${audio}`);
-    playing = next;
-    const show = (on: boolean) => () => {
-      if (playing !== next) return;
-      // The stop button is about to go, whether it was pressed or the audio ran out.
-      const leaving = !on && speaking.contains(document.activeElement);
-      if (leaving) hush.blur();
-      resize(() => (speaking.hidden = !on));
-      if (leaving) moveTo("mic");
-    };
-    next.addEventListener("playing", show(true));
+  function play({ audio, follows, more = false }: Clip): void {
+    // The voice it belongs to was stopped.
+    if (follows && !talking) return;
+    if (!follows) stop();
+    talking = true;
+    moreToCome = more;
+    // Created before its turn, so there is no gap while it loads.
+    if (audio) clips.push(new Audio(`data:audio/wav;base64,${audio}`));
+    if (clips.length === 0) stop();
+    else if (audio && clips.length === 1) start(clips[0]!);
+  }
+
+  function start(clip: HTMLAudioElement): void {
+    const isCurrent = () => clips[0] === clip;
     const failed = () => {
-      if (playing !== next) return;
-      show(false)();
-      playing = undefined;
+      if (!isCurrent()) return;
+      stop();
       playbackError.textContent = errorMessage;
       playbackError.hidden = false;
+      send({ type: "voiceStopped" });
     };
-    next.addEventListener("error", failed);
-    next.addEventListener("ended", show(false));
-    next.addEventListener("pause", show(false));
-    void next.play().catch(failed);
+    clip.addEventListener("playing", () => isCurrent() && show(true));
+    clip.addEventListener("playing", () => isCurrent() && moreToCome && send({ type: "clipPlaying" }), { once: true });
+    // A clip that ends is paused first.
+    clip.addEventListener("pause", () => isCurrent() && !clip.ended && show(false));
+    clip.addEventListener("error", failed);
+    clip.addEventListener("ended", () => {
+      if (!isCurrent()) return;
+      clips.shift();
+      if (clips[0]) start(clips[0]);
+      else if (!moreToCome) stop();
+    });
+    void clip.play().catch(failed);
+  }
+
+  function show(on: boolean): void {
+    if (speaking.hidden === !on) return;
+    // The stop button is about to go, whether it was pressed or the audio ran out.
+    const leaving = !on && speaking.contains(document.activeElement);
+    if (leaving) hush.blur();
+    resize(() => (speaking.hidden = !on));
+    if (leaving) moveTo("mic");
   }
 
   function stop(): void {
-    const clip = playing;
-    playing = undefined;
+    const [clip] = clips;
+    clips = [];
+    talking = moreToCome = false;
     playbackError.hidden = true;
-    const leaving = speaking.contains(document.activeElement);
-    if (leaving) hush.blur();
-    if (!speaking.hidden) resize(() => (speaking.hidden = true));
+    show(false);
     clip?.pause();
-    if (leaving) moveTo("mic");
   }
 
   return { elements: [playbackError, speaking, dock, followUpKey], update, showLevel: mic.showLevel, play, stop, field };

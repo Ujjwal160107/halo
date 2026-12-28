@@ -87,7 +87,8 @@ in the learner's own code. Only the line that loses the error is butter.
 animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
 A topic's question box has the same mic, only while an explanation is open, nothing is typed and no lesson is busy.
 Both say "Opening the mic…" until sound arrives, and close when the learner can no longer see them.
-While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
+While Halo talks, one row above the dock says so and can stop it; the text field stays usable. A long explanation is spoken
+one paragraph at a time, so it starts sooner. The row stays from the first paragraph to the last.
 
 **Ways in.** The learner's own project comes first: **Connect Claude Code** is the one lit button when there are no topics, and **Open your project** when there is no folder. The examples are plain links, and free access leaves them out.
 Connect Claude Code and Connect Codex are equal links, only in a trusted project.

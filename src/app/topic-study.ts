@@ -1,10 +1,11 @@
 import type { Line } from "../core/concept";
 import { SarvamError } from "../sarvam/client";
 import { redact } from "../core/redact";
-import type { Language, TopicStudyView } from "../shared/view";
+import type { Clip, Language, TopicStudyView } from "../shared/view";
 import { Dictation, type Microphone } from "./dictation";
 import { failureOf, locale, type Sarvam } from "./mentor";
 import { unheardNotice } from "./phrases";
+import { spokenParts } from "./spoken-parts";
 import { answerQuestion, topicQuiz, type Exchange, type TopicLesson } from "./topic-teacher";
 
 export interface TopicContext extends TopicLesson {
@@ -23,8 +24,12 @@ export class TopicStudy {
   private lines: Line[];
   /** What was said so far, in the English it was checked in. */
   private recent: Exchange[] = [];
-  private clip = 0;
-  private last?: { index: number; audio: string };
+  /** Changes whenever the voice starts or stops, so a clip that arrives late can be dropped. */
+  private voice = 0;
+  /** What to fetch once the panel plays the clip before it. */
+  private upcoming?: { index: number; part: number };
+  /** Every clip fetched so far, by line and part. Replaying costs nothing. */
+  private readonly clips: string[][] = [];
   private readonly dictation: Dictation;
 
   constructor(
@@ -32,7 +37,7 @@ export class TopicStudy {
     private client: (allowed: () => boolean) => Sarvam | undefined,
     private current: () => boolean,
     private publish: () => void,
-    private play: (audio: string) => void,
+    private play: (clip: Clip) => void,
     private auto: () => boolean,
     microphone: Microphone,
   ) {
@@ -119,33 +124,54 @@ export class TopicStudy {
     if (!this.current()) this.closeMic();
   }
 
+  /** Ends the voice. What was not fetched yet never will be. */
   stop() {
-    this.clip++;
+    this.voice++;
+    this.upcoming = undefined;
     if (this.view.loadingVoice !== undefined) {
       this.view.loadingVoice = undefined;
       this.publish();
     }
   }
 
+  /** Reads a line aloud from its start: 0 for the explanation, then the replies. */
   async listen(index: number) {
-    const line = this.lines[index];
-    if (!Number.isInteger(index) || !line || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
-    const clip = ++this.clip;
-    const wanted = () => this.current() && this.clip === clip;
+    if (!Number.isInteger(index) || !this.lines[index] || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
+    this.stop();
     this.view.loadingVoice = index;
     this.view.problem = undefined;
     this.publish();
+    await this.say(index, 0);
+  }
+
+  /** The panel started a clip, which leaves time to fetch the one after it. */
+  async clipPlaying() {
+    const next = this.upcoming;
+    this.upcoming = undefined;
+    if (next && this.current()) await this.say(next.index, next.part);
+  }
+
+  private async say(index: number, part: number) {
+    const { voice } = this;
+    const wanted = () => this.current() && this.voice === voice;
+    const parts = spokenParts(this.lines[index]!.speech);
+    const saved = (this.clips[index] ??= []);
+    const follows = part > 0;
     try {
-      const audio = this.last?.index === index ? this.last.audio :
-        await this.client(wanted)?.speak(line.speech, locale(this.context.language));
+      const audio = saved[part] ?? await this.client(wanted)?.speak(parts[part]!, locale(this.context.language));
+      if (audio) saved[part] = audio;
       if (!wanted()) return;
       if (!audio) throw new Error("No audio");
-      this.last = { index, audio };
-      this.play(audio);
+      const more = part + 1 < parts.length;
+      if (more) this.upcoming = { index, part: part + 1 };
+      this.play({ audio, follows, more });
     } catch (error) {
-      if (wanted()) this.view.problem = { kind: "voice", reason: failureOf(error) };
-    } finally {
-      if (wanted()) this.stop();
+      if (!wanted()) return;
+      this.view.problem = { kind: "voice", reason: failureOf(error) };
+      // What is playing may finish, but nothing comes after it.
+      if (follows) this.play({ follows });
     }
+    this.view.loadingVoice = undefined;
+    this.publish();
   }
 }

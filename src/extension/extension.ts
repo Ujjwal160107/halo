@@ -166,10 +166,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const auto = () => !!latest?.speakReplies && latest.activity === "idle";
     study = new TopicStudy(topic, (allowed) => access.client(allowed), current, () => {
       if (current() && chat) publishChat(chat);
-    }, audio => {
+    }, clip => {
       if (latest?.activity !== "idle") return;
       topicAudio = true;
-      panel.send({ type: "play", audio });
+      panel.send({ type: "play", ...clip });
     }, auto, host);
     if (chat) publishChat(chat);
     if (auto()) void study.listen(0);
@@ -368,6 +368,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           return study.listen(message.index);
         }
         return;
+      case "clipPlaying": return study?.clipPlaying();
+      case "voiceStopped": return study?.stop();
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
       case "hear":

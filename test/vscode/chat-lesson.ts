@@ -64,6 +64,17 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(answer.split("\n\n").length, 4);
     await until("the lesson to be read aloud", () => service.calls.some((c) => c.path === "/text-to-speech"));
     assert.match(service.calls.find((c) => c.path === "/text-to-speech")!.body, /यह cache की copy है/, "Bulbul reads Devanagari");
+    const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
+    // Nobody has clicked in this window, so the real panel may not play sound. It says so, and nothing more is paid for.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(speechCalls(), 1, "one paragraph");
+    const listen = (index: number) => halo.send({ type: "hearTopic", ...target, index });
+    for (let playing = 1; playing <= 4; playing++) {
+      await listen(0);
+      // In place of the panel, which reports each clip it plays.
+      for (let part = 1; part <= playing; part++) await halo.send({ type: "clipPlaying" });
+      assert.equal(speechCalls(), Math.min(playing + 1, 4), "the next paragraph, and no more after the last");
+    }
 
     // Claude carries on while the learner is reading.
     await appendFile(log, row("user", "And when the bank is down?") + row("assistant", "Use backoff with jitter after a failure."));
@@ -80,20 +91,23 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     service.fail("/v2/chat/completions", 400, 1);
     await halo.send({ type: "askTopic", ...target, text: "What could go wrong?" });
     assert.deepEqual(chat()!.study!.problem, { kind: "question", reason: "rejected" });
-    const listen = () => halo.send({ type: "hearTopic", ...target, index: 0 });
-    const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
-    service.fail("/text-to-speech", 400, 1);
-    await listen();
-    assert.deepEqual(chat()!.study!.problem, { kind: "voice", reason: "rejected" });
-    const before = speechCalls();
-    await Promise.all([listen(), listen()]);
-    assert.equal(chat()!.study!.problem, undefined);
-    assert.equal(speechCalls(), before + 1, "two presses while loading only request one clip");
+    const paid = speechCalls();
+    await listen(0);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(speechCalls(), paid, "a replay costs nothing");
 
     const spoken = speechCalls();
     await halo.send({ type: "speakReplies", on: false });
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
+
+    service.fail("/text-to-speech", 400, 1);
+    await listen(2);
+    assert.deepEqual(chat()!.study!.problem, { kind: "voice", reason: "rejected" });
+    const before = speechCalls();
+    await Promise.all([listen(2), listen(2)]);
+    assert.equal(chat()!.study!.problem, undefined);
+    assert.equal(speechCalls(), before + 1, "two presses while loading only request one clip");
 
     // A spoken question, with a script in place of the recorder.
     const path = process.env.PATH;
