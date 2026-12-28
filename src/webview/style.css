@@ -264,7 +264,8 @@ header, .notice, .speaking, .dock { flex: none; }
 .topic-study button[aria-pressed="true"] { border-color: var(--butter); color: var(--butter); }
 .topic-study button[aria-pressed="true"]::before { content: "● "; }
 .topic-study > div:empty { display: none; }
-.topic-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Without this the field's own width, about 220px, would be the narrowest the form gets. */
+.topic-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .topic-form .label:first-child { width: 100%; }
 .topic-form input { background: var(--raise); border: 1px solid var(--line); padding: 10px; flex: 1 1 130px; min-width: 0; min-height: 44px; }
 .topic-form input::placeholder { color: var(--muted); }
