@@ -34,6 +34,8 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
+  /** Names the step a topic is at, and leaves everything else as it is. */
+  showStage(request: Request): void;
   showLevel(level: number): void;
   /** Where to go on once a control in here is gone, for example "Try again" once a retry starts. */
   nearest(): HTMLElement | undefined;
@@ -112,14 +114,16 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
       result.lastElementChild!.textContent = strings.topics.generated;
     } else if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
-    } else if (request?.status === "waiting") {
-      setText(result.querySelector<HTMLElement>(".topic-stage")!, stageText(request));
-    }
+    } else if (request) showStage(request);
 
     // Folding above a lesson changes what scrolls, and leaves less room. Keep the line they were reading, or start at the top.
     if (layoutChanged && reading && !body.hidden) scroller.scrollTop += resultOffset(scroller) - Math.min(readingAt, 8);
     else scroller.scrollTop = scrollTop;
     if (resultChanged && result.hasChildNodes() && !body.hidden) result.scrollIntoView({ block: "nearest" });
+  }
+
+  function showStage(request: Request): void {
+    if (request.status === "waiting") setText(result.querySelector<HTMLElement>(".topic-stage")!, stageText(request));
   }
 
   /** How far below the top of what scrolls the explanation starts. */
@@ -298,5 +302,5 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     ];
   }
 
-  return { element, update, showLevel: study.showLevel, nearest };
+  return { element, update, showStage, showLevel: study.showLevel, nearest };
 }

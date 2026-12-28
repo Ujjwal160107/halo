@@ -317,6 +317,14 @@ export const FLOWS = {
     });
     await stage("checking");
     check("checking", await shows(page, ".topic-stage", "Checking"));
+    await focus(page, "[data-focus=chat-topic-0]");
+    await page.run(() => {
+      window.button = document.activeElement;
+      window.moves = 0;
+      for (const type of ["focusin", "focusout"]) document.addEventListener(type, () => moves++);
+    });
+    for (const next of ["reading", "checking", "rewriting", "checking"]) await stage(next);
+    check("a step leaves the controls and their focus alone", await page.run(() => moves === 0 && button.isConnected && document.activeElement === button));
     await stage("rewriting");
     check("a second draft says so", await shows(page, ".topic-stage", "The first draft was not good enough"));
     check("nothing else moves", await page.run(() => document.querySelector(".topics").scrollTop === 0 && face.isConnected));

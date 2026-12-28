@@ -8,6 +8,7 @@ import { keyNote } from "./key-note";
 import { createQuiz } from "./quiz";
 import { LANGUAGES, STRINGS, stringsFor } from "./strings";
 import { createTopicList } from "./topic-list";
+import { movedOn } from "./topic-state";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
 
@@ -56,6 +57,8 @@ function keepReplyInView(change: () => void): void {
 }
 
 function render(before: ViewState | undefined): void {
+  const step = movedOn(before, state);
+  if (step) return topics.showStage(step);
   const { lesson } = state;
   document.documentElement.lang = LANGUAGES[state.language].tag;
   focus.redraw(lesson?.id, () => {

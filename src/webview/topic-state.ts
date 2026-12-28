@@ -1,4 +1,4 @@
-import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure, TopicStage, TopicStudyView } from "../shared/view";
+import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure, TopicStage, TopicStudyView, ViewState } from "../shared/view";
 import type { Strings } from "./strings";
 
 export type { ChatSummary, ChatState };
@@ -27,6 +27,15 @@ export const requestOf = (state: ChatState | undefined) => (state?.status === "r
 
 /** Tells requests apart. A new stage is still the same request. */
 export const requestKey = (request: Request | undefined) => JSON.stringify({ ...request, stage: undefined });
+
+const withoutStage = ({ chat, ...state }: ViewState) => JSON.stringify([state, { ...chat, stage: undefined }]);
+
+/** The topic being prepared, when its stage is the only thing that moved. */
+export function movedOn(before: ViewState | undefined, now: ViewState): Request | undefined {
+  const request = requestOf(now.chat);
+  const [old, stage] = [before, now].map((state) => state?.chat?.status === "ready" && state.chat.stage);
+  return request?.status === "waiting" && before && old !== stage && withoutStage(before) === withoutStage(now) ? request : undefined;
+}
 
 function requestIn({ topic, stage, answer, error }: Ready): Request | undefined {
   if (!topic) return undefined;
