@@ -458,14 +458,37 @@ export const FLOWS = {
     check("not once there is a key", !(await text()).includes("sends Sarvam"));
   },
 
-  async "leads a new learner to the example"(page, check) {
+  async "leads a new learner to their own project"(page, check) {
     const lit = () => page.run(() => [...document.querySelectorAll(".primary")].filter((button) => button.offsetParent).map((button) => button.dataset.focus.replace("chat-", "")).join());
-    for (const scenario of ["welcome, no key", "empty", "restricted"]) {
+    for (const [scenario, button] of [["welcome, no key", "open-folder"], ["empty", "connect"], ["restricted", ""]]) {
       await page.open({ scenario });
-      check(`${scenario}: the example is the one lit button`, (await lit()) === "example");
+      check(`${scenario}: one lit button at most`, (await lit()) === button);
+      check(`${scenario}: the example is still there, quietly`, await page.run(() => document.querySelector("[data-focus=example]").className === "link"));
     }
+    await page.open({ scenario: "free offered, empty" });
+    check("free access leads to their agent and nowhere else", (await lit()) === "connect" && await page.run(() => !document.querySelector(".topics [data-focus=example]")));
+    await page.open();
+    check("not beside the topics of a real chat", await page.run(() => ![...document.querySelectorAll("[data-focus=example]")].some((b) => b.offsetParent)));
     await page.open({ scenario: "welcome, no key" });
     check("without a folder there is nothing to connect", await page.run(() => !document.querySelector("[data-focus=connect]")));
+    await click(page, "[data-focus=open-folder]");
+    check("opens a project", (await lastSent(page)).type === "openFolder");
+  },
+
+  async "starts free without talking about keys"(page, check) {
+    const text = () => page.run(() => document.querySelector("#app").innerText);
+    for (const [language, start, own] of [["english", "Start free", "Add your own key"], ["hinglish", "Free mein shuru karo", "Apni key daalo"], ["hindi", "Free में शुरू करो", "अपनी key डालो"]]) {
+      await page.open({ scenario: "free offered", language });
+      check(`${language}: offers it`, await shows(page, "[data-focus=key]", start));
+      check(`${language}: says what goes through Halo's server`, (await page.run(() => document.querySelector(".key-note details").textContent)).includes("3,000"));
+      await click(page, "[data-focus=chat-topic-0]");
+      check(`${language}: a topic starts it`, (await lastSent(page)).type === "addKey");
+      check(`${language}: the offer goes`, await page.run(() => !document.querySelector("[data-focus=key]")));
+      await page.open({ scenario: "free used up", language });
+      check(`${language}: a used-up day offers a key`, await shows(page, "[data-focus=chat-key]", own));
+    }
+    await page.open({ scenario: "free offered" });
+    check("no mention of adding a Sarvam key", !(await text()).includes("Sarvam key"));
   },
 
   async "brings a concept back when asked"(page, check) {
@@ -500,7 +523,7 @@ export const FLOWS = {
   },
 
   async "starts Chai Store offline and unlocks follow-ups with a key"(page, check) {
-    for (const [scenario, start] of [["welcome, no key", "example"], ["no key", "example"]]) {
+    for (const [scenario, start] of [["welcome, no key", "example"]]) {
       await page.open({ scenario });
       const button = `[data-focus=${start}]`;
       check("offers Chai Store without a key", await shows(page, button, "Chai Store without a key"));
@@ -648,7 +671,7 @@ export const FLOWS = {
     await page.open();
     await arrive();
     check("topics fold when nothing is being read", !(await isOpen()));
-    for (const start of ["example", "recall"]) {
+    for (const start of ["recall"]) {
       await page.open({ scenario: "recall due beside topics" });
       await page.run(() => preview.show({ chat: preview.scenarios.answer.chat }));
       await focus(page, `.topics [data-focus=${start}]`);
@@ -662,12 +685,8 @@ export const FLOWS = {
     const isOpen = () => page.run(() => !document.querySelector(".topics-body").hidden);
     const show = (lesson) => page.run((change) => preview.show({ lesson: change && { ...preview.scenarios.lesson.lesson, ...change } }), lesson);
     await page.open({ scenario: "answer" });
-    await page.run(() => {
-      preview.answers.cancel = true;
-      document.querySelector(".topics [data-focus=example]").click();
-    });
     await show({});
-    check("an example that did not open changes nothing later", await isOpen());
+    check("a lesson that arrives by itself leaves them open", await isOpen());
     await show({ asked: true });
     check("asking for the lesson that is open folds them", !(await isOpen()));
     await click(page, ".topics-toggle");
@@ -797,7 +816,7 @@ export const FLOWS = {
       }
     for (const scenario of ["restricted", "welcome, no key"]) {
       await page.open({ scenario });
-      check(`${scenario}: nothing to connect`, (await offers()) === "" && !(await page.run(() => document.querySelector("#app > main").innerText.includes("Codex"))));
+      check(`${scenario}: nothing to connect`, (await offers()) === "");
     }
   },
 

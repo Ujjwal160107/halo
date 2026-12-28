@@ -1,9 +1,9 @@
-import { isKeyProblem, type AgentStatus, type Language, type LessonView } from "../shared/view";
+import { isKeyProblem, type AgentStatus, type Language, type LessonView, type ViewState } from "../shared/view";
 import { h, icon, iconButton, setText, speech } from "./dom";
-import { exampleButton, exampleButtons } from "./examples";
+import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
-import { STRINGS, type Strings } from "./strings";
+import { stringsFor, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 import { createStudyControls } from "./topic-study";
 
@@ -20,6 +20,7 @@ export interface TopicView {
   chat?: ChatState;
   language: Language;
   hasKey: boolean;
+  freeAccess?: ViewState["freeAccess"];
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
   lesson?: Pick<LessonView, "id" | "asked">;
@@ -67,7 +68,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     const lessonJustAsked = !!next.lesson?.asked && !(old?.asked && old.id === next.lesson.id);
     const languageChanged = next.language !== view?.language;
     view = next;
-    strings = STRINGS[view.language];
+    strings = stringsFor(view);
     const { chat } = view;
     const lessonOpen = !!view.lesson;
     const layoutChanged = element.classList.contains("compact") !== lessonOpen;
@@ -133,7 +134,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // Refresh stays put while it works, so keyboard focus does too.
     const parts = kind === "loading" ? [renderSource(strings.topics.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
     if (kind === "empty" || kind === "failed") {
-      parts.push(h("div", { class: "choices" }, button(view.lesson || exampleFirst(kind) ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
+      parts.push(h("div", { class: "choices" }, button(view.lesson || connectFirst(kind) ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
     }
     return parts;
   }
@@ -255,28 +256,28 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     );
   }
 
-  /** With no chat to pick from, the example is the way in, so it gets the light. */
-  const exampleFirst = (kind: Screen["kind"]) => kind === "restricted" || kind === "empty";
+  /** With no chat to pick from, connecting an agent is the way in, so it gets the light. */
+  const connectFirst = (kind: Screen["kind"]) => kind === "empty" && view.agent === "off";
 
   function renderFoot(screen: Screen): HTMLElement[] {
     const { kind } = screen;
     const connectOffered = screen.kind === "topics" && screen.match === "disconnected";
     const working = strings.agent[view.agent];
     const canConnect = view.agent === "off" && kind !== "restricted";
-    const examples = exampleFirst(kind) ? exampleButtons(strings, view.hasKey, send) : [exampleButton(strings, view.hasKey, send, "link")];
+    const lit = connectFirst(kind);
     return [
       h(
         "div",
         { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
-        h("div", { class: "choices" }, ...examples),
         canConnect &&
           h(
             "div",
             { class: "choices" },
-            !connectOffered && button("link", "connect", { type: "connect" }, strings.connect),
-            button("link", "connect-codex", { type: "connectCodex" }, strings.connectCodex),
+            !connectOffered && button(lit ? "primary" : "link", "connect", { type: "connect" }, strings.connect),
+            button(lit ? "secondary" : "link", "connect-codex", { type: "connectCodex" }, strings.connectCodex),
           ),
+        !view.freeAccess && (kind === "restricted" || kind === "empty") && h("div", { class: "choices" }, ...exampleButtons(strings, view.hasKey, send)),
         !view.hasKey && keyNote(strings, view.agent),
       ),
       ...(view.extra ?? []),

@@ -6,7 +6,7 @@ export type TopicControl =
 /** Every control that keeps focus across a redraw. A name used twice is one control in two places. */
 export type FocusName =
   | "language" | "sound" | "key" | "notice-key" | "follow-up-key" | "key-shares"
-  | "example" | "race" | "recall"
+  | "example" | "race" | "open-folder" | "recall"
   | "code" | "hear" | "answer" | "mic" | "reveal" | "sandbox" | "next"
   | `size-${number}` | `race-${"unsafe" | "atomic"}`
   | `chat-${TopicControl}`;

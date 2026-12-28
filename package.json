@@ -1,7 +1,7 @@
 {
   "name": "halo-mentor",
   "displayName": "Halo: learn the code your AI wrote",
-  "description": "A mentor for vibe coders. Halo asks about the code your agent just wrote, explains it in Hinglish, Hindi or English, and lets you practise on a safe copy.",
+  "description": "A live teacher for people who code with Claude Code or Codex. Halo picks up the concepts from your real chat and explains them aloud in Hinglish, Hindi or English.",
   "version": "0.1.0",
   "publisher": "doublepacketmaggi",
   "license": "MIT",
@@ -119,6 +119,16 @@
         "category": "Halo"
       },
       {
+        "command": "halo.startFree",
+        "title": "Start Free Access",
+        "category": "Halo"
+      },
+      {
+        "command": "halo.stopFree",
+        "title": "Stop Free Access",
+        "category": "Halo"
+      },
+      {
         "command": "halo.setApiKey",
         "title": "Add Sarvam API Key",
         "category": "Halo"
@@ -145,7 +155,7 @@
         "halo.speakReplies": {
           "type": "boolean",
           "default": true,
-          "description": "Read Halo's replies aloud. Needs a Sarvam API key."
+          "description": "Read Halo's replies aloud."
         }
       }
     }
