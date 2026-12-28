@@ -63,6 +63,12 @@ it("replaces an answer the check was unsure about, as it was about a real wrong 
   expect((await answerQuestion(client, "english", { topic: "Debouncing" }, asked)).answer).toBe("Each gap over 300 ms runs a search.");
 });
 
+it("accepts an answer at the score a real right one got", async () => {
+  const { client, choose } = setup("Each gap over 300 ms runs a search.");
+  choose.mockResolvedValueOnce({ choice: "right", confidence: 0.79 });
+  expect((await answerQuestion(client, "english", { topic: "Debouncing" }, { explanation: "", recent: [], question: "Slowly?" })).answer).toContain("300 ms");
+});
+
 it("checks the quiz that came with the lesson, and writes another only if that one is unusable", async () => {
   const ready = setup();
   expect(await topicQuiz(ready.client, "english", "Caching", "A copy.", quiz)).toEqual(quiz);
@@ -101,7 +107,6 @@ it.each([
   ["a text is missing", "[1] timer 300 ms का है।"],
   ["a number changed", "[1] timer 200 ms का है।\n[2] फिर search चलती है।"],
   ["it is still English", "[1] The timer is 300 ms.\n[2] Then it searches."],
-  ["it is formal", "[1] आपका timer 300 ms का है।\n[2] फिर search चलती है।"],
 ])("asks again when %s, and gives up rather than show it", async (_, bad) => {
   const texts = ["The timer is 300 ms.", "Then it searches."];
   const good = "[1] Timer ३०० ms का है।\n[2] फिर search चलती है।";
@@ -109,6 +114,20 @@ it.each([
   expect(await inHindi({ chat } as unknown as Sarvam, texts)).toEqual(["Timer ३०० ms का है।", "फिर search चलती है।"]);
   chat.mockResolvedValue(bad);
   await expect(inHindi({ chat } as unknown as Sarvam, texts)).rejects.toThrow("No faithful Hindi");
+});
+
+it("ends Roman sentences with a Roman full stop", async () => {
+  const { client, chat, toRoman } = setup("The timer starts again.");
+  chat.mockResolvedValueOnce("[1] Timer फिर शुरू होता है।");
+  toRoman.mockResolvedValueOnce("Timer phir shuru hota hai।");
+  const { line } = await answerQuestion(client, "hinglish", { topic: "Debouncing" }, { explanation: "", recent: [], question: "Why?" });
+  expect(line.text).toBe("Timer phir shuru hota hai.");
+});
+
+it("prefers तुम, but shows a faithful lesson that says आप twice rather than none", async () => {
+  const chat = vi.fn().mockResolvedValue("[1] आप 300 ms रुकते हैं।");
+  expect(await inHindi({ chat } as unknown as Sarvam, ["You wait 300 ms."])).toEqual(["आप 300 ms रुकते हैं।"]);
+  expect(chat).toHaveBeenCalledTimes(2);
 });
 
 it("accepts a real translation, with its English technical words and split lines", async () => {

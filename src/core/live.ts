@@ -33,7 +33,7 @@ export function sourceOf({ facts, explanation, fix }: Lesson): { facts: string[]
   return fix ? { facts: facts.filter((fact) => !fix.words.test(fact)), answer: explanation.speech.replace(fix.speech, "").trim() } : { facts, answer: explanation.speech };
 }
 
-const DEVANAGARI = /\p{Script=Devanagari}/u;
+export const DEVANAGARI = /\p{Script=Devanagari}/u;
 /** Halo says तुम. "अपने आप" means "by itself", which is fine. */
 const FORMAL = /(?<!अपने )(?<![\p{L}\p{M}])आप(?:के|का|की|को|ने|से|में)?(?![\p{L}\p{M}])/u;
 

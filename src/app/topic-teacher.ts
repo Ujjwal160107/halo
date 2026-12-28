@@ -20,6 +20,9 @@ export interface TopicLesson {
 
 export interface Exchange { question: string; answer: string }
 
+/** On 28 December, right answers scored 0.787 to 0.836 and wrong ones 0.27 to 0.745. */
+const ANSWER_TRUST = 0.78;
+
 const PARTS = ["what", "why", "how", "practice", "tradeoff"] as const;
 type Lesson = Record<(typeof PARTS)[number], string>;
 
@@ -83,7 +86,7 @@ export async function answerQuestion(
 ): Promise<{ line: Line; answer: string }> {
   const input = { topic, conversation, ...discussion };
   const answer = await acceptedDraft({
-    drafts: 1, rounds: 2, wanted,
+    minTrust: ANSWER_TRUST, drafts: 1, rounds: 2, wanted,
     write: () => client.write([
       { role: "system", content: `${role(conversation)}
 
