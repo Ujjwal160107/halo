@@ -1,24 +1,24 @@
 import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure } from "../shared/view";
 
 export type { ChatSummary, ChatState };
-export type TopicAction = Extract<FromView, { type: "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "connect" | "connectCodex" | "example" | "raceExample" }>;
+export type TopicAction = Extract<FromView, { type: "hearTopic" | "stopTopic" | "askTopic" | "quizTopic" | "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "enableTopics" | "connect" | "connectCodex" | "example" | "raceExample" }>;
 
 type Ready = Extract<ChatState, { status: "ready" }>;
 
 /** What the picker has to draw. Worked out once per update, so the drawing code never has to guess. */
 export type Screen =
   | { kind: "restricted" | "loading" | "empty" | "failed" }
-  | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; request?: Request };
+  | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; finding: Ready["finding"]; request?: Request };
 
 /** An explanation the learner asked for. */
 export type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: SarvamFailure });
 
 export function screenFor(state: ChatState): Screen {
   if (state.status !== "ready") return { kind: state.status };
-  const { chats, match } = state;
+  const { chats, match, finding } = state;
   const chat = chats.find((c) => c.id === state.selected);
   // The host promised this chat. Say something went wrong instead of claiming there are no topics.
-  return chat ? { kind: "topics", chat, chats, match, request: requestIn(state) } : { kind: "failed" };
+  return chat ? { kind: "topics", chat, chats, match, finding, request: requestIn(state) } : { kind: "failed" };
 }
 
 function requestIn({ topic, answer, error }: Ready): Request | undefined {

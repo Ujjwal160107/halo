@@ -16,7 +16,7 @@
 
 The narrow answer field cut off prompts beside the mic. Smaller gaps and padding kept the controls full size. All 24 combinations of answer or follow-up, three languages and four widths (240, 260, 300 and 320 px) now fit. The layout test measures the placeholder itself.
 
-The loading message now explains that Dynamic Topics can send excerpts to Sarvam. The disclosure includes the 1,200-character limit per request and credit use. Localized controls, line references and singular/plural checkout results keep code identifiers intact.
+The loading message now explains that Dynamic Topics can send excerpts to Sarvam. The disclosure includes the 3,000-character limit per request (1,200 when these screenshots were taken) and credit use. Localized controls, line references and singular/plural checkout results keep code identifiers intact.
 
 The preview used to reuse an English orders reply across concepts. Run `node scripts/preview.mjs`, select a `concept:` question and use the **sidebar** language menu during the lesson. The preview now uses the built-in questions, grading and feedback. Select `failed fix` or `fixed` to compare outcomes.
 

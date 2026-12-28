@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import packageJson from "../package.json";
-import { explainTopic } from "../src/app/chat-topics";
 import { LessonWriter } from "../src/app/lesson-writer";
 import type { Sarvam } from "../src/app/mentor";
 import { NOTICES, OPENERS, sarvamNotice } from "../src/app/phrases";
@@ -104,20 +103,17 @@ describe("text a model writes", () => {
     return { model, toRoman, client: { chat: model, write: model, toRoman, choose: async () => ({ choice: "right", confidence: 0.95 }) } as unknown as Sarvam };
   };
   const source = "const price = await redis.get(id);\n";
-  const draft = { title: "Stale cache", file: 1, line: source.trim(), question: "User को क्या दिखेगा?", facts: ["The cache can be stale."], explanation: "पुराना price।", note: "old price" };
+  const hindi = { title: "Stale cache", file: 1, line: source.trim(), question: "User को क्या दिखेगा?", facts: ["The cache can be stale."], explanation: "पुराना price।", note: "old price" };
 
-  it.each([["hindi", "पुराना price।", 0], ["hinglish", "Roman", 1], ["english", "पुराना price।", 0]] as const)("is shown in the right script in %s", async (language, shown, times) => {
-    const topic = sarvam(draft.explanation);
-    expect(await explainTopic(topic.client, language, "Redis", ["Redis"])).toBe(shown);
-    expect(topic.toRoman).toHaveBeenCalledTimes(times);
-
+  it.each([["hindi", "पुराना price।", 0], ["hinglish", "Roman", 1], ["english", "The old price.", 0]] as const)("is shown in the right script in %s", async (language, shown, times) => {
+    const draft = { ...hindi, explanation: language === "english" ? shown : hindi.explanation };
     const lesson = sarvam(JSON.stringify(draft));
     const change = { file: "a.ts", source, regions: regionsOf(source, [source]) };
     const finding = await new LessonWriter(() => lesson.client).write({ message: "", changes: [change] }, language, []);
     expect(finding!.written!.explanation).toEqual({ text: shown, speech: draft.explanation });
 
-    for (const { model } of [topic, lesson]) {
-      expect(model.mock.calls[0]![0][0]!.content.includes("Write it in Devanagari, never in Roman letters")).toBe(language === "hindi");
-    }
+    const system = lesson.model.mock.calls[0]![0][0]!.content;
+    expect(system.includes("Write it in Devanagari, never in Roman letters")).toBe(language === "hindi");
+    expect(lesson.toRoman).toHaveBeenCalledTimes(times * 2);
   });
 });
