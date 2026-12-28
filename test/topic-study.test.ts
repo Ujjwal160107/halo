@@ -101,3 +101,12 @@ it("withholds the observed false guarantee about invalidation even if the checke
   expect(study.view.failure).toBe("rejected");
   expect(study.view.replies).toEqual([]);
 });
+
+it("checks the endorsed quiz choice without rejecting a wrong distractor about retry IDs", async () => {
+  const { chat, client, choose } = setup();
+  const q = { question: "What identifies a retry?", options: ["A new ID for every attempt", "The same operation key"], correct: 0, reason: "The operation is unchanged." };
+  chat.mockResolvedValueOnce(JSON.stringify(q)).mockResolvedValueOnce(JSON.stringify({ ...q, correct: 1 }));
+  const quiz = await topicQuiz(client, "english", "Idempotency", "Reuse the operation key.", () => true);
+  expect(quiz.correct).toBe(1);
+  expect(choose).toHaveBeenCalledTimes(1);
+});

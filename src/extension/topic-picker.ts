@@ -78,7 +78,9 @@ export class TopicPicker {
     this.lastFocus = focus;
     const scan = ++this.scanId;
     const leavingChat = !focus && previous?.status === "ready" && ["terminal", "title", "last"].includes(previous.match);
-    if (!live || (!sameFocus && !leavingChat)) {
+    // Do not unmount the study while rescanning. A different selection or excerpt replaces it below.
+    const studying = previous?.status === "ready" && previous.topic && !previous.error;
+    if ((!live || !sameFocus) && !(studying && (sameFocus || leavingChat))) {
       this.revision++;
       this.set({ status: "loading" });
     }
@@ -109,17 +111,18 @@ export class TopicPicker {
       const current = this.state;
       const same = current?.status === "ready" && current.selected === id &&
         this.samples?.get(id) === text &&
-        current.chats.find(c => c.id === id)?.modified === next.chats.find(c => c.id === id)?.modified;
+        (text !== undefined || JSON.stringify(current.chats.find(c => c.id === id)?.labels) ===
+          JSON.stringify(next.chats.find(c => c.id === id)?.labels));
       this.samples = samples;
       // File events for other chats should not cancel an explanation in progress.
-      if (live && (sameFocus || leavingChat) && same && current.topic && !current.answer && !current.error) return;
+      if ((sameFocus || leavingChat) && same && current.topic && !current.answer && !current.error) return;
       const rev = ++this.revision;
       const allowed = () => rev === this.revision && this.remote() && (!id.startsWith("claude/") || this.connected());
       next.finding = !keyed ? "no-key" : !enabled ? "off" : !text ? "filtered" : "checking";
       if (text && allowed()) {
         const key = createHash("sha256").update(id).update("\0").update(text).digest("hex");
         if (!live && this.cache.get(key)?.failed) this.cache.delete(key);
-        if (!this.cache.has(key)) this.set({ ...next });
+        if (!this.cache.has(key) && !(same && current.answer)) this.set({ ...next });
         const { labels, finding } = await this.labelsFor(key, text, allowed);
         if (!allowed()) return;
         next.finding = finding;

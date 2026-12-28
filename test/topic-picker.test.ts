@@ -204,3 +204,25 @@ it("keeps a chosen explanation when focus moves from its tab to code", async () 
   await picker.refresh(true, undefined, undefined, true);
   expect(latest()).toMatchObject({ selected: "codex/2", match: "last", answer: "A menu can have cached prices." });
 });
+
+it("preserves pending work and the mounted study across refreshes with only metadata changes", async () => {
+  const { picker, chat, latest, samples } = livePicker();
+  await picker.refresh(true);
+  let resolve!: (value: string) => void;
+  chat.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  const pending = picker.explain("codex/2", "Redis");
+  latest().chats[0].modified = 999;
+  await picker.refresh(true, undefined, undefined, true);
+  expect(latest().topic).toBe("Redis");
+  resolve("Cache the menu.");
+  await pending;
+  expect(latest().answer).toBe("Cache the menu.");
+  latest().chats[0].modified = 1000;
+  await picker.refresh(true);
+  expect(latest().answer).toBe("Cache the menu.");
+  expect(latest().chats[0].modified).toBe(3);
+  expect(chat).toHaveBeenCalledTimes(2);
+  samples.set("codex/2", "Redis for something different");
+  await picker.refresh(true);
+  expect(latest().answer).toBeUndefined();
+});

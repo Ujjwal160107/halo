@@ -22,6 +22,19 @@ const listen = (page) =>
 const said = async (page) => (await sleep(30), page.run(() => window.said));
 
 export const FLOWS = {
+  async "topic study keeps the draft when only chat metadata changes"(page, check) {
+    await page.open({ scenario: "answer" });
+    check("field, draft and focus survive the update", await page.run(() => {
+      const field = document.querySelector("[data-focus=chat-question]");
+      field.focus();
+      field.value = "Can I reuse";
+      const chat = structuredClone(preview.scenarios.answer.chat);
+      chat.chats.find(item => item.id === chat.selected).modified += 10000;
+      preview.show({ chat });
+      return document.activeElement === field && field.value === "Can I reuse";
+    }));
+  },
+
   async "topic study with independent questions, quiz and playback"(page, check) {
     await page.open({ scenario: "answer", width: 240 });
     await page.run(() => {

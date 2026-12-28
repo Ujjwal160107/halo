@@ -101,3 +101,61 @@ it("grounds inferred topics in quoted evidence and rejects partial words, paths 
   const text = "Agent: On GitHub, wait until typing stops before searching src/service config.json";
   expect(await extractTopics({ chat } as unknown as Sarvam, text)).toEqual(["Debouncing"]);
 });
+
+const search = "Learner: Each keystroke in search triggers another lookup.\nAgent: Reset a timer on each keystroke and only search after 300 ms of silence.";
+const payout = "Learner: Two clicks on Claim both paid out coins. How do we prevent that?\nAgent: Store a unique request ID with the payout in one transaction. When a duplicate arrives, return the previous result without paying again.";
+
+it("prefers the mechanism over plausible adjacent concepts with real quotes", async () => {
+  const chat = vi.fn().mockResolvedValueOnce(JSON.stringify([
+    { topic: "Event throttling", quote: "Reset a timer on each keystroke" },
+    { topic: "Asynchronous delay", quote: "after 300 ms of silence" },
+  ])).mockResolvedValueOnce(JSON.stringify([
+    { topic: "Idempotent transaction processing", quote: "Store a unique request ID" },
+  ])).mockResolvedValueOnce('[{"topic":"Throttling","quote":"once per second during scrolling"}]');
+  const client = { chat } as unknown as Sarvam;
+  expect(await extractTopics(client, search)).toEqual(["Debouncing"]);
+  expect(await extractTopics(client, payout)).toEqual(["Idempotency"]);
+  expect(await extractTopics(client, "Run once per second during scrolling")).toEqual(["Throttling"]);
+  expect(rankTopics([{ who: "learner", text: "Restart the timeout on each change before saving." }])[0]).toBe("Debouncing");
+  expect(rankTopics([{ who: "agent", text: "Reuse an operation key to ignore duplicate imports." }])[0]).toBe("Idempotency");
+});
+
+it("retries a confused explanation in Hinglish without inventing infrastructure", async () => {
+  const chat = vi.fn().mockResolvedValueOnce("यह event throttling है।")
+    .mockResolvedValueOnce("हर keystroke पर timer फिर शुरू होता है। 300 ms तक कुछ न लिखो तो lookup चलता है।");
+  const choose = vi.fn().mockResolvedValue({ choice: "right", confidence: 1 });
+  const toRoman = vi.fn().mockResolvedValue("Har keystroke par timer phir shuru hota hai.");
+  expect(await explainTopic({ chat, choose, toRoman } as unknown as Sarvam, "hinglish", "Debouncing", ["Debouncing"], search)).toContain("timer");
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(chat.mock.calls[1]![0][0].content).toContain("quiet interval");
+});
+
+it.each([
+  "Best practice: always use a unique request ID for every payout attempt.",
+  "Use a fresh key on each retry. Keep the same order ID.",
+  "हर कोशिश के लिए नया request ID बनाओ।",
+])("rejects a rotating deduplication identity even when Prism would approve it: %s", async bad => {
+  const chat = vi.fn().mockResolvedValue(bad);
+  const choose = vi.fn().mockResolvedValue({ choice: "right", confidence: 1 });
+  const topic = "Idempotent transaction processing";
+  await expect(explainTopic({ chat, choose } as unknown as Sarvam, bad.startsWith("हर") ? "hindi" : "english", topic, [topic], payout)).rejects.toThrow("No verified");
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it("accepts distinct operations with stable retries and scopes inventory guidance", async () => {
+  const chat = vi.fn().mockResolvedValueOnce("Give each new operation a unique ID. Reuse the same ID for all retries.")
+    .mockResolvedValue("Cached data may expire.");
+  const client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
+  expect(await explainTopic(client, "english", "Idempotency", ["Idempotency"], payout)).toContain("same ID");
+  await explainTopic(client, "english", "Redis", ["Redis"], "Redis for session storage");
+  await explainTopic(client, "english", "Redis", ["Redis"], "Redis inventory cache");
+  expect(chat.mock.calls[1]![0][0].content).not.toMatch(/stock|inventory|sale|oversell/i);
+  expect(chat.mock.calls[2]![0][0].content).toContain("overselling");
+});
+
+it("does not confuse session inactivity with debouncing or carry old mechanisms into a new question", async () => {
+  const chat = vi.fn().mockResolvedValue("[]");
+  const client = { chat } as unknown as Sarvam;
+  expect(await extractTopics(client, "Expire the session after 30 minutes of inactivity.")).toEqual([]);
+  expect(await extractTopics(client, search + "\nLearner: How do I sort a linked list?")).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import { mechanism } from "./topic-precision";
 import type { ChatTurn } from "./chat-turns";
 
 // Offline catalogue, also used when remote discovery is disabled.
@@ -43,9 +44,10 @@ const BROAD = new Set(["API design", "Database queries", "Testing", "TypeScript"
 export function rankTopics(turns: ChatTurn[]) {
   const scores = new Map<string, number>();
   turns.slice(-8).reverse().forEach(({ who, text }, age) => {
+    const inferred = mechanism(text);
     for (const { label, match } of patterns) {
       const weight = 0.5 ** age * (who === "learner" ? 2.25 : 1) * (BROAD.has(label) ? 0.5 : 1);
-      if (match.test(text)) scores.set(label, (scores.get(label) ?? 0) + weight);
+      if (match.test(text) || label === inferred) scores.set(label, (scores.get(label) ?? 0) + weight * (label === inferred ? 3 : 1));
     }
   });
   return [...scores.keys()].sort((a, b) => scores.get(b)! - scores.get(a)!).slice(0, 5);
