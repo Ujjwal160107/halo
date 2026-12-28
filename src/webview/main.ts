@@ -5,7 +5,7 @@ import { exampleButtons } from "./examples";
 import { createFocusKeeper, find, type FocusName } from "./focus";
 import { createPicture } from "./picture";
 import { keyNote } from "./key-note";
-import { LANGUAGES, STRINGS } from "./strings";
+import { LANGUAGES, stringsFor } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -91,7 +91,7 @@ function nextControl(name: FocusName, sameLesson: boolean): HTMLElement | undefi
 }
 
 function renderNotice(): void {
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   notice.hidden = !state.notice;
   setText(noticeText, state.notice ?? "");
   noticeKey.hidden = !state.noticeAboutKey;
@@ -99,7 +99,7 @@ function renderNotice(): void {
 }
 
 function renderTop(): HTMLElement[] {
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   const language = h("select", {
     "aria-label": strings.language,
     "data-focus": "language",
@@ -118,7 +118,7 @@ function renderTop(): HTMLElement[] {
 
 /** Without a local folder there is nothing to connect an agent to. The chat picker replaces this screen once there is one. */
 function renderEmpty(): HTMLElement[] {
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   return [
     h(
       "div",
@@ -126,7 +126,8 @@ function renderEmpty(): HTMLElement[] {
       mascot(mascotUrl),
       h("h1", {}, strings.agent[state.agent] ?? strings.empty),
       h("p", { class: "label" }, state.agent === "off" ? strings.emptyHint : strings.connectedHint),
-      ...exampleButtons(strings, state.hasKey, post),
+      h("button", { type: "button", class: "primary", "data-focus": "open-folder", onclick: send({ type: "openFolder" }) }, strings.openFolder),
+      !state.freeAccess && h("div", { class: "choices" }, ...exampleButtons(strings, state.hasKey, post)),
       !state.hasKey && keyNote(strings, state.agent),
     ),
     ...renderLearned(),
@@ -138,7 +139,7 @@ const renderLearned = () => [...renderRecall(), ...renderProgress()];
 
 function renderRecall(): HTMLElement[] {
   if (!state.recall) return [];
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   return [
     h(
       "section",
@@ -151,7 +152,7 @@ function renderRecall(): HTMLElement[] {
 
 function renderProgress(): HTMLElement[] {
   if (state.progress.length === 0) return [];
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   return [
     h(
       "section",
@@ -163,7 +164,7 @@ function renderProgress(): HTMLElement[] {
 }
 
 function renderLesson(lesson: LessonView): HTMLElement[] {
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   const parts: HTMLElement[] = [
     speech(
       mascotUrl,
@@ -205,19 +206,19 @@ function renderLesson(lesson: LessonView): HTMLElement[] {
 function renderTurn(turn: Turn): HTMLElement {
   const you = turn.who === "you";
   const time = turn.seconds === undefined ? "" : ` ${clockTime(Math.round(turn.seconds))}`;
-  return h("div", { class: `turn ${turn.who}` }, you && h("p", { class: "label" }, STRINGS[state.language].you + time), h("p", {}, turn.text));
+  return h("div", { class: `turn ${turn.who}` }, you && h("p", { class: "label" }, stringsFor(state).you + time), h("p", {}, turn.text));
 }
 
 const nextButton = () =>
-  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, state.waiting > 0 ? STRINGS[state.language].next : STRINGS[state.language].finish);
+  h("button", { class: "primary", "data-focus": "next", onclick: send({ type: "next", id: state.lesson!.id }) }, state.waiting > 0 ? stringsFor(state).next : stringsFor(state).finish);
 
-const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, STRINGS[state.language].waiting(state.waiting));
+const waitingNote = () => state.waiting > 0 && h("span", { class: "goal" }, stringsFor(state).waiting(state.waiting));
 
 /** Where the learner has got to with this concept. The tick marks say it without colour. */
 function renderSteps(lesson: LessonView): HTMLElement[] {
   const { status } = lesson;
   if (!status) return [];
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   const reached = CONCEPT_STEPS.indexOf(status);
   return [
     h(
@@ -236,7 +237,7 @@ function renderSteps(lesson: LessonView): HTMLElement[] {
 }
 
 function renderChallenge(challenge: Challenge): HTMLElement {
-  const strings = STRINGS[state.language];
+  const strings = stringsFor(state);
   if (challenge.status === "fixed") {
     return h("section", { class: "challenge" }, h("h2", {}, challenge.message!), h("div", { class: "choices" }, nextButton(), waitingNote()));
   }

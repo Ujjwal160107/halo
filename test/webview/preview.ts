@@ -87,7 +87,7 @@ function receive(message: Message): void {
     case "speakReplies":
       return show({ speakReplies: message.on });
     case "addKey":
-      return show({ hasKey: true, notice: undefined, noticeAboutKey: false });
+      return show({ hasKey: true, freeAccess: state.freeAccess && "on", notice: undefined, noticeAboutKey: false });
     case "connect":
     case "connectCodex":
       return answers.cancel ? undefined : show({ agent: "ready" });

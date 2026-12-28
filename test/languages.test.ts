@@ -8,7 +8,7 @@ import { regionsOf } from "../src/core/agent-turn";
 import { EXERCISES } from "../src/core/exercises";
 import { CONCEPTS, detect, lessonFor } from "../src/core/registry";
 import type { SarvamFailure } from "../src/shared/view";
-import { LANGUAGES, STRINGS } from "../src/webview/strings";
+import { FREE, LANGUAGES, STRINGS } from "../src/webview/strings";
 
 const DEVANAGARI = /[\u0904-\u0939]/;
 
@@ -78,6 +78,7 @@ it("has Hindi for everything in the panel, every notice and every exercise resul
   const failures = Object.keys(STRINGS.hindi.topics.errors) as SarvamFailure[];
   expect(notInHindi([
     STRINGS.hindi,
+    FREE.hindi,
     OPENERS.hindi,
     NOTICES.hindi,
     failures.map((failure) => sarvamNotice("hindi", failure).text),

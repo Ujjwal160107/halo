@@ -92,7 +92,10 @@ export interface ViewState {
   chat?: ChatView;
   agent: AgentStatus;
   language: Language;
+  /** Whether Halo can reach Sarvam, with the learner's key or through free access. */
   hasKey: boolean;
+  /** Halo's shared access: on offer, or in use. Left out when they have their own key, or there is none to share. */
+  freeAccess?: "offered" | "on";
   /**
    * Whether Halo can record on this platform. The host always sets it; only fixtures leave it out.
    * True does not promise an installed recorder: pressing the mic can still give a notice.
@@ -140,7 +143,9 @@ export type FromView =
   | { type: "reveal" }
   | { type: "language"; language: Language }
   | { type: "speakReplies"; on: boolean }
+  /** Reach Sarvam, or do it another way. The host offers free access first when there is some. */
   | { type: "addKey" }
+  | { type: "openFolder" }
   /** Turn Dynamic Topics on. The host asks for consent. */
   | { type: "enableTopics" }
   /** Connect Claude Code. The host checks trust and asks for consent. */

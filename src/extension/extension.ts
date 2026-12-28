@@ -12,12 +12,12 @@ import type { Progress } from "../core/progress";
 import { exerciseFor } from "../core/exercises";
 import { detect } from "../core/registry";
 import type { SavedLesson } from "../core/saved-lesson";
-import { guarded, SarvamClient } from "../sarvam/client";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
-import { askForKey, TopicConsent } from "./key-prompt";
+import { Access } from "./access";
+import { askForKey, FREE_NOTICE, TopicConsent } from "./key-prompt";
 import { AgentLink, inside } from "./claude";
 import { Highlights } from "./highlights";
 import { Panel, unread } from "./panel";
@@ -33,7 +33,6 @@ const SOURCE = /\.([mc]?[jt]s|[jt]sx)$/;
 const CODE = /\.([mc]?[jt]sx?|vue|svelte|py|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|hpp|swift|dart|scala|ex|sql|prisma|graphql)$/;
 const IGNORED = /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.[^/]+)\/|\.d\.[mc]?ts$|\.min\.js$|\.(test|spec)\.\w+$/;
 const MAX_BYTES = 300_000;
-const SECRET = "halo.sarvamKey";
 
 /** Returned for tests that run inside VS Code. */
 export interface HaloApi {
@@ -45,7 +44,8 @@ export interface HaloApi {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<HaloApi> {
-  let apiKey = await context.secrets.get(SECRET);
+  const access = new Access(context.secrets, context.globalState);
+  await access.load();
   let latest: ViewState | undefined;
 
   const settings = (): Settings => {
@@ -53,7 +53,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     return {
       language: config.get("language", "hinglish"),
       speakReplies: config.get("speakReplies", true),
-      hasKey: !!apiKey,
+      hasKey: access.ready,
       trusted: vscode.workspace.isTrusted,
       visible: panel.visible,
     };
@@ -77,7 +77,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const host: Host = {
     render(state) {
-      latest = { ...state, chat, recordingSupported: recordingSupported() };
+      latest = { ...state, chat, freeAccess: access.free, recordingSupported: recordingSupported() };
       panel.render(latest);
       const { count, label } = unread(state);
       status.text = count === 0 ? "Halo" : `Halo: ${label}`;
@@ -116,13 +116,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     saveWords: (words) => void context.workspaceState.update("words", words),
   };
 
-  // An environment variable, not a setting: a cloned project must not be able to redirect the key.
-  const connect = (allowed?: () => boolean) =>
-    apiKey ? new SarvamClient({ apiKey, baseUrl: process.env.HALO_SARVAM_URL, fetch: allowed && guarded(allowed) }) : undefined;
   /** For what the learner asks for. */
-  const sarvam = () => connect();
+  const sarvam = () => access.client();
   /** For what Halo starts by itself. */
-  const automatic = () => (vscode.workspace.isTrusted ? connect() : undefined);
+  const automatic = () => (vscode.workspace.isTrusted ? access.client() : undefined);
   // Read before any event can save over it.
   const leftOver = store.written();
   const session = new Session(host, new Mentor(sarvam), store, settings(), new LiveLessons(new LiveWriter(automatic), store));
@@ -143,10 +140,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   function startStudy(topic: TopicContext) {
     const current = () => study?.context === topic && panel.visible && vscode.workspace.isTrusted &&
-      !!apiKey && session.language === topic.language && (!topic.conversation || consent.enabled) &&
+      access.ready && session.language === topic.language && (!topic.conversation || consent.enabled) &&
       (!topic.id.startsWith("claude/") || claudeOn);
     const auto = () => !!latest?.speakReplies && latest.activity === "idle";
-    study = new TopicStudy(topic, connect, current, () => {
+    study = new TopicStudy(topic, (allowed) => access.client(allowed), current, () => {
       if (current() && chat) publishChat(chat);
     }, audio => {
       if (latest?.activity !== "idle") return;
@@ -159,16 +156,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const picker = project?.scheme === "file"
     ? new TopicPicker(project.fsPath, () => claudeOn,
-      allowed => connect(() => panel.visible && vscode.workspace.isTrusted && allowed()),
+      allowed => access.client(() => panel.visible && vscode.workspace.isTrusted && allowed()),
       () => session.language, state => {
         if (state.status !== "ready" || !state.answer || study?.context.id !== state.selected ||
             study.context.topic !== state.topic || study.context.line.text !== state.answer) clearStudy();
         publishChat(state);
-      }, undefined, () => consent.enabled && panel.visible && !!apiKey)
+      }, undefined, () => consent.enabled && panel.visible && access.ready)
     : undefined;
   const live = project && picker ? new LiveChats(project.fsPath, () => void refreshChats(undefined, true)) : undefined;
   async function offerTopics() {
-    if (picker && await consent.ask(!!apiKey) && panel.visible) await refreshChats(undefined, true);
+    if (picker && await consent.ask(access.ready) && panel.visible) await refreshChats(undefined, true);
   }
 
   function visibility() {
@@ -349,7 +346,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "recall": return session.startRecall();
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
       case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
-      case "addKey": return void vscode.commands.executeCommand("halo.setApiKey");
+      case "addKey": return access.free === "offered" ? startFree() : void vscode.commands.executeCommand("halo.setApiKey");
+      case "openFolder": return void vscode.commands.executeCommand("vscode.openFolder");
       case "enableTopics": return void vscode.commands.executeCommand("halo.enableDynamicTopics");
       case "connect": return void vscode.commands.executeCommand("halo.connectClaude");
       case "connectCodex": return void vscode.commands.executeCommand("halo.connectCodex");
@@ -442,12 +440,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       if (event.affectsConfiguration("halo")) session.configure(settings());
     }),
     context.secrets.onDidChange(async (event) => {
-      if (event.key !== SECRET) return;
-      clearStudy();
-      picker?.resetDiscovery();
-      apiKey = await context.secrets.get(SECRET);
-      if (panel.visible) void refreshChats();
-      session.configure(settings());
+      if (!access.isKey(event.key)) return;
+      await access.load();
+      accessChanged();
     }),
 
     command("halo.open", async () => {
@@ -461,7 +456,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       const read = await look(uri);
       if (session.focusFile(nameOf(uri))) return vscode.commands.executeCommand(`${Panel.id}.focus`);
       void vscode.window.showInformationMessage(
-        read ? "Halo: nothing new to teach in this file." : "Halo: I can read JavaScript and TypeScript for now. If this is one, look for unfinished code. New here? Run Halo: Try the Chai Store Example.",
+        read ? "Halo: nothing new to teach in this file." : "Halo: I can read JavaScript and TypeScript for now. If this is one, look for unfinished code.",
       );
     }),
     command("halo.openExample", () => openExample("orders.ts", ["customers.ts", "payments.ts", "delivery.ts"])),
@@ -470,10 +465,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.learnFromChat", () => openChats("claude")),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
-      const enabled = await consent.ask(!!apiKey, true);
-      if (enabled && !apiKey) await vscode.commands.executeCommand("halo.setApiKey");
+      const enabled = await consent.ask(access.ready, true);
+      if (enabled && !access.ready) await vscode.commands.executeCommand("halo.setApiKey");
       if (panel.visible) await refreshChats();
-      else if (enabled && apiKey) await vscode.commands.executeCommand(Panel.id + ".focus");
+      else if (enabled && access.ready) await vscode.commands.executeCommand(Panel.id + ".focus");
     }),
     command("halo.disableDynamicTopics", async () => {
       clearStudy();
@@ -483,10 +478,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     }),
     command("halo.connectCodex", async () => {
       if (!codex || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
-      const answer = await vscode.window.showInformationMessage("Connect Codex in this project?", {
-        modal: true, detail: "Halo adds SessionStart, PostToolUse and Stop to .codex/hooks.json. With a key, the final message and matched code changes go to Sarvam. Review the hooks with /hooks in Codex before use.",
-      }, "Connect");
-      if (answer === "Connect") await connectCodex();
+      const agreed = await askToConnect(
+        "Connect Codex in this project?",
+        "Halo adds SessionStart, PostToolUse and Stop to .codex/hooks.json. Review them with /hooks in Codex before use.",
+        "With a Sarvam key or free access, the final message and matched code changes go to Sarvam.",
+      );
+      if (agreed) await connectCodex();
     }),
     command("halo.disconnectCodex", async () => {
       await codex?.disconnect().then(() => {
@@ -498,18 +495,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.connectClaude", async () => {
       if (!vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
       if (!claude) return void vscode.window.showInformationMessage("Halo: open a project folder first.");
-      const answer = await vscode.window.showInformationMessage(
+      const agreed = await askToConnect(
         "Connect Halo to Claude Code in this project?",
-        {
-          modal: true,
-          detail:
-            "Halo adds three hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done.\n\n" +
-            "Halo looks for topics locally in recent project chats. Dynamic topic extraction is a separate opt-in.\n\n" +
-            "With a Sarvam key, Claude's closing message and the code it changed are sent to Sarvam to write a lesson. Likely secrets are removed first. You can disconnect at any time.",
-        },
-        "Connect",
+        "Halo adds three hooks to .claude/settings.local.json, so it knows what Claude changed and when it is done. You can disconnect at any time.",
+        "Halo looks for topics locally in recent project chats. Dynamic topic extraction is a separate opt-in.\n\n" +
+          "With a Sarvam key or free access, Claude's closing message and the code it changed are sent to Sarvam to write a lesson. Likely secrets are removed first.",
       );
-      if (answer === "Connect") await connectClaude();
+      if (agreed) await connectClaude();
     }),
     command("halo.disconnectClaude", async () => {
       await claude?.disconnect().then(() => {
@@ -521,12 +513,48 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.setApiKey", async () => {
       const key = await askForKey();
       if (!key) return;
-      await context.secrets.store(SECRET, key);
-      apiKey = key;
+      await access.saveKey(key);
       await offerTopics();
     }),
-    command("halo.removeApiKey", () => context.secrets.delete(SECRET)),
+    command("halo.removeApiKey", access.removeKey),
+    command("halo.startFree", async () => {
+      if (access.free === "offered") return startFree();
+      void vscode.window.showInformationMessage(access.free === "on" ? "Halo: free access is already on." : "Halo: you are using your own Sarvam key.");
+    }),
+    command("halo.stopFree", async () => {
+      await access.stopFree();
+      accessChanged();
+    }),
   );
+
+  function accessChanged() {
+    clearStudy();
+    picker?.resetDiscovery();
+    session.configure(settings());
+    if (panel.visible) void refreshChats();
+  }
+
+  /** The dialog before this has said what is sent, so topics need no question of their own. */
+  async function useFree() {
+    await access.agreeToFree();
+    await consent.agree();
+    accessChanged();
+  }
+
+  async function startFree() {
+    const answer = await vscode.window.showInformationMessage("Start learning with Halo for free?", { modal: true, detail: FREE_NOTICE }, "Start", "Use My Own Key");
+    if (answer === "Start") await useFree();
+    else if (answer) await vscode.commands.executeCommand("halo.setApiKey");
+  }
+
+  /** One dialog, because a new learner would otherwise answer two in a row. */
+  async function askToConnect(question: string, hooks: string, sharing: string): Promise<boolean> {
+    const offered = access.free === "offered";
+    const answer = await vscode.window.showInformationMessage(question, { modal: true, detail: `${hooks}\n\n${offered ? FREE_NOTICE : sharing}` }, "Connect");
+    if (answer !== "Connect") return false;
+    if (offered) await useFree();
+    return true;
+  }
 
   async function connectClaude(): Promise<void> {
     await claude?.connect().then(() => {

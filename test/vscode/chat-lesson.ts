@@ -28,7 +28,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
   };
   const window = vscode.window as unknown as Record<string, unknown>;
   const real = { ask: window.showInformationMessage, box: window.createInputBox };
-  process.env.HALO_SARVAM_URL = service.url;
+  process.env.HALO_FREE_URL = service.url;
   // A test cannot type into native dialogs, so it answers in their place.
   window.showInformationMessage = async (_message: string, _options: unknown, yes: string) => yes;
   window.createInputBox = () => {
@@ -49,7 +49,10 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       JSON.stringify({ type, sessionId: session, cwd: root, timestamp: new Date().toISOString(), message: { role: type, content: [{ type: "text", text }] } }) + "\n";
     await mkdir(folder, { recursive: true });
     await vscode.commands.executeCommand("halo.panel.focus");
-    await vscode.commands.executeCommand("halo.setApiKey");
+    assert.equal(halo.state()!.freeAccess, "offered");
+    assert.equal(halo.state()!.hasKey, false, "nothing is sent before the learner starts");
+    await halo.send({ type: "addKey" });
+    assert.equal(halo.state()!.freeAccess, "on");
     await writeFile(log, row("user", "The menu page is slow") + row("assistant", "We could cache the menu for ten minutes."));
     await until("AI topics from a new Claude chat", () => chat()?.finding === "ai" && chat()!.selected === `claude/${session}` && labels()[0] === "Caching");
 
@@ -89,12 +92,36 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     await halo.send({ type: "speakReplies", on: false });
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
+    assert.ok(service.calls.every((c) => c.key === undefined), "free access holds no key to send");
+
+    // Their own key comes first, and goes straight to Sarvam.
+    const own = await fakeSarvam();
+    process.env.HALO_SARVAM_URL = own.url;
+    try {
+      await vscode.commands.executeCommand("halo.setApiKey");
+      await until("their own key to take over", () => halo.state()!.hasKey && halo.state()!.freeAccess === undefined);
+      const before = service.calls.length;
+      await until("topics to be read again", () => own.calls.length > 0);
+      assert.equal(own.calls[0]!.key, "test-key");
+      assert.equal(service.calls.length, before);
+      // VS Code reports a saved key twice, 100 ms apart, and until then a read can return the old one.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await vscode.commands.executeCommand("halo.removeApiKey");
+      await until("free access again", () => halo.state()!.freeAccess === "on");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      assert.equal(halo.state()!.freeAccess, "on");
+    } finally {
+      delete process.env.HALO_SARVAM_URL;
+      await own.close();
+    }
+    await vscode.commands.executeCommand("halo.stopFree");
+    assert.equal(halo.state()!.hasKey, false);
   } finally {
-    await vscode.commands.executeCommand("halo.removeApiKey");
+    await vscode.commands.executeCommand("halo.stopFree");
     await vscode.commands.executeCommand("halo.disconnectClaude");
     window.showInformationMessage = real.ask;
     window.createInputBox = real.box;
-    delete process.env.HALO_SARVAM_URL;
+    delete process.env.HALO_FREE_URL;
     await service.close();
   }
 }
