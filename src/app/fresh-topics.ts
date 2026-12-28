@@ -1,33 +1,50 @@
-/** Works out which topics the newest messages brought to a chat. It only compares lists Halo already has. */
+import { mentions } from "./topic-keywords";
+
+const same = (label: string) => label.toLowerCase();
+
+/** Works out which topics the newest messages brought to the open chat, from what Halo has already read. */
 export class FreshTopics {
   private chat?: string;
-  private known = new Set<string>();
-  /** The model and the keyword list name things differently, so the first list from each only says what was there. */
-  private sources = new Set<"ai" | "keywords">();
-  private fresh = new Set<string>();
+  private readonly known = new Set<string>();
+  /**
+   * The chat text behind the last list from each source. The model and the keyword list name things differently,
+   * so the first list from each only says what was there. Kept in memory only.
+   */
+  private readonly before = new Map<"ai" | "keywords", string>();
+  private readonly fresh = new Set<string>();
 
-  /** A finished list for the open chat. */
-  found(chat: string, labels: readonly string[], source: "ai" | "keywords"): void {
+  /** Marks belong to one chat, and go when the learner leaves it. */
+  open(chat: string): void {
     if (chat !== this.chat) this.reset();
     this.chat = chat;
-    if (this.sources.has(source)) for (const label of labels) if (!this.known.has(label)) this.fresh.add(label);
-    this.sources.add(source);
-    for (const label of labels) this.known.add(label);
+  }
+
+  /** A finished list for the open chat, and the text it came from. */
+  found(labels: readonly string[], source: "ai" | "keywords", text = ""): void {
+    const before = this.before.get(source);
+    for (const label of labels) {
+      // A new name for something they already talked about is not news.
+      const isNew = before !== undefined && !this.known.has(same(label)) && mentions(label, text) && !mentions(label, before);
+      if (isNew) this.fresh.add(same(label));
+      this.known.add(same(label));
+    }
+    // Messages that were filtered out say nothing about what came before them.
+    this.before.set(source, text || before || "");
   }
 
   /** The learner found what is new, so nothing needs pointing out any more. */
   opened(topic: string): void {
-    if (this.fresh.has(topic)) this.fresh.clear();
+    if (this.fresh.has(same(topic))) this.fresh.clear();
   }
 
   /** Left undefined when nothing is new. */
-  among(chat: string, labels: readonly string[]): string[] | undefined {
-    const fresh = chat === this.chat ? labels.filter((label) => this.fresh.has(label)) : [];
+  among(labels: readonly string[]): string[] | undefined {
+    const fresh = labels.filter((label) => this.fresh.has(same(label)));
     return fresh.length ? fresh : undefined;
   }
 
   reset(): void {
     this.chat = undefined;
-    for (const set of [this.known, this.sources, this.fresh]) set.clear();
+    for (const kept of [this.known, this.before, this.fresh]) kept.clear();
   }
 }

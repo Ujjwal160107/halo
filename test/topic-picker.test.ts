@@ -293,14 +293,16 @@ describe("new topics", () => {
 
   it("works from keywords alone, without any request", async () => {
     let labels = ["OAuth"];
+    let text = "OAuth login";
     const publish = vi.fn();
     const client = vi.fn(() => undefined);
     const picker = new TopicPicker("/p", () => true, client, () => "english", publish,
-      async () => ({ chats: [{ ...chats[0]!, labels }], suggested: undefined }));
+      async (_, __, ___, ____, capture) => (capture?.set("codex/2", text), { chats: [{ ...chats[0]!, labels }], suggested: undefined }));
     const fresh = () => (publish.mock.calls.at(-1)![0] as Extract<ChatView, { status: "ready" }>).fresh;
     await picker.refresh(true);
     expect(fresh()).toBeUndefined();
     labels = ["JWT", "OAuth"];
+    text = "OAuth login\nThen a JWT";
     await live(picker);
     expect(fresh()).toEqual(["JWT"]);
     // It left the list, so there is nothing to mark. Coming back does not make it new.
@@ -311,6 +313,36 @@ describe("new topics", () => {
     labels = ["Redis"];
     await picker.refresh(true);
     expect(fresh()).toBeUndefined();
+  });
+
+  it.each([
+    ["in another case", "Redis for menus with OAuth\nThanks", ["REDIS"]],
+    ["under a name the chat already used", "Redis for menus with OAuth\nThanks", ["OAuth"]],
+    ["under a name for what the chat already described", "Redis for menus with a login\nThanks", ["Authentication"]],
+    ["under a name nobody used", "Redis for menus\nThanks", ["Read-through storage"]],
+  ])("does not mark a topic the model now gives %s", async (_, text, labels) => {
+    const all = livePicker();
+    all.samples.set("codex/2", text.split("\n")[0]!);
+    await all.picker.refresh(true);
+    // Quoted, so an unnamed concept gets through too.
+    all.samples.set("codex/2", text);
+    all.chat.mockResolvedValueOnce(JSON.stringify(labels.map((topic) => ({ topic, quote: "Redis for menus" }))));
+    await live(all.picker);
+    expect(all.latest().chats[0].labels).toEqual(labels);
+    expect(all.latest().fresh).toBeUndefined();
+  });
+
+  it("does not bring a mark back when the learner leaves the chat and returns before it was read", async () => {
+    const all = livePicker();
+    const { picker, latest } = all;
+    await picker.refresh(true);
+    agentWrites(all, "Redis and JWT", "Redis", "JWT");
+    await live(picker);
+    expect(latest().fresh).toEqual(["JWT"]);
+    all.chat.mockReturnValueOnce(new Promise(() => {}));
+    void picker.select("claude/1");
+    await picker.select("codex/2");
+    expect(latest()).toMatchObject({ selected: "codex/2", fresh: undefined });
   });
 });
 

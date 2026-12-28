@@ -92,8 +92,8 @@ export class TopicPicker {
       const connected = this.connected();
       const enabled = this.remote();
       const keyed = !!this.client(() => false);
-      const samples = enabled && keyed ? new Map<string, string>() : undefined;
-      const result = await this.scan(this.project, connected, focus, this.filter, samples);
+      const excerpts = new Map<string, string>();
+      const result = await this.scan(this.project, connected, focus, this.filter, excerpts);
       if (scan !== this.scanId || connected !== this.connected() || enabled !== this.remote()) return;
       const next = selectDefault(result, focus, connected);
       if (next.status !== "ready") {
@@ -111,7 +111,10 @@ export class TopicPicker {
         }
       }
       const id = next.selected;
+      // Without consent and a key an excerpt is only compared here. It is never kept for a request.
+      const samples = enabled && keyed ? excerpts : undefined;
       const text = samples?.get(id);
+      this.fresh.open(id);
       const current = this.state;
       // An agent keeps writing while the learner reads, so new messages in this chat leave the lesson open.
       const same = current?.status === "ready" && current.selected === id;
@@ -122,7 +125,7 @@ export class TopicPicker {
       const allowed = () => rev === this.revision && this.remote() && (!id.startsWith("claude/") || this.connected());
       next.finding = !keyed ? "no-key" : !enabled ? "off" : !text ? "filtered" : "checking";
       const labelsNow = () => next.chats.find(c => c.id === id)!.labels;
-      next.fresh = this.fresh.among(id, labelsNow());
+      next.fresh = this.fresh.among(labelsNow());
       if (text && allowed()) {
         const key = createHash("sha256").update(id).update("\0").update(text).digest("hex");
         if (!live && this.cache.get(key)?.failed) this.cache.delete(key);
@@ -132,8 +135,8 @@ export class TopicPicker {
         next.finding = finding;
         if (labels.length) next.chats = next.chats.map(c => c.id === id ? { ...c, labels } : c);
       }
-      this.fresh.found(id, labelsNow(), next.finding === "ai" ? "ai" : "keywords");
-      next.fresh = this.fresh.among(id, labelsNow());
+      this.fresh.found(labelsNow(), next.finding === "ai" ? "ai" : "keywords", excerpts.get(id));
+      next.fresh = this.fresh.among(labelsNow());
       if (same && current.topic && (current.answer || current.error)) {
         // A learner can pick a local label while the model is still finding alternatives.
         const selected = next.chats.find(c => c.id === id)!;
@@ -172,6 +175,7 @@ export class TopicPicker {
     if (state?.status !== "ready" || !state.chats.some(c => c.id === id)) return;
     this.scanId++;
     this.revision++;
+    this.fresh.open(id);
     this.set({ status: "ready", chats: state.chats, selected: id, match: "chosen",
       finding: this.remote() ? "checking" : state.finding });
     if (this.remote()) return this.refresh(true, this.lastFocus, this.filter, true);
@@ -189,7 +193,7 @@ export class TopicPicker {
     if (!client) return this.set({ ...state, topic, answer: undefined, error: "key" });
     this.revision = rev;
     this.fresh.opened(topic);
-    const pending = { ...state, fresh: this.fresh.among(id, chat.labels), topic, answer: undefined, error: undefined };
+    const pending = { ...state, fresh: this.fresh.among(chat.labels), topic, answer: undefined, error: undefined };
     this.set(pending);
     try {
       const language = this.language();
