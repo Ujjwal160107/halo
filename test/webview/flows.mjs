@@ -22,6 +22,34 @@ const listen = (page) =>
 const said = async (page) => (await sleep(30), page.run(() => window.said));
 
 export const FLOWS = {
+  async "topic study with independent questions, quiz and playback"(page, check) {
+    await page.open({ scenario: "answer", width: 240 });
+    await page.run(() => {
+      const field = document.querySelector("[data-focus=chat-question]");
+      field.value = "Why not shorten the TTL?";
+      field.focus();
+    });
+    await page.press("Enter");
+    check("follow-up is independent of quiz", (await lastSent(page)).type === "askTopic");
+    check("answers in place", await shows(page, ".topic-study", "more reads"));
+    check("keeps keyboard focus", await focused(page) === "chat-question");
+    await click(page, "[data-focus=chat-quiz]");
+    await click(page, "[data-focus=chat-option-1]");
+    check("explains wrong option", await shows(page, ".topic-study", "The correct answer is"));
+    await click(page, "[data-focus=chat-option-0]");
+    check("explains right option", await shows(page, ".topic-study", "Correct. Expiry"));
+    await click(page, "[data-focus=chat-hear-0]");
+    check("reads explanation", await speaking(page, true));
+    await click(page, ".speaking button");
+    check("stops", await speaking(page, false));
+    await click(page, "[data-focus=chat-hear-1]");
+    check("reads reply", (await lastSent(page)).index === 1 && await speaking(page, true));
+    await page.run(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "play", audio: "bad" } })));
+    check("playback errors are visible", await shows(page, "p.notice", "Playback failed"));
+    await click(page, "[data-focus=chat-hear-1]");
+    check("replays", await speaking(page, true));
+  },
+
   async "compares both checkout schedules"(page, check) {
     await page.open({ scenario: "last item" });
     check("both read first", await shows(page, ".race li:nth-child(2)", "B reads stock 1"));
@@ -73,6 +101,39 @@ export const FLOWS = {
     check("Space refreshes", (await lastSent(page)).type === "refreshChats" && (await shows(page, ".topics h1", "Looking")));
     check("automatic selection returns", await shows(page, ".chat-source", "Most recent"));
     check("focus stays on Refresh", (await focused(page)) === "chat-refresh");
+  },
+
+  async "says when the open chat was not found"(page, check) {
+    await page.open({ scenario: "chat unmatched" });
+    check("says it shows the most recent", await shows(page, ".chat-source", "Could not match your open chat. Showing the most recent,"));
+    await page.open({ scenario: "chat disconnected" });
+    check("says why", await shows(page, ".chat-source", "needs Claude Code connected"));
+    check("one Connect button", await page.run(() => document.querySelectorAll("[data-focus=chat-connect]").length === 1));
+    await click(page, "[data-focus=chat-connect]");
+    check("asks to connect", (await lastSent(page)).type === "connect");
+    await page.run(() => preview.show({ agent: "ready" }));
+    check("still offered once an agent is ready", await page.run(() => !!document.querySelector("[data-focus=chat-connect]")));
+  },
+
+  async "says how topics were found"(page, check) {
+    await page.open({ scenario: "topics off" });
+    check("keywords only", await shows(page, ".topics", "Matched by keywords only."));
+    await focus(page, "[data-focus=chat-enable-topics]");
+    await page.press("Enter");
+    check("asks to turn topics on", (await lastSent(page)).type === "enableTopics");
+    await page.open({ scenario: "topics offline" });
+    check("says the search failed", await shows(page, ".topics", "no connection. Showing keyword matches."));
+    await focus(page, "[data-focus=chat-finding-retry]");
+    await page.press("Enter");
+    check("tries again", (await lastSent(page)).type === "refreshChats");
+    await page.open({ scenario: "topics checking" });
+    check("says it is reading", await shows(page, ".topics", "Reading the latest messages"));
+    await click(page, ".topic");
+    check("labels stay pickable", (await lastSent(page)).type === "explainTopic");
+    await page.open({ scenario: "no labels" });
+    check("says there are none", await shows(page, ".topics h1", "No topics in this chat yet."));
+    check("no empty list, no claim of matches", await page.run(() => !document.querySelector(".topic-choices") && !document.querySelector(".topics").textContent.includes("keyword")));
+    check("another chat can be picked", await page.run(() => !!document.querySelector(".chat-switcher select")));
   },
 
   async "asks for a key before explaining"(page, check) {

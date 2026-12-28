@@ -1,0 +1,94 @@
+import type { Line } from "../core/concept";
+import { redact } from "../core/redact";
+import type { Language, TopicStudyView } from "../shared/view";
+import { teachTopic, topicQuiz } from "./chat-topics";
+import { failureOf, locale, type Sarvam } from "./mentor";
+
+export interface TopicContext {
+  id: string;
+  topic: string;
+  language: Language;
+  conversation?: string;
+  line: Line;
+}
+
+/** Lives only for the selected explanation. The transcript and spoken script never enter view state. */
+export class TopicStudy {
+  readonly view: TopicStudyView = { replies: [] };
+  private lines: Line[];
+  private clip = 0;
+  private last?: { index: number; audio: string };
+
+  constructor(
+    readonly context: TopicContext,
+    private client: (allowed: () => boolean) => Sarvam | undefined,
+    private current: () => boolean,
+    private publish: () => void,
+    private play: (audio: string) => void,
+    private auto: () => boolean,
+  ) {
+    this.lines = [context.line];
+  }
+
+  async request(question?: string) {
+    if (this.view.pending || !this.current()) return;
+    const { topic, conversation, language, line } = this.context;
+    const client = this.client(this.current);
+    this.view.failure = undefined;
+    this.view.pending = question === undefined ? "quiz" : "question";
+    this.publish();
+    let speak = false;
+    try {
+      if (!client) { this.view.failure = "key"; return; }
+      if (question === undefined) {
+        this.view.quiz = await topicQuiz(client, language, topic, line.speech, this.current);
+      } else {
+        const text = redact(question.trim().slice(0, 600));
+        if (!text) return;
+        const reply = await teachTopic(client, language, topic, [topic], conversation, this.current, {
+          explanation: line.speech, recent: this.view.replies.slice(-3), question: text,
+        });
+        if (!this.current()) return;
+        this.view.replies.push({ question: text, answer: reply.text });
+        this.lines.push(reply);
+        speak = this.auto();
+      }
+    } catch (error) {
+      this.view.failure = failureOf(error);
+    } finally {
+      this.view.pending = undefined;
+      if (this.current()) this.publish();
+    }
+    if (speak) await this.listen(this.lines.length - 1);
+  }
+
+  stop() {
+    this.clip++;
+    if (this.view.loadingVoice !== undefined) {
+      this.view.loadingVoice = undefined;
+      this.publish();
+    }
+  }
+
+  async listen(index: number) {
+    const line = this.lines[index];
+    if (!Number.isInteger(index) || !line || !this.current()) return;
+    const clip = ++this.clip;
+    const wanted = () => this.current() && this.clip === clip;
+    this.view.loadingVoice = index;
+    this.view.voiceFailure = undefined;
+    this.publish();
+    try {
+      const audio = this.last?.index === index ? this.last.audio :
+        await this.client(wanted)?.speak(line.speech, locale(this.context.language));
+      if (!wanted()) return;
+      if (!audio) throw new Error("No audio");
+      this.last = { index, audio };
+      this.play(audio);
+    } catch (error) {
+      if (wanted()) this.view.voiceFailure = failureOf(error);
+    } finally {
+      if (wanted()) this.stop();
+    }
+  }
+}

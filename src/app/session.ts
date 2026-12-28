@@ -146,7 +146,7 @@ export class Session {
       const { index, verdict } = this.active.correction;
       this.active.turns[index] = { who: "halo", text: builtIn(this.context(this.active), verdict).text };
     }
-    if (languageChanged || settings.speakReplies === false) this.silence();
+    if (languageChanged || settings.speakReplies === false || settings.visible === false || settings.hasKey === false) this.silence();
     if (settings.hasKey || languageChanged) this.notice = undefined;
     if (settings.hasKey) this.lessons.retry();
     if (this.active?.preparing) void this.prepare(this.active);
@@ -197,13 +197,14 @@ export class Session {
     this.notice = undefined;
     active.turns.push({ who: "you", text: learner, seconds });
     const epoch = ++this.epoch;
+    const clip = this.clip;
     this.setActivity("thinking");
 
     const context = this.context(active);
     // Fetched while the Roman text is still being made, so Halo starts talking about a second sooner.
     let audio: Promise<string | undefined> | undefined;
     const fetchVoice = (speech: string) => {
-      if (epoch !== this.epoch || !this.settings.speakReplies) return;
+      if (epoch !== this.epoch || clip !== this.clip || !this.settings.speakReplies) return;
       audio = this.mentor.speak(speech, context.language);
       // say() handles a failure. This only stops an unused clip from being reported as unhandled.
       audio.catch(() => {});
@@ -224,7 +225,7 @@ export class Session {
     this.notice = reply.notice;
     this.activity = "idle";
     this.changed();
-    if (reply.line && this.settings.speakReplies) await this.say(reply.line, false, audio);
+    if (reply.line && clip === this.clip && this.settings.speakReplies) await this.say(reply.line, audio);
   }
 
   /** The learner would rather see the answer than guess. */
@@ -237,7 +238,7 @@ export class Session {
     if (!this.active || this.active.preparing || this.question === this.clip) return;
     this.notice = undefined;
     this.render();
-    const said = this.say(this.context(this.active).lesson.question, true);
+    const said = this.say(this.context(this.active).lesson.question);
     const clip = (this.question = this.clip);
     await said;
     if (this.question === clip) this.question = undefined;
@@ -444,21 +445,20 @@ export class Session {
     return { text: `${NOTICES[this.settings.language].micFailed} (${error.message.trim()})` };
   }
 
-  private async say(line: Line, asked = false, audio = this.mentor.speak(line.speech, this.settings.language)): Promise<void> {
+  private async say(line: Line, audio = this.mentor.speak(line.speech, this.settings.language)): Promise<void> {
     const clip = ++this.clip;
     try {
       const sound = await audio;
       if (sound && clip === this.clip && this.activity === "idle") this.host.play(sound);
     } catch (error) {
-      // A reply is already on screen, so only a clip they asked for is missed.
-      if (!asked || clip !== this.clip) return;
+      if (clip !== this.clip) return;
       this.notice = failureNotice(this.settings.language, failureOf(error), "notSpoken");
       this.render();
     }
   }
 
   /** Stops the clip that is playing, and any that is still loading. */
-  private silence(): void {
+  silence(): void {
     this.clip++;
     this.host.silence();
   }

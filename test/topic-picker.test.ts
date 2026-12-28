@@ -13,7 +13,7 @@ const result = { chats, suggested: undefined };
 
 it("prefers a unique tab match, then provider recency, then project recency", () => {
   expect(selectDefault({ ...result, suggested: "codex/1" })).toMatchObject({ selected: "codex/1", match: "title" });
-  expect(selectDefault(result, { source: "claude", title: "unknown" })).toMatchObject({ selected: "claude/1", match: "recent" });
+  expect(selectDefault(result, { source: "claude", title: "unknown" })).toMatchObject({ selected: "claude/1", match: "unmatched" });
   expect(selectDefault(result)).toMatchObject({ selected: "codex/2", match: "recent" });
 });
 
@@ -64,7 +64,7 @@ it("ends a timed-out request and lets the learner retry", async () => {
   client = undefined;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "key" }));
-  const chat = vi.fn().mockResolvedValueOnce(" ").mockResolvedValueOnce("An explanation");
+  const chat = vi.fn().mockResolvedValueOnce(" ").mockResolvedValueOnce(" ").mockResolvedValueOnce("An explanation");
   client = { chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "rejected" }));
@@ -121,9 +121,9 @@ it("uses only the new chat after a switch and stops checking the superseded draf
 it("uses local keywords on discovery failure and a general explanation for empty excerpts", async () => {
   const { chat, choose, samples, picker, latest } = livePicker();
   chat.mockRejectedValueOnce(Error("offline"));
-  await picker.refresh(true);
+  await picker.refresh(true, undefined, undefined, true);
   expect(latest().chats[0].labels).toEqual(["OAuth"]);
-  await picker.refresh(true);
+  await picker.refresh(true, undefined, undefined, true);
   expect(chat).toHaveBeenCalledTimes(1);
   samples.clear();
   await picker.refresh(true);
@@ -156,4 +156,51 @@ it("drops a grounded answer when consent is disabled even if the local label is 
   await picker.refresh(true);
   expect(latest().answer).toBeUndefined();
   expect(chat).toHaveBeenCalledTimes(2);
+});
+
+it("reports the discovery failure until an explicit retry succeeds", async () => {
+  const { picker, chat, latest } = livePicker();
+  chat.mockRejectedValueOnce(Error("temporary"));
+  await picker.refresh(true);
+  expect(latest().finding).toBe("rejected");
+  await picker.refresh(true, undefined, undefined, true);
+  expect(chat).toHaveBeenCalledTimes(1);
+  await picker.refresh(true);
+  expect(latest().finding).toBe("ai");
+  expect(chat).toHaveBeenCalledTimes(2);
+});
+
+it("publishes local labels first and ignores slow discovery after a new message", async () => {
+  const { picker, chat, latest, samples } = livePicker();
+  let finish!: (text: string) => void;
+  chat.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce('["JWT"]');
+  const old = picker.refresh(true);
+  await vi.waitFor(() => expect(latest().finding).toBe("checking"));
+  samples.set("codex/2", "JWT validation");
+  await picker.refresh(true, undefined, undefined, true);
+  finish('["Redis"]');
+  await old;
+  expect(latest().chats[0].labels).toEqual(["JWT"]);
+  expect(latest().finding).toBe("ai");
+});
+
+it("keeps a matched chat when returning to code and distinguishes disconnected Claude", async () => {
+  const publish = vi.fn();
+  const picker = new TopicPicker("/p", () => false, () => undefined, () => "english", publish,
+    async () => ({ ...result, chats: chats.filter(c => c.source === "codex") }));
+  await picker.refresh(true, { source: "codex", title: "", session: "1" });
+  await picker.refresh(true, undefined, undefined, true);
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ selected: "codex/1", match: "last", finding: "no-key" }));
+  await picker.refresh(true, { source: "claude", title: "Unavailable" }, undefined, true);
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ match: "disconnected" }));
+});
+
+it("keeps a chosen explanation when focus moves from its tab to code", async () => {
+  const { picker, chat, latest } = livePicker();
+  const focus = { source: "codex" as const, title: "", session: "2" };
+  await picker.refresh(true, focus);
+  chat.mockResolvedValueOnce("A menu can have cached prices.");
+  await picker.explain("codex/2", "Redis");
+  await picker.refresh(true, undefined, undefined, true);
+  expect(latest()).toMatchObject({ selected: "codex/2", match: "last", answer: "A menu can have cached prices." });
 });

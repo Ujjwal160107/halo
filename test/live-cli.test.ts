@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { excerpt, extractTopics } from "../src/app/chat-topics";
+import { excerpt, prose } from "../src/app/chat-turns";
+import { extractTopics } from "../src/app/chat-topics";
 import type { Sarvam } from "../src/app/mentor";
 import { addHooks, parseEvent, removeHooks } from "../src/extension/claude-hooks";
 import { ancestry } from "../src/extension/terminal";
@@ -25,8 +26,8 @@ it("maps a CLI through intermediate processes without matching sibling shells", 
 });
 
 it("removes sensitive lines before sending and rejects ungrounded model suggestions", async () => {
-  const text = excerpt(["API_KEY=abc123\nmail user@example.org\n```\ncode();\n```\nExplain Bloom filters"]);
-  expect(text).toBe("Explain Bloom filters");
+  const text = excerpt([{ who: "learner", text: prose("API_KEY=abc123\nmail user@example.org\n```\ncode();\n```\nExplain Bloom filters") }]);
+  expect(text).toBe("Learner: Explain Bloom filters");
   const chat = vi.fn(async () => '["Bloom filters","bloom filters","Imaginary","<tag>"]');
   expect(await extractTopics({ chat } as unknown as Sarvam, text)).toEqual(["Bloom filters"]);
 });

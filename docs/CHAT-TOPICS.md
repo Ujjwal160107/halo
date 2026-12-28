@@ -42,6 +42,11 @@ Send one message per user action through the existing `postMessage` bridge.
 | Rescan both eligible sources | `{ type: "refreshChats" }` |
 | Pick another conversation | `{ type: "selectChat", id: chat.id }` |
 | Explain a listed label | `{ type: "explainTopic", id: chat.id, topic: label }` |
+| Ask about the explanation | `{ type: "askTopic", id, topic, text }` |
+| Request a quiz | `{ type: "quizTopic", id, topic }` |
+| Listen or replay | `{ type: "hearTopic", id, topic, index }` (0 for the explanation, then replies from 1) |
+| Cancel pending speech | `{ type: "stopTopic", id, topic }` |
+| Request the consent dialog | `{ type: "enableTopics" }` |
 | No API key | `{ type: "addKey" }`, then let the learner pick again |
 | Connect Claude Code | `{ type: "connect" }` |
 
@@ -49,6 +54,6 @@ Opening the view already triggers discovery. Avoid sending another refresh on ev
 
 ## Scope and privacy
 
-Discovery uses the first local workspace folder. Codex works independently. Claude chats require a connected project. The host refreshes while visible and follows integrated terminal sessions on Linux and macOS with approved hooks. It falls back to tab titles and then recency. A manual choice persists across background scans until focus changes. Browser-only ChatGPT conversations are unavailable.
+Discovery uses the first local workspace folder. Codex works independently. Claude chats require a connected project. The host refreshes while visible and follows integrated terminal sessions on Linux and macOS with approved hooks. It falls back to tab titles and then recency. The panel labels unmatched or disconnected chats and the last matched chat explicitly. The `finding` field explains keyword fallback. A manual choice persists across background scans until focus changes. Browser-only ChatGPT conversations are unavailable.
 
 Keep transcript titles, raw messages, tool output, filesystem paths and secrets out of the topic UI. With Dynamic Topics enabled, the host can send up to 1,200 filtered characters from the selected chat to Sarvam during discovery. Treat labels as untrusted plain text. The host passes validated labels to Sarvam after selection and asks Prism to check the generated explanation. A successful check can still miss mistakes. Code-change lessons use their own data flow.

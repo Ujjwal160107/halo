@@ -43,7 +43,7 @@ export class TopicConsent {
     try {
       const answer = await vscode.window.showInformationMessage("Use recent chat messages for Halo topics in this project?", {
         modal: true,
-        detail: "While Halo is visible, Halo sends short, redacted pieces of the selected Codex or Claude chat to Sarvam to find topics and explain them. Up to 1,200 characters from recent messages go each time they change and when you ask for an explanation. Filtering can miss private text. This uses API credits. Choose No for local keywords and general explanations. Change this later with Halo: Enable Dynamic Topics or Halo: Disable Dynamic Topics.",
+        detail: "While Halo is visible, Halo sends short, redacted pieces of the selected Codex or Claude chat to Sarvam to find topics and explain them. Up to 1,200 characters from recent messages go each time they change and when you ask for an explanation or follow-up. Your questions, prior replies and explanation may also go to Sarvam for answers, quizzes and speech. Filtering can miss private text. This uses API credits. Choose No for local keywords and general explanations. Change this later with Halo: Enable Dynamic Topics or Halo: Disable Dynamic Topics.",
       }, "Yes", "No");
       const enable = answer === "Yes" && vscode.workspace.isTrusted;
       await this.state.update("dynamicTopics", enable);
