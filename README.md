@@ -13,13 +13,21 @@ Sarvam Year-End Hackathon.
 
 ## Start in your own project
 
-1. Install the `.vsix`: **Extensions → … → Install from VSIX**.
+1. Download the `.vsix` from [Releases](https://github.com/Ujjwal160107/halo/releases) and install it: **Extensions → … → Install from VSIX**.
 2. Open a project where you use Claude Code or Codex, and click the Halo icon in the activity bar.
-3. Press **Connect Claude Code** or **Connect Codex**, read what is shared and agree.
-4. Chat with your agent as usual. Pick a topic when it appears, listen, ask a question, take the quiz.
+3. Run **Halo: Add Sarvam API Key** from the command palette. The voice and lessons from your chats need one.
+4. Press **Connect Claude Code** or **Connect Codex**, read what is shared and agree.
+5. Chat with your agent as usual. Pick a topic when it appears, listen, ask a question, take the quiz.
 
 A build with free access needs no key: requests go through [Halo's own server](server/README.md), which has a daily limit.
-Otherwise run **Halo: Add Sarvam API Key**.
+
+## How a chat lesson works
+
+1. **Notice.** Your agent mentions caching, a queue or a race condition. The topic appears in the sidebar, marked as new.
+2. **Listen.** Halo explains it with the example from your chat. It shows each step while it prepares, and starts speaking after the first paragraph is ready.
+3. **Ask.** Speak or type your own question.
+4. **Quiz.** One what-if question. Your first answer counts.
+5. **Remember.** The topic joins your progress, and Halo asks you again days later, without using your key.
 
 ## How a code lesson works
 
