@@ -81,6 +81,11 @@ in the learner's own code. Only the line that loses the error is butter.
 
 **Steps.** Dekha, samjha, khud kiya. Each step reached gets a tick mark. No points, streaks or celebration.
 
+**Chat quizzes.** The first choice sticks. Show the reason in words and name the right answer after a miss.
+A first miss counts as met and brings the quiz back tomorrow. A first success counts as understood.
+The longest overdue question gets the recall offer. A chat quiz opens in its original language beside the
+current explanation, with the learner’s draft still in place.
+
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 
