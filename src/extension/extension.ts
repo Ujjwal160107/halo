@@ -178,14 +178,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     // Also draws the panel again: a recall can become due while it is closed.
     session.configure({ visible: panel.visible });
     if (!panel.visible) {
-      clearStudy();
-      picker?.resetDiscovery();
-      chat = undefined;
+      // An open explanation stays for when they come back. Nothing is sent while the panel is hidden.
+      if (!study) {
+        picker?.resetDiscovery();
+        chat = undefined;
+      }
       return live?.dispose();
     }
     if (vscode.workspace.isTrusted) live?.start(claudeOn);
+    if (study && chat) publishChat(chat);
     void offerTopics();
-    void refreshChats(requestedSource);
+    void refreshChats(requestedSource, !!study);
   }
 
   function link(source: ChatSource) {
