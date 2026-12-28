@@ -2,7 +2,7 @@ import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFa
 import type { Strings } from "./strings";
 
 export type { ChatSummary, ChatState };
-export type TopicAction = Extract<FromView, { type: "hearTopic" | "stopTopic" | "askTopic" | "quizTopic" | "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "enableTopics" | "connect" | "connectCodex" | "example" | "raceExample" }>;
+export type TopicAction = Extract<FromView, { type: "hearTopic" | "micTopic" | "stopTopic" | "askTopic" | "quizTopic" | "refreshChats" | "selectChat" | "explainTopic" | "addKey" | "enableTopics" | "connect" | "connectCodex" | "example" | "raceExample" }>;
 
 type Ready = Extract<ChatState, { status: "ready" }>;
 
@@ -32,7 +32,9 @@ function requestIn({ topic, answer, error }: Ready): Request | undefined {
 }
 
 /** Why the last question, quiz or clip did not work. */
-export function studyProblem({ kind, reason }: NonNullable<TopicStudyView["problem"]>, { errors, playbackError }: Strings["topics"]): string {
+export function studyProblem(problem: NonNullable<TopicStudyView["problem"]>, { errors, playbackError }: Strings["topics"]): string {
+  if (problem.kind === "mic") return problem.text;
+  const { kind, reason } = problem;
   return kind === "voice" && reason === "rejected" ? playbackError : errors[reason];
 }
 

@@ -1,6 +1,7 @@
-import { RECORDING_LIMIT_SECONDS, type Activity, type FromView, type ViewState } from "../shared/view";
-import { clockTime, h, icon, iconButton, setText } from "./dom";
+import type { Activity, FromView, ViewState } from "../shared/view";
+import { h, icon, iconButton } from "./dom";
 import type { FocusName } from "./focus";
+import { canRecord, createMic, credit, nameControl } from "./mic";
 import { stringsFor } from "./strings";
 
 export interface VoiceBar {
@@ -19,18 +20,12 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   let activity: Activity = "idle";
   let lessonId: string | undefined;
   let playing: HTMLAudioElement | undefined;
-  let clock: number | undefined;
 
-  const mic = h("button", { type: "button", class: "mic", "data-focus": "mic", onclick: () => !isBusy() && send({ type: "mic" }) });
-  const bars = Array.from({ length: 18 }, () => h("i"));
-  const doing = h("span", { class: "doing", role: "status" });
-  const time = h("span", { class: "time label", "aria-hidden": true });
-  const credit = () => h("span", { class: "credit" }, "Voice by Sarvam");
-  const voice = h("div", { class: "voice" }, h("div", { class: "meter", "aria-hidden": true }, ...bars), doing, time, credit());
+  const mic = createMic("mic", () => send({ type: "mic" }), true);
   const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000, "data-focus": "answer" }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "send" }, icon("send"));
   const followUpKey = h("button", { class: "link", "data-focus": "follow-up-key", onclick: () => send({ type: "addKey" }) });
-  const dock = h("form", { class: "dock", onsubmit: answer }, mic, voice, input, submit);
+  const dock = h("form", { class: "dock", onsubmit: answer }, mic.button, mic.panel, input, submit);
 
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
   const playbackError = h("p", { role: "alert", class: "notice", hidden: true });
@@ -38,8 +33,6 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const speakingText = h("span");
   const hush = iconButton("stop", "", stop);
   const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
-
-  const isBusy = () => activity === "transcribing" || activity === "thinking";
 
   function answer(event: Event): void {
     event.preventDefault();
@@ -54,7 +47,6 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   function update({ activity: next, language, freeAccess, lesson, hasKey, recordingSupported }: ViewState): void {
     const strings = stringsFor({ language, freeAccess });
     errorMessage = strings.topics.playbackError;
-    const previous = activity;
     activity = next;
     const listening = activity === "listening";
 
@@ -63,47 +55,20 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     followUpKey.hidden = !needsKey;
     followUpKey.textContent = strings.followUpKey;
     dock.hidden = !lesson || needsKey;
-    mic.hidden = !listening && (!hasKey || recordingSupported === false);
+    mic.button.hidden = !listening && !canRecord({ hasKey, recordingSupported });
     dock.dataset.activity = activity;
-    mic.replaceChildren(icon(listening ? "stop" : "mic"));
-    label(mic, listening ? strings.stop : strings.speak);
-    // Not `disabled`, which would drop keyboard focus as soon as the learner stops recording.
-    mic.setAttribute("aria-disabled", String(isBusy()));
-    setText(doing, listening ? strings.listening : (strings.busy[activity] ?? ""));
+    mic.update(activity, strings);
     speakingText.textContent = strings.speaking;
-    label(hush, strings.hush);
+    nameControl(hush, strings.hush);
     input.placeholder = lesson?.answered ? strings.askMore : strings.placeholder;
     input.setAttribute("aria-label", input.placeholder);
     submit.setAttribute("aria-label", strings.send);
 
-    if (listening && previous !== "listening") startClock();
-    if (!listening) clearInterval(clock);
     if (lesson?.id !== lessonId) input.value = "";
     lessonId = lesson?.id;
   }
 
   const field = () => (dock.hidden ? followUpKey : input);
-
-  function label(control: HTMLElement, text: string): void {
-    control.setAttribute("aria-label", text);
-    control.title = text;
-  }
-
-  function startClock(): void {
-    for (const bar of bars) bar.style.height = "12%";
-    const start = Date.now();
-    const tick = () => {
-      const seconds = Math.min(RECORDING_LIMIT_SECONDS, Math.floor((Date.now() - start) / 1000));
-      time.replaceChildren(clockTime(seconds), h("span", { class: "limit" }, ` / ${clockTime(RECORDING_LIMIT_SECONDS)}`));
-    };
-    tick();
-    clock = window.setInterval(tick, 250);
-  }
-
-  function showLevel(level: number): void {
-    for (let i = 0; i < bars.length - 1; i++) bars[i]!.style.height = bars[i + 1]!.style.height;
-    bars.at(-1)!.style.height = `${Math.round(12 + level * 88)}%`;
-  }
 
   function play(audio: string): void {
     stop();
@@ -142,5 +107,5 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     if (leaving) moveTo("mic");
   }
 
-  return { elements: [playbackError, speaking, dock, followUpKey], update, showLevel, play, stop, field };
+  return { elements: [playbackError, speaking, dock, followUpKey], update, showLevel: mic.showLevel, play, stop, field };
 }

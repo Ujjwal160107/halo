@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import type { HaloApi } from "../../src/extension/extension";
@@ -69,9 +71,9 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(chat()!.answer, answer, "the lesson stays open");
 
     await halo.send({ type: "askTopic", ...target, text: "What happens after ten minutes?" });
-    assert.equal(chat()!.study!.replies.length, 1, chat()!.study!.problem?.reason);
+    assert.equal(chat()!.study!.replies.length, 1, JSON.stringify(chat()!.study!.problem));
     await halo.send({ type: "quizTopic", ...target });
-    assert.equal(chat()!.study!.quiz?.correct, 0, chat()!.study!.problem?.reason);
+    assert.equal(chat()!.study!.quiz?.correct, 0, JSON.stringify(chat()!.study!.problem));
     await halo.send({ type: "hearTopic", ...target, index: 1 });
     assert.equal(chat()!.study!.problem, undefined);
 
@@ -92,6 +94,32 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     await halo.send({ type: "speakReplies", on: false });
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
+
+    // A spoken question, with a script in place of the recorder.
+    const path = process.env.PATH;
+    const tools = await mkdtemp(join(tmpdir(), "halo-mic-"));
+    for (const name of ["sox", "arecord"]) await writeFile(join(tools, name), `#!/bin/sh\nhead -c 64000 /dev/zero\ntouch "${tools}/ready"\nexec sleep 30\n`, { mode: 0o755 });
+    process.env.PATH = `${tools}:${path}`;
+    service.replies["/speech-to-text"] = { transcript: "Who clears the cache?" };
+    try {
+      const mic = () => halo.send({ type: "micTopic", ...target });
+      await mic();
+      assert.equal(chat()!.study!.mic, "listening");
+      await until("the recorder to send sound", () => existsSync(join(tools, "ready")));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await mic();
+      assert.equal(chat()!.study!.replies.at(-1)!.question, "Who clears the cache?", JSON.stringify(chat()!.study!.problem));
+      const heard = () => service.calls.filter((c) => c.path === "/speech-to-text").length;
+      assert.equal(heard(), 1);
+      await mic();
+      await vscode.commands.executeCommand("workbench.action.closeSidebar");
+      await until("the microphone to close with the sidebar", () => !chat()?.study?.mic);
+      await vscode.commands.executeCommand("halo.panel.focus");
+      await until("the lesson after recording", () => chat()?.answer === answer);
+      assert.equal(heard(), 1, "an abandoned recording is not sent");
+    } finally {
+      process.env.PATH = path;
+    }
 
     // Hiding the sidebar for a moment keeps the explanation, the quiz and the answers.
     const replies = chat()!.study!.replies.length;

@@ -1,7 +1,10 @@
 import type { Line } from "../core/concept";
+import { SarvamError } from "../sarvam/client";
 import { redact } from "../core/redact";
 import type { Language, TopicStudyView } from "../shared/view";
+import { Dictation, type Microphone } from "./dictation";
 import { failureOf, locale, type Sarvam } from "./mentor";
+import { unheardNotice } from "./phrases";
 import { answerQuestion, topicQuiz, type Exchange, type TopicLesson } from "./topic-teacher";
 
 export interface TopicContext extends TopicLesson {
@@ -19,6 +22,7 @@ export class TopicStudy {
   private recent: Exchange[] = [];
   private clip = 0;
   private last?: { index: number; audio: string };
+  private readonly dictation: Dictation;
 
   constructor(
     readonly context: TopicContext,
@@ -27,12 +31,35 @@ export class TopicStudy {
     private publish: () => void,
     private play: (audio: string) => void,
     private auto: () => boolean,
+    microphone: Microphone,
   ) {
     this.lines = [context.line];
+    this.dictation = new Dictation(microphone, {
+      changed: (activity) => {
+        this.view.mic = activity === "idle" ? undefined : activity;
+        this.publish();
+      },
+      transcribe: async (wav) => {
+        const client = this.client(this.current);
+        if (!client) throw new SarvamError("key", "No key");
+        return client.transcribe(wav, locale(context.language), [context.topic]);
+      },
+      heard: (text) => {
+        this.view.mic = undefined;
+        return this.request(text);
+      },
+      failed: (why) => {
+        this.view.mic = undefined;
+        this.view.problem = "failure" in why && why.failure !== "rejected"
+          ? { kind: "question", reason: why.failure }
+          : { kind: "mic", text: unheardNotice(context.language, why).text };
+        this.publish();
+      },
+    });
   }
 
   async request(question?: string) {
-    if (this.view.pending || !this.current()) return;
+    if (this.view.pending || this.view.mic || !this.current()) return;
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
     const kind = question === undefined ? "quiz" : "question";
@@ -66,6 +93,25 @@ export class TopicStudy {
     if (speak) await this.listen(this.lines.length - 1);
   }
 
+  /** Starts asking aloud, or stops and sends what was said. */
+  async toggleMic() {
+    if (this.view.mic === "transcribing" || this.view.pending || !this.current()) return;
+    if (!this.view.mic) this.view.problem = undefined;
+    return this.dictation.toggle();
+  }
+
+  /** Closes the microphone without asking anything. The caller draws the panel. */
+  closeMic() {
+    if (!this.view.mic) return;
+    this.dictation.cancel();
+    this.view.mic = undefined;
+  }
+
+  /** Nothing may be recorded once it can no longer be sent. */
+  closeStaleMic() {
+    if (!this.current()) this.closeMic();
+  }
+
   stop() {
     this.clip++;
     if (this.view.loadingVoice !== undefined) {
@@ -76,7 +122,7 @@ export class TopicStudy {
 
   async listen(index: number) {
     const line = this.lines[index];
-    if (!Number.isInteger(index) || !line || !this.current() || this.view.loadingVoice === index) return;
+    if (!Number.isInteger(index) || !line || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
     const clip = ++this.clip;
     const wanted = () => this.current() && this.clip === clip;
     this.view.loadingVoice = index;

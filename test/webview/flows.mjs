@@ -63,6 +63,62 @@ export const FLOWS = {
     check("replays", await speaking(page, true));
   },
 
+  async "asks about a topic aloud"(page, check) {
+    const mic = "[data-focus=chat-mic]";
+    const shown = (selector) => page.run((s) => !!document.querySelector(s)?.offsetParent, selector);
+    const doing = (value) => page.until((v) => document.querySelector(".topic-form").dataset.activity === v, value);
+    for (const width of [240, 460]) {
+      await page.open({ scenario: "answer", width });
+      check(`the mic is there beside an explanation at ${width}`, await shown(mic));
+      await focus(page, mic);
+      await listen(page);
+      await page.press("Enter");
+      check("asks the host", (await lastSent(page)).type === "micTopic" && !!(await lastSent(page)).topic);
+      check("listens", await doing("listening"));
+      check("says so once", (await said(page)).join() === "Listening…");
+      check("shows the clock and real level", await shown(".topic-form .time") && await page.until(() => parseFloat(document.querySelector(".topic-form .meter i:last-child").style.height) > 12));
+      check("nothing to type in meanwhile", !(await shown("[data-focus=chat-question]")) && !(await shown("[data-focus=chat-send]")));
+      check("fits", await page.run(() => document.querySelector(".topics").scrollWidth <= document.querySelector(".topics").clientWidth));
+      const before = await sentCount(page);
+      await click(page, "[data-focus=chat-hear-0]");
+      await click(page, "[data-focus=chat-quiz]");
+      check("Halo does not talk or quiz over it", await sentCount(page) === before);
+      check("focus stays on the mic", await focused(page) === "chat-mic");
+      await page.press("Enter");
+      check("works out what was said", await doing("transcribing"));
+      check("the spoken question is in the chat", await shows(page, ".topic-study .you .bubble", "When should I not use a cache?"));
+      check("focus is still there", await doing("idle") && await focused(page) === "chat-mic");
+      check("it is named for asking", await page.run((s) => document.querySelector(s).getAttribute("aria-label"), mic) === "Ask by voice");
+    }
+  },
+
+  async "shows the topic mic only when it is needed"(page, check) {
+    const shown = () => page.run(() => !!document.querySelector("[data-focus=chat-mic]")?.offsetParent);
+    await page.open({ scenario: "ready" });
+    check("not on the list of topics", !(await shown()));
+    await page.open({ scenario: "answer" });
+    check("beside an explanation", await shown());
+    await focus(page, "[data-focus=chat-question]");
+    const type = (text) => page.run((value) => {
+      const field = document.querySelector("[data-focus=chat-question]");
+      field.value = value;
+      field.dispatchEvent(new Event("input"));
+    }, text);
+    await type("Why");
+    check("not while typing", !(await shown()));
+    await type("");
+    check("back when the field is empty", await shown());
+    await type("Why?");
+    await page.press("Enter");
+    check("back once the question is answered", await shows(page, ".topic-study", "more reads") && await shown());
+    await page.run(() => preview.show({ recordingSupported: false }));
+    check("not where Halo cannot record", !(await shown()));
+    await page.run(() => preview.show({ recordingSupported: true, hasKey: false }));
+    check("not without a key", !(await shown()));
+    await page.run(() => preview.show({ hasKey: true, chat: { ...preview.state().chat, study: { replies: [], problem: { kind: "mic", text: "I did not hear anything." } } } }));
+    check("says why it did not work, in a bubble", await shows(page, ".topic-study .bubble > p.label:only-child", "I did not hear anything."));
+  },
+
   async "compares both checkout schedules"(page, check) {
     await page.open({ scenario: "last item" });
     check("both read first", await shows(page, ".race li:nth-child(2)", "B reads stock 1"));

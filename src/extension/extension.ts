@@ -77,6 +77,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
   const host: Host = {
     render(state) {
+      study?.closeStaleMic();
       latest = { ...state, chat, freeAccess: access.free, recordingSupported: recordingSupported() };
       panel.render(latest);
       const { count, label } = unread(state);
@@ -86,6 +87,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     },
     level: (level) => panel.send({ type: "level", level }),
     play: (audio) => {
+      // It would be recorded.
+      if (study?.view.mic) return;
       study?.stop();
       topicAudio = false;
       panel.send({ type: "play", audio });
@@ -132,6 +135,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   const companion = new Companion(session, new LessonWriter(automatic));
   const project = vscode.workspace.workspaceFolders?.[0]?.uri;
   function publishChat(state: ChatView) {
+    study?.closeStaleMic();
     chat = state.status === "ready" && study ? { ...state, study: study.view } : state;
     if (latest) {
       latest = { ...latest, chat };
@@ -140,6 +144,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   }
 
   function clearStudy() {
+    study?.closeMic();
     study = undefined;
     if (topicAudio) host.silence();
   }
@@ -155,7 +160,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       if (latest?.activity !== "idle") return;
       topicAudio = true;
       panel.send({ type: "play", audio });
-    }, auto);
+    }, auto, host);
     if (chat) publishChat(chat);
     if (auto()) void study.listen(0);
   }
@@ -310,6 +315,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   }
 
   async function handle(message: FromView): Promise<void> {
+    // The lesson is about to listen or speak, and there is one microphone.
+    if (["mic", "hear", "answer", "reveal"].includes(message.type)) study?.closeMic();
     const config = vscode.workspace.getConfiguration("halo");
     switch (message.type) {
       case "refreshChats": return refreshChats();
@@ -329,9 +336,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
       case "askTopic":
       case "hearTopic":
       case "stopTopic":
+      case "micTopic":
         if (!study || study.context.id !== message.id || study.context.topic !== message.topic) return;
         if (message.type === "quizTopic") return study.request();
         if (message.type === "stopTopic") return session.silence();
+        if (message.type === "micTopic") {
+          if (latest?.activity !== "idle") return;
+          if (!study.view.mic) session.silence();
+          return study.toggleMic();
+        }
         if (message.type === "askTopic" && typeof message.text === "string" && message.text.trim()) {
           if (topicAudio || study.view.loadingVoice !== undefined) session.silence();
           return study.request(message.text);
@@ -414,7 +427,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     highlights,
     status,
     watcher,
-    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
+    { dispose: () => (pending.forEach(clearTimeout), session.dispose(), study?.closeMic(), claude?.dispose(), codex?.dispose(), live?.dispose()) },
     watcher.onDidChange(lookSoon),
     watcher.onDidCreate(lookSoon),
     schemas,

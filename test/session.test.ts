@@ -326,6 +326,17 @@ it("says why the microphone failed and lets the learner carry on", async () => {
   expect(t.state).toMatchObject({ activity: "idle", notice: expect.stringContaining("device busy") });
 });
 
+it("closes the microphone when the learner asks for the answer instead", async () => {
+  const t = setup();
+  const stop = vi.fn(async () => ({ wav: new Uint8Array(), seconds: 6 }));
+  t.host.record = async () => ({ stop });
+  t.change("orders.ts", orders);
+  await t.session.toggleMic();
+  await t.session.reveal();
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(t.state.lesson!.turns).toHaveLength(2);
+});
+
 it("cancels when the mic is stopped before it has opened", async () => {
   const t = setup();
   let stopped = 0;

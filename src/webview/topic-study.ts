@@ -1,6 +1,7 @@
 import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
 import { h, haloSays, learnerSays } from "./dom";
 import type { TopicControl } from "./focus";
+import { createMic } from "./mic";
 import type { Strings } from "./strings";
 import { studyProblem, type TopicAction } from "./topic-state";
 
@@ -15,7 +16,7 @@ export function createStudyControls(send: Send, say: Say) {
   let shown = "";
   let study: ReturnType<typeof createStudy> | undefined;
 
-  function update(chat: ChatView | undefined, strings: Strings): void {
+  function update(chat: ChatView | undefined, strings: Strings, canSpeak: boolean): void {
     if (chat?.status !== "ready" || !chat.topic || !chat.answer) {
       element.hidden = true;
       element.replaceChildren();
@@ -30,10 +31,10 @@ export function createStudyControls(send: Send, say: Say) {
       shown = explanation;
     }
     element.hidden = false;
-    study.update(chat.study ?? { replies: [] }, strings);
+    study.update(chat.study ?? { replies: [] }, strings, canSpeak);
   }
 
-  return { element, update };
+  return { element, update, showLevel: (level: number) => study?.showLevel(level) };
 }
 
 function createStudy(target: Target, send: Send, say: Say) {
@@ -41,11 +42,13 @@ function createStudy(target: Target, send: Send, say: Say) {
   const quiz = h("div");
   const notice = h("div");
   const prompt = h("label", { for: "topic-question", class: "label" });
-  const field = h("input", { id: "topic-question", maxlength: 600, autocomplete: "off", "data-focus": "chat-question" }) as HTMLInputElement;
+  const field = h("input", { id: "topic-question", maxlength: 600, autocomplete: "off", "data-focus": "chat-question", oninput: showMic }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "secondary", "data-focus": "chat-send" });
-  const form = h("form", { class: "topic-form", onsubmit: ask }, prompt, field, submit);
+  const mic = createMic("chat-mic", () => send({ type: "micTopic", ...target }), false, (strings) => strings.topics.askAloud);
+  const form = h("form", { class: "topic-form", onsubmit: ask }, prompt, mic.button, mic.panel, field, submit);
   let study: TopicStudyView = { replies: [] };
   let drawn = "";
+  let canSpeak = false;
   /** The option they picked, and the question they last sent. The host knows neither. */
   let picked: number | undefined;
   let sent = "";
@@ -58,13 +61,19 @@ function createStudy(target: Target, send: Send, say: Say) {
     send({ type: "askTopic", ...target, text: sent });
   }
 
-  function update(next: TopicStudyView, strings: Strings): void {
-    const key = JSON.stringify([next, strings]);
+  /** Only while there is a use for it: not beside a question they are typing. */
+  function showMic(): void {
+    mic.button.hidden = !study.mic && (!canSpeak || !!field.value);
+  }
+
+  function update(next: TopicStudyView, strings: Strings, speakable: boolean): void {
+    const key = JSON.stringify([next, strings, speakable]);
     if (key === drawn) return;
     drawn = key;
     const replied = next.replies.length > study.replies.length;
     const newQuiz = !!next.quiz && !study.quiz;
     study = next;
+    canSpeak = speakable;
 
     discussion.replaceChildren(...renderDiscussion(strings));
     quiz.replaceChildren(...renderQuiz(strings));
@@ -75,6 +84,9 @@ function createStudy(target: Target, send: Send, say: Say) {
     submit.setAttribute("aria-disabled", String(!!study.pending));
     // Not when they have already started on the next question.
     if (replied && field.value === sent) field.value = "";
+    form.dataset.activity = study.mic ?? "idle";
+    mic.update(study.mic ?? "idle", strings, !!study.pending);
+    showMic();
     if (replied || newQuiz) {
       requestAnimationFrame(() => (replied ? discussion.lastElementChild : quiz)?.scrollIntoView({ block: "nearest" }));
     }
@@ -85,10 +97,12 @@ function createStudy(target: Target, send: Send, say: Say) {
 
   function renderDiscussion(strings: Strings): HTMLElement[] {
     const { listen, preparing } = strings.topics;
-    const hear = (index: number) =>
-      study.loadingVoice === index
-        ? button(`hear-${index}`, `${preparing} ${strings.hush}`, () => send({ type: "stopTopic", ...target }))
-        : button(`hear-${index}`, listen, () => send({ type: "hearTopic", ...target, index }));
+    const hear = (index: number) => {
+      if (study.loadingVoice === index) return button(`hear-${index}`, `${preparing} ${strings.hush}`, () => send({ type: "stopTopic", ...target }));
+      const start = button(`hear-${index}`, listen, () => !study.mic && send({ type: "hearTopic", ...target, index }));
+      start.setAttribute("aria-disabled", String(!!study.mic));
+      return start;
+    };
     const replies = study.replies.flatMap(({ question, answer }, i) => [
       learnerSays(strings.you, question),
       haloSays(h("p", { class: "topic-answer" }, answer)),
@@ -99,8 +113,9 @@ function createStudy(target: Target, send: Send, say: Say) {
 
   function renderQuiz({ topics }: Strings): HTMLElement[] {
     if (!study.quiz) {
-      const start = button("quiz", topics.quiz, () => !study.pending && send({ type: "quizTopic", ...target }));
-      start.setAttribute("aria-disabled", String(!!study.pending));
+      const busy = !!study.pending || !!study.mic;
+      const start = button("quiz", topics.quiz, () => !busy && send({ type: "quizTopic", ...target }));
+      start.setAttribute("aria-disabled", String(busy));
       return [start];
     }
     const { question, options, correct, reason } = study.quiz;
@@ -128,8 +143,8 @@ function createStudy(target: Target, send: Send, say: Say) {
     const { problem, pending } = study;
     const text = problem ? studyProblem(problem, strings.topics) : pending ? strings.busy.thinking! : "";
     notice.replaceChildren(...(text ? [haloSays(h("p", { class: "label" }, text))] : []));
-    if (problem && isKeyProblem(problem.reason)) notice.append(button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
+    if (problem && problem.kind !== "mic" && isKeyProblem(problem.reason)) notice.append(button("study-key", strings.replaceKey, () => send({ type: "addKey" })));
   }
 
-  return { elements: [discussion, quiz, notice, form], update };
+  return { elements: [discussion, quiz, notice, form], update, showLevel: mic.showLevel };
 }

@@ -85,6 +85,7 @@ in the learner's own code. Only the line that loses the error is butter.
 
 **Voice bar.** The mic is an outline when idle, filled when listening, and absent where Halo cannot record. The waveform shows real input level, never a fake
 animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
+A topic's question box has the same mic, only while an explanation is open and nothing is typed.
 While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
 
 **Ways in.** The learner's own project comes first: **Connect Claude Code** is the one lit button when there are no topics, and **Open your project** when there is no folder. The examples are plain links, and free access leaves them out.

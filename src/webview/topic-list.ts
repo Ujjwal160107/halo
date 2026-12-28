@@ -5,6 +5,7 @@ import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { stringsFor, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { canRecord } from "./mic";
 import { createStudyControls } from "./topic-study";
 
 /*
@@ -20,6 +21,7 @@ export interface TopicView {
   chat?: ChatState;
   language: Language;
   hasKey: boolean;
+  recordingSupported?: boolean;
   freeAccess?: ViewState["freeAccess"];
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
@@ -31,6 +33,7 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
+  showLevel(level: number): void;
   /** Where to go on once a control in here is gone, for example "Try again" once a retry starts. */
   nearest(): HTMLElement | undefined;
 }
@@ -84,7 +87,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     // One that arrives by itself does not close what they are reading.
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
-    study.update(chat, strings);
+    study.update(chat, strings, canRecord(view));
     if (!screen) return;
 
     const topics = screen.kind === "topics" ? screen : undefined;
@@ -284,5 +287,5 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     ];
   }
 
-  return { element, update, nearest };
+  return { element, update, showLevel: study.showLevel, nearest };
 }

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { NoRecorder, type Recording } from "../app/session";
+import { NoRecorder, type Recording } from "../app/dictation";
 import { RECORDING_LIMIT_SECONDS } from "../shared/view";
 
 const RATE = 16_000;

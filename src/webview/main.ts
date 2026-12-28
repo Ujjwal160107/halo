@@ -35,7 +35,10 @@ window.addEventListener("message", ({ data }: MessageEvent<ToView>) => {
     const before = state;
     state = data.state;
     render(before);
-  } else if (data.type === "level") voice.showLevel(data.level);
+  } else if (data.type === "level") {
+    voice.showLevel(data.level);
+    topics.showLevel(data.level);
+  }
   else if (data.type === "play") voice.play(data.audio);
   else voice.stop();
 });

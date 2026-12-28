@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NoRecorder } from "../src/app/session";
+import { NoRecorder } from "../src/app/dictation";
 import { loudness, recordingSupported, startRecording, toWav } from "../src/extension/recorder";
 
 /** Stands in for arecord, so tests never open a real microphone. */
