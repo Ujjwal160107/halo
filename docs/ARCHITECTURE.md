@@ -76,7 +76,7 @@ These lessons have no sandbox challenge, because Halo cannot check an arbitrary 
 | **Saaras v4** (`codemix`, with identifiers as `keyterms`) | Hears the answer | Ask the learner to type |
 | **Prism** (`sarvam-prism`, one choice question) | Grades free-form answers | Lesson continues ungraded |
 | **Prism** again | Checks written lessons against the code | The lesson is not shown |
-| **Token Factory** (`glm5.3`, low effort) | Writes lessons about the agent's work | Built-in concepts still work |
+| **Token Factory** (`glm5.3`, low effort) | Writes lessons about the agent's work, and teaches topics from chats | Built-in concepts still work |
 | **Sarvam 105B** (`sarvam-105b-conversations`) | Explains, and answers follow-ups | Built-in explanation |
 | **Transliterate** | Shows spoken Hindi in Roman script for Hinglish | Show Devanagari |
 | **Bulbul v4 Flash** | Speaks | Text only |

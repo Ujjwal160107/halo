@@ -24,7 +24,7 @@ You answer by speaking or typing. Halo talks you through how that plays out in p
 | Saaras v4 | Hears code-mixed answers, with your function names as hints |
 | Sarvam 105B | Explains, and answers follow-up questions |
 | Prism | Judges answers given in your own words, and checks AI-written lessons against the code |
-| GLM 5.3 on Token Factory | Writes lessons about what your agent just did |
+| GLM 5.3 on Token Factory | Writes lessons about what your agent just did, and teaches topics from your chats with a quiz and follow-up answers |
 | Transliterate | Shows spoken Hindi in Roman script for Hinglish readers |
 
 ## How it works

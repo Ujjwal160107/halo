@@ -22,11 +22,11 @@ export const ready: Ready = {
 
 export const ANSWERS: Record<Language, string> = {
   english:
-    "Redis can keep a copy of a recent result in memory, so your app does not ask the database for the same thing again.\n\nThe copy can go stale, which is why you give it an expiry time.\n\nWhich result in your app is read often but changes rarely?",
+    "Redis can keep a copy of a recent result in memory, so your app does not ask the database for the same thing again.\n\nThe copy can go stale, which is why you give it an expiry time.\n\nFor a menu, a shorter expiry shows price changes sooner but makes the app fetch prices more often.",
   hinglish:
-    "Redis recent result ki ek copy memory mein rakhta hai, taaki app ko database se wahi cheez baar-baar na maangni pade.\n\nCopy purani ho sakti hai, isliye uska expiry time set karte hain.\n\nTumhare app mein kaunsa data baar-baar padha jaata hai par kam badalta hai?",
+    "Redis recent result ki ek copy memory mein rakhta hai, taaki app ko database se wahi cheez baar-baar na maangni pade.\n\nCopy purani ho sakti hai, isliye uska expiry time set karte hain.\n\nMenu ka expiry time kam rakho toh nayi prices jaldi dikhengi, par app ko prices zyada baar laani padengi.",
   hindi:
-    "Redis recent result की एक copy memory में रखता है, ताकि app को database से वही चीज़ बार-बार न माँगनी पड़े।\n\nCopy पुरानी हो सकती है, इसलिए उसका expiry time set करते हैं।\n\nतुम्हारे app में कौनसा data बार-बार पढ़ा जाता है पर कम बदलता है?",
+    "Redis recent result की एक copy memory में रखता है, ताकि app को database से वही चीज़ बार-बार न माँगनी पड़े।\n\nCopy पुरानी हो सकती है, इसलिए उसका expiry time set करते हैं।\n\nMenu का expiry time कम रखो तो नए दाम जल्दी दिखेंगे, पर app को दाम ज़्यादा बार लाने पड़ेंगे।",
 };
 
 const base: PreviewState = {
@@ -202,6 +202,12 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "error: busy": failed("busy"),
   "error: offline": failed("offline"),
   "error: rejected": failed("rejected"),
+  "chat unmatched": { ...base, chat: { ...ready, match: "unmatched" } },
+  "chat disconnected": { ...base, agent: "off", chat: { ...ready, match: "disconnected" } },
+  "topics off": { ...base, chat: { ...ready, finding: "off" } },
+  "topics offline": { ...base, chat: { ...ready, finding: "offline" } },
+  "topics checking": { ...base, chat: { ...ready, finding: "checking" } },
+  "no labels": { ...base, chat: { ...ready, finding: "none", chats: [{ ...ready.chats[0]!, labels: [] }, ready.chats[1]!] } },
   restricted: { ...base, agent: "off", chat: { status: "restricted" } },
   loading: { ...base, chat: { status: "loading" } },
   empty: { ...base, agent: "off", chat: { status: "empty" } },

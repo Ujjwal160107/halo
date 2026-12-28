@@ -1,4 +1,4 @@
-import type { Activity, AgentStatus, ConceptStatus, Language, SarvamFailure } from "../shared/view";
+import type { Activity, AgentStatus, ChatMatch, ConceptStatus, Language, SarvamFailure, TopicFinding } from "../shared/view";
 
 export interface Strings {
   listening: string;
@@ -73,12 +73,26 @@ export interface Strings {
 interface TopicStrings {
   title: string;
   question: string;
-  match: Record<"terminal" | "title" | "recent" | "chosen", string>;
+  match: Record<ChatMatch, string>;
+  /** Why the labels are not from the chat itself. `ai` needs no line, and `needsKey` already covers `no-key`. */
+  finding: Record<Exclude<TopicFinding, "ai" | "no-key">, string>;
+  /** Added to a finding only when there are labels to point at: before "off", after a reason the chat was not read. */
+  keywordsOnly: string;
+  showingKeywords: string;
+  enableTopics: string;
+  noTopics: { title: string; hint: string };
   switcher: string;
   refresh: string;
   needsKey: string;
   explaining: (topic: string) => string;
   generated: string;
+  listen: string;
+  quiz: string;
+  correct: string;
+  incorrect: string;
+  ask: string;
+  playbackError: string;
+  preparing: string;
   unavailable: Record<"restricted" | "loading" | "empty" | "failed", { title: string; hint: string }>;
   errors: Record<SarvamFailure, string>;
   retry: string;
@@ -113,7 +127,7 @@ export const STRINGS: Record<Language, Strings> = {
     addKey: "Add Sarvam key",
     keyGives: "Lessons, sandbox aur fix ka check bina key ke chalte hain. Sarvam key se voice, apne shabdon mein diye jawab ka check aur aage ke sawaal bhi milte hain.",
     keySharesTitle: "Key ke saath kya share hota hai?",
-    keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 1,200 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
+    keyShares: "Key ke bina sab local hai. Key ke saath function, jawab aur topic names Sarvam ko jaate hain. Voice ka audio bhi text banane ke liye jaata hai. Dynamic Topics chalu karo toh chuni hui chat ke 3,000 characters tak bhi jaate hain. Filter kuch secrets miss kar sakta hai.",
     keySharesAgent: "Jude hue agent (Claude Code ya Codex) ka aakhri message aur badla hua code bhi ja sakta hai.",
     reveal: "Pata nahi, samjhao",
     next: "Next lesson",
@@ -155,11 +169,38 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "Yeh topics dikhe. Kya samajhna chahoge?",
-      match: { terminal: "Active terminal", title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni" },
+      match: {
+        terminal: "Active terminal", title: "Khule tab se match hui", recent: "Sabse recent chat", chosen: "Tumne chuni",
+        last: "Aakhri khuli chat",
+        unmatched: "Khuli chat match nahi hui. Sabse recent dikha raha hoon",
+        disconnected: "Khuli Claude chat ke liye Claude Code connect karna hoga. Sabse recent dikha raha hoon",
+      },
+      finding: {
+        checking: "Latest messages padh raha hoon…",
+        off: "Dynamic Topics poori baat-cheet padh sakta hai.",
+        none: "Latest messages mein koi specific concept nahi mila.",
+        filtered: "Latest messages private ya sirf code the, isliye nahi bheje.",
+        key: "Sarvam ne key accept nahi ki, isliye topic search nahi hua.",
+        credits: "Sarvam credits khatam hain, isliye topic search nahi hua.",
+        busy: "Sarvam busy hai, isliye topic search nahi hua.",
+        offline: "Internet nahi mila, isliye topic search nahi hua.",
+        rejected: "Topic search ka jawab verify nahi hua.",
+      },
+      keywordsOnly: "Sirf keywords se match kiya.",
+      showingKeywords: "Keyword matches dikha raha hoon.",
+      enableTopics: "Dynamic Topics chalu karo",
+      noTopics: { title: "Is chat mein abhi koi topic nahi.", hint: "Chat aage badhao, refresh karo, ya doosri chat chuno." },
       switcher: "Chat badlo",
       refresh: "Refresh chats",
       needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
       explaining: (topic) => `${topic} samjhane ki taiyari…`,
+      listen: "Suno",
+      quiz: "Chhota quiz",
+      correct: "Bilkul sahi.",
+      incorrect: "Sahi jawab hai",
+      ask: "Is topic par apna sawaal poochho",
+      playbackError: "Awaaz nahi chali. Audio output check karke phir suno.",
+      preparing: "Awaaz taiyaar ho rahi hai…",
       generated: "AI ne banaya. Galti ho sakti hai.",
       unavailable: {
         restricted: { title: "Folder Restricted Mode mein hai.", hint: "Source par bharosa hai toh status bar mein Restricted Mode se Trust chuno. Warna example try karo." },
@@ -198,7 +239,7 @@ export const STRINGS: Record<Language, Strings> = {
     addKey: "Sarvam key डालो",
     keyGives: "Lessons, sandbox और fix का check बिना key के चलते हैं। Sarvam key से voice, अपने शब्दों में दिए जवाब का check और आगे के सवाल भी मिलते हैं।",
     keySharesTitle: "Key के साथ क्या share होता है?",
-    keyShares: "Key के बिना सब local है। Key के साथ function, जवाब और topic names Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Dynamic Topics चालू करो तो चुनी हुई chat के 1,200 characters तक भी जाते हैं। Filter कुछ secrets miss कर सकता है।",
+    keyShares: "Key के बिना सब local है। Key के साथ function, जवाब और topic names Sarvam को जाते हैं। Voice का audio भी text बनाने के लिए जाता है। Dynamic Topics चालू करो तो चुनी हुई chat के 3,000 characters तक भी जाते हैं। Filter कुछ secrets miss कर सकता है।",
     keySharesAgent: "जुड़े हुए agent (Claude Code या Codex) का आखिरी message और बदला हुआ code भी जा सकता है।",
     reveal: "पता नहीं, समझाओ",
     next: "अगला lesson",
@@ -240,11 +281,38 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat के topics",
       question: "ये topics दिखे। क्या समझना चाहोगे?",
-      match: { terminal: "चालू terminal", title: "खुले tab से match हुई", recent: "सबसे recent chat", chosen: "तुमने चुनी" },
+      match: {
+        terminal: "चालू terminal", title: "खुले tab से match हुई", recent: "सबसे recent chat", chosen: "तुमने चुनी",
+        last: "आखिरी खुली chat",
+        unmatched: "खुली chat match नहीं हुई। सबसे recent दिखा रहा हूँ",
+        disconnected: "खुली Claude chat के लिए Claude Code connect करना होगा। सबसे recent दिखा रहा हूँ",
+      },
+      finding: {
+        checking: "Latest messages पढ़ रहा हूँ…",
+        off: "Dynamic Topics पूरी बातचीत पढ़ सकता है।",
+        none: "Latest messages में कोई specific concept नहीं मिला।",
+        filtered: "Latest messages private या सिर्फ़ code थे, इसलिए नहीं भेजे।",
+        key: "Sarvam ने key accept नहीं की, इसलिए topic search नहीं हुआ।",
+        credits: "Sarvam credits खत्म हैं, इसलिए topic search नहीं हुआ।",
+        busy: "Sarvam busy है, इसलिए topic search नहीं हुआ।",
+        offline: "Internet नहीं मिला, इसलिए topic search नहीं हुआ।",
+        rejected: "Topic search का जवाब verify नहीं हुआ।",
+      },
+      keywordsOnly: "सिर्फ़ keywords से match किया।",
+      showingKeywords: "Keyword matches दिखा रहा हूँ।",
+      enableTopics: "Dynamic Topics चालू करो",
+      noTopics: { title: "इस chat में अभी कोई topic नहीं।", hint: "Chat आगे बढ़ाओ, refresh करो, या दूसरी chat चुनो।" },
       switcher: "Chat बदलो",
       refresh: "Chats refresh करो",
       needsKey: "समझाने के लिए Sarvam key चाहिए। Topic चुनो, फिर key डालो।",
       explaining: (topic) => `${topic} समझाने की तैयारी…`,
+      listen: "सुनो",
+      quiz: "छोटा quiz",
+      correct: "बिल्कुल सही।",
+      incorrect: "सही जवाब है",
+      ask: "इस topic पर अपना सवाल पूछो",
+      playbackError: "आवाज़ नहीं चली। Audio output जाँचकर फिर सुनो।",
+      preparing: "आवाज़ तैयार हो रही है…",
       generated: "AI ने बनाया। गलती हो सकती है।",
       unavailable: {
         restricted: { title: "Folder Restricted Mode में है।", hint: "Source पर भरोसा है तो status bar में Restricted Mode से Trust चुनो। वरना example try करो।" },
@@ -283,7 +351,7 @@ export const STRINGS: Record<Language, Strings> = {
     addKey: "Add Sarvam key",
     keyGives: "Lessons, the sandbox and fix checks work without a key. A Sarvam key adds voice, feedback on answers in your own words, and follow-up questions.",
     keySharesTitle: "What is shared with a key?",
-    keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 1,200 characters from the selected chat. Filtering can miss secrets.",
+    keyShares: "Without a key, everything stays local. With one, Halo sends Sarvam the function, answers, and topic names. Voice recordings go to Sarvam for transcription. Enabling Dynamic Topics also shares up to 3,000 characters from the selected chat. Filtering can miss secrets.",
     keySharesAgent: "The connected agent (Claude Code or Codex) may also share its closing message and changed code.",
     reveal: "I don't know, explain it",
     next: "Next lesson",
@@ -325,11 +393,38 @@ export const STRINGS: Record<Language, Strings> = {
     topics: {
       title: "Chat topics",
       question: "I spotted these topics. What would you like to understand?",
-      match: { terminal: "Active terminal", title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this" },
+      match: {
+        terminal: "Active terminal", title: "Matches your open tab", recent: "Most recent chat", chosen: "You picked this",
+        last: "Last chat you had open",
+        unmatched: "Could not match your open chat. Showing the most recent",
+        disconnected: "Your open Claude chat needs Claude Code connected. Showing the most recent",
+      },
+      finding: {
+        checking: "Reading the latest messages…",
+        off: "Dynamic Topics can read the discussion itself.",
+        none: "No specific concept found in the latest messages.",
+        filtered: "The latest messages were held back as private or only code.",
+        key: "Topic search failed: Sarvam did not accept the key.",
+        credits: "Topic search failed: your Sarvam credits have run out.",
+        busy: "Topic search failed: Sarvam is busy.",
+        offline: "Topic search failed: no connection.",
+        rejected: "Topic search failed: the result could not be verified.",
+      },
+      keywordsOnly: "Matched by keywords only.",
+      showingKeywords: "Showing keyword matches.",
+      enableTopics: "Turn on Dynamic Topics",
+      noTopics: { title: "No topics in this chat yet.", hint: "Continue the chat and refresh, or switch to another chat." },
       switcher: "Switch chat",
       refresh: "Refresh chats",
       needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",
       explaining: (topic) => `Getting ready to explain ${topic}…`,
+      listen: "Listen",
+      quiz: "Quick quiz",
+      correct: "Correct.",
+      incorrect: "The correct answer is",
+      ask: "Ask your own question about this topic",
+      playbackError: "Playback failed. Check your audio output and try listening again.",
+      preparing: "Preparing audio…",
       generated: "AI-generated. It can be wrong.",
       unavailable: {
         restricted: { title: "This folder is in Restricted Mode.", hint: "Only if you trust its source, select Restricted Mode in the status bar and choose Trust. You can try the example either way." },

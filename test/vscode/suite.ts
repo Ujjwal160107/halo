@@ -5,15 +5,8 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import type { HaloApi } from "../../src/extension/extension";
-
-async function until<T>(what: string, check: () => T | undefined | false): Promise<T> {
-  for (let i = 0; i < 100; i++) {
-    const value = check();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`Timed out waiting for ${what}`);
-}
+import { teachesFromChat } from "./chat-lesson";
+import { until } from "./until";
 
 /** VS Code needs a moment after opening a folder before it reports changes made by other programs. */
 async function watcherReady(root: string): Promise<void> {
@@ -149,6 +142,7 @@ export async function run(): Promise<void> {
   await followsClaude(halo, root);
   await asksBeforeCodex(halo, root);
   await followsCodex(halo, root);
+  await teachesFromChat(halo, root);
   console.log("HALO_SUITE_PASSED");
 }
 
