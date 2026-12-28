@@ -55,6 +55,7 @@ export class TopicStudy {
         this.recent.push({ question: text, answer });
         this.lines.push(line);
         speak = this.auto();
+        this.view.problem = undefined;
       }
     } catch (error) {
       this.view.problem = { kind, reason: failureOf(error) };
@@ -73,11 +74,9 @@ export class TopicStudy {
     }
   }
 
-  async listen(index: number, silence?: () => void) {
+  async listen(index: number) {
     const line = this.lines[index];
     if (!Number.isInteger(index) || !line || !this.current() || this.view.loadingVoice === index) return;
-    // Silencing the session also cancels any clip still loading. Keep a matching one.
-    silence?.();
     const clip = ++this.clip;
     const wanted = () => this.current() && this.clip === clip;
     this.view.loadingVoice = index;

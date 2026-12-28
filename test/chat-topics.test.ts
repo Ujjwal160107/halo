@@ -95,3 +95,10 @@ it("does not confuse session inactivity with debouncing or carry old mechanisms 
   expect(await extractTopics(client, "Expire the session after 30 minutes of inactivity.")).toEqual([]);
   expect(await extractTopics(client, search + "\nLearner: How do I sort a linked list?")).toEqual([]);
 });
+
+it("does not call a session timer debouncing", async () => {
+  const text = "Learner: Cancel the timer on every update so the session does not expire.";
+  const chat = vi.fn(async () => "[]");
+  expect(await extractTopics({ chat } as unknown as Sarvam, text)).toEqual([]);
+  expect(rankTopics([{ who: "learner", text }])).not.toContain("Debouncing");
+});

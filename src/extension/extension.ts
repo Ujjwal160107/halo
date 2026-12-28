@@ -104,9 +104,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     record: startRecording,
   };
 
+  /** VS Code can return an older value for a moment after a save, so the newest is kept until that settles. */
+  let unsettled: Progress | undefined;
   const store: Store & WordStore = {
-    progress: () => context.globalState.get<Progress>("progress", {}),
-    saveProgress: (progress) => void context.globalState.update("progress", progress),
+    progress: () => unsettled ?? context.globalState.get<Progress>("progress", {}),
+    saveProgress: (progress) => {
+      unsettled = progress;
+      const settle = () => { if (unsettled === progress) unsettled = undefined; };
+      void context.globalState.update("progress", progress).then(() => setTimeout(settle, 1000));
+    },
     finished: () => context.workspaceState.get<string[]>("finished", []),
     // Old lessons rarely come back; keep the list from growing for ever.
     saveFinished: (ids) => void context.workspaceState.update("finished", ids.slice(-500)),
@@ -328,7 +334,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           return study.request(message.text);
         }
         if (message.type === "hearTopic" && latest?.activity === "idle") {
-          return study.listen(message.index, () => session.silence());
+          if (study.view.loadingVoice !== message.index) session.silence();
+          return study.listen(message.index);
         }
         return;
       case "answer": return session.submit(message.text);

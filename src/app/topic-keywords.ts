@@ -58,7 +58,8 @@ export function mechanism(text: string) {
   const quiet = /\b(?:silence|inactivity|quiet period|pause in|stops? (?:typing|scrolling)|(?:typing|scrolling|events?|input) stops?)\b/i;
   const repeated = /\b(?:each|every|another|new|last) (?:\w+ )?(?:event|input|change|keystroke|keypress|call|update|click)\b/i;
   const stream = /\b(?:typing|scrolling|events?|keystrokes?|inputs?|clicks?|updates?)\b/i;
-  if ((reset.test(text) && (quiet.test(text) || repeated.test(text))) ||
+  const expiry = /\b(?:sessions?|tokens?|log(?:ged)?.?(?:in|out)|sign(?:ed)?.?(?:in|out)|expir\w*)\b/i;
+  if ((reset.test(text) && !expiry.test(text) && (quiet.test(text) || repeated.test(text))) ||
       (quiet.test(text) && stream.test(text) && /\b(?:wait|only|until|after)\b/i.test(text))) return "Debouncing";
   if (/\b(?:operation|request|transaction|deduplication|idempotency)[ _-]?(?:id|identifier|key)\b/i.test(text) &&
       /\b(?:duplicat\w*|retries|retry|replay\w*|repeated)\b/i.test(text) &&
