@@ -111,6 +111,7 @@ export async function run(): Promise<void> {
   const { progress } = halo.state()!;
   await halo.send({ type: "raceExample" });
   await until("the race lesson", () => /chai-store.*stock\.ts$/.test(lesson()?.file ?? ""));
+  assert.equal(halo.state()!.lesson!.asked, true, "an example is a lesson the learner asked for");
   await until("the race code to open", () => vscode.window.activeTextEditor?.document.uri.path.endsWith("/stock.ts"));
   assert.deepEqual(halo.state()!.progress, progress, "the orders exercise keeps its progress");
   assert.equal(lesson()?.picture, undefined, "hide checkout events before answering");

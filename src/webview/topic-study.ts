@@ -1,12 +1,20 @@
-import type { ChatView, TopicStudyView } from "../shared/view";
+import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
 import { h } from "./dom";
+import type { TopicControl } from "./focus";
 import type { Strings } from "./strings";
 import type { TopicAction } from "./topic-state";
 
-export function createStudyControls(send: (action: TopicAction) => void) {
+/** Why the last question, quiz or clip did not work. */
+export function studyProblem({ failure, voiceFailure }: TopicStudyView, { errors, playbackError }: Strings["topics"]): string | undefined {
+  if (failure) return errors[failure];
+  return voiceFailure && (voiceFailure === "rejected" ? playbackError : errors[voiceFailure]);
+}
+
+/** `say` tells a screen reader how the quiz went. What the host sends is announced with the rest of the state. */
+export function createStudyControls(send: (action: TopicAction) => void, say: (text: string) => void) {
   const discussion = h("div");
   const quiz = h("div");
-  const notice = h("p", { class: "label", role: "status" });
+  const notice = h("p", { class: "label" });
   const prompt = h("label", { for: "topic-question", class: "label" });
   const field = h("input", { id: "topic-question", maxlength: 600, autocomplete: "off", "data-focus": "chat-question" }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "secondary", "data-focus": "chat-send" });
@@ -43,11 +51,11 @@ export function createStudyControls(send: (action: TopicAction) => void) {
     if (next === previous) return;
     previous = next;
     element.hidden = false;
-    const action = (name: string, text: string, onclick: () => void) =>
-      h("button", { type: "button", class: "secondary", "data-focus": "chat-" + name, onclick }, text);
+    const action = (name: TopicControl, text: string, onclick: () => void) =>
+      h("button", { type: "button", class: "secondary", "data-focus": `chat-${name}`, onclick }, text);
     const hear = (index: number) => loadingVoice === index
-      ? action("hear-" + index, t.preparing + " " + strings.hush, () => send({ type: "stopTopic", ...target }))
-      : action("hear-" + index, t.listen, () => send({ type: "hearTopic", ...target, index }));
+      ? action(`hear-${index}`, t.preparing + " " + strings.hush, () => send({ type: "stopTopic", ...target }))
+      : action(`hear-${index}`, t.listen, () => send({ type: "hearTopic", ...target, index }));
     discussion.replaceChildren(hear(0), ...replies.flatMap(({ question, answer }, i) => [
       h("p", { class: "label" }, strings.you + " · " + question), h("p", { class: "topic-answer" }, answer), hear(i + 1),
     ]));
@@ -58,13 +66,16 @@ export function createStudyControls(send: (action: TopicAction) => void) {
       start.setAttribute("aria-disabled", String(!!pending));
       quiz.replaceChildren(start);
     } else {
-      const feedback = h("p", { role: "status" });
+      const feedback = h("p");
       const choose = (i: number) => {
         answered = i;
         feedback.textContent = (i === q.correct ? t.correct : t.incorrect + " “" + q.options[q.correct] + "”.") + " " + q.reason;
         buttons.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
       };
-      const buttons = q.options.map((option, i) => action("option-" + i, option, () => choose(i)));
+      const buttons = q.options.map((option, i) => action(`option-${i}`, option, () => {
+        choose(i);
+        say(feedback.textContent!);
+      }));
       quiz.replaceChildren(h("b", {}, q.question), ...buttons, feedback);
       if (answered !== undefined) choose(answered);
     }
@@ -83,11 +94,8 @@ export function createStudyControls(send: (action: TopicAction) => void) {
     if (replied && field.value === sent) field.value = "";
     count = replies.length;
     const error = failure ?? voiceFailure;
-    notice.textContent = pending ? strings.busy.thinking! : failure ? t.errors[failure] :
-      voiceFailure ? (voiceFailure === "rejected" ? t.playbackError : t.errors[voiceFailure]) :
-      replied ? replies.at(-1)!.answer : "";
-    notice.className = replied && !error ? "sr-only" : "label";
-    if (error === "key") notice.append(action("study-key", strings.replaceKey, () => send({ type: "addKey" })));
+    notice.textContent = pending ? strings.busy.thinking! : (studyProblem(study, t) ?? "");
+    if (!pending && error && isKeyProblem(error)) notice.append(" ", action("study-key", strings.replaceKey, () => send({ type: "addKey" })));
     if (replied || newQuiz) {
       requestAnimationFrame(() => (replied ? discussion.lastElementChild : quiz)?.scrollIntoView({ block: "nearest" }));
     }

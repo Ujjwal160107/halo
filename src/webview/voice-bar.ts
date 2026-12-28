@@ -1,5 +1,6 @@
 import { RECORDING_LIMIT_SECONDS, type Activity, type FromView, type ViewState } from "../shared/view";
-import { clockTime, h, icon, iconButton } from "./dom";
+import { clockTime, h, icon, iconButton, setText } from "./dom";
+import type { FocusName } from "./focus";
 import { STRINGS } from "./strings";
 
 export interface VoiceBar {
@@ -14,7 +15,7 @@ export interface VoiceBar {
 }
 
 /** The mic, the text field and Halo's voice. `resize` wraps a change that takes space from the lesson above. `moveTo` puts focus on a control, or on what replaces it. */
-export function createVoiceBar(send: (message: FromView) => void, resize: (change: () => void) => void, moveTo: (name: string) => void): VoiceBar {
+export function createVoiceBar(send: (message: FromView) => void, resize: (change: () => void) => void, moveTo: (name: FocusName) => void): VoiceBar {
   let activity: Activity = "idle";
   let lessonId: string | undefined;
   let playing: HTMLAudioElement | undefined;
@@ -68,7 +69,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     label(mic, listening ? strings.stop : strings.speak);
     // Not `disabled`, which would drop keyboard focus as soon as the learner stops recording.
     mic.setAttribute("aria-disabled", String(isBusy()));
-    doing.textContent = listening ? strings.listening : (strings.busy[activity] ?? "");
+    setText(doing, listening ? strings.listening : (strings.busy[activity] ?? ""));
     speakingText.textContent = strings.speaking;
     label(hush, strings.hush);
     input.placeholder = lesson?.answered ? strings.askMore : strings.placeholder;

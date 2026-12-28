@@ -1,5 +1,7 @@
+import type { FocusName } from "./focus";
+
 type Child = Node | string | false | undefined;
-type Props = Record<string, string | number | boolean | undefined | ((event: Event) => void)>;
+type Props = Record<string, string | number | boolean | undefined | ((event: Event) => void)> & { "data-focus"?: FocusName };
 
 /** Text always goes in as text, so nothing from code or a model can become markup. */
 export function h(tag: string, props: Props = {}, ...children: Child[]): HTMLElement {
@@ -51,3 +53,8 @@ export const mascot = (url: string) => h("img", { class: "mascot", src: url, alt
 
 /** Recordings are always under a minute. */
 export const clockTime = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
+
+/** Leaves the same words alone: writing them again makes a screen reader repeat them. */
+export function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}

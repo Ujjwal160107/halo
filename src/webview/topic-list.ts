@@ -1,9 +1,11 @@
-import { createStudyControls } from "./topic-study";
-import { isKeyProblem, type AgentStatus, type Language } from "../shared/view";
-import { h, icon, iconButton, speech } from "./dom";
+import { isKeyProblem, type AgentStatus, type Language, type LessonView } from "../shared/view";
+import { h, icon, iconButton, setText, speech } from "./dom";
+import { exampleButton, exampleButtons } from "./examples";
+import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { STRINGS, type Strings } from "./strings";
 import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { createStudyControls } from "./topic-study";
 
 /*
  * The chat topic picker described in docs/CHAT-TOPICS.md.
@@ -20,9 +22,7 @@ export interface TopicView {
   hasKey: boolean;
   agent: AgentStatus;
   /** With a lesson open, topics fold into a disclosure above it. */
-  lessonOpen: boolean;
-  /** The learner asked for that lesson. One that arrives by itself does not close what they are reading. */
-  lessonAsked: boolean;
+  lesson?: Pick<LessonView, "id" | "asked">;
   /** Shown last when no lesson is open, such as the learner's progress. */
   extra?: HTMLElement[];
 }
@@ -30,19 +30,21 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
+  /** Where to go on once a control in here is gone, for example "Try again" once a retry starts. */
+  nearest(): HTMLElement | undefined;
 }
 
-export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void): TopicList {
+export function createTopicList(mascotUrl: string, send: (action: TopicAction) => void, say: (text: string) => void): TopicList {
   let view: TopicView;
   let strings: Strings;
   let open = false;
   let shownResult = "";
 
-  // These stay in place across redraws: replacing a live region makes screen readers miss or repeat it.
+  // These stay in place across redraws, so an explanation keeps its scroll position and selection.
   const toggle = h("button", { type: "button", class: "topics-toggle", "aria-controls": "topics-body", "data-focus": "chat-toggle", onclick: flip });
   const head = h("div");
-  const result = h("div", { class: "topic-result", "aria-live": "polite" });
-  const study = createStudyControls(send);
+  const result = h("div", { class: "topic-result" });
+  const study = createStudyControls(send, say);
   const foot = h("div");
   const body = h("div", { id: "topics-body", class: "topics-body" }, head, result, study.element, foot);
   const status = h("p", { class: "sr-only", role: "status" });
@@ -54,18 +56,20 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
   }
 
   function showOpen(): void {
-    toggle.hidden = !view.lessonOpen;
+    toggle.hidden = !view.lesson;
     toggle.setAttribute("aria-expanded", String(open));
-    body.hidden = view.lessonOpen && !open;
+    body.hidden = !!view.lesson && !open;
   }
 
   function update(next: TopicView): void {
-    const lessonJustOpened = next.lessonOpen && !view?.lessonOpen;
+    const old = view?.lesson;
+    const lessonJustOpened = !!next.lesson && !old;
+    const lessonJustAsked = !!next.lesson?.asked && !(old?.asked && old.id === next.lesson.id);
     const languageChanged = next.language !== view?.language;
     view = next;
     strings = STRINGS[view.language];
-    const { chat, lessonOpen } = view;
-    const focused = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
+    const { chat } = view;
+    const lessonOpen = !!view.lesson;
     const layoutChanged = element.classList.contains("compact") !== lessonOpen;
     const scroller = lessonOpen ? body : element;
     const scrollTop = scroller.scrollTop;
@@ -76,7 +80,9 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     element.setAttribute("aria-label", strings.topics.title);
     const screen = chat && screenFor(chat);
     const reading = screen?.kind === "topics" && !!screen.request && screen.request.status !== "failed";
-    if (lessonJustOpened) open = reading && !view.lessonAsked;
+    // One that arrives by itself does not close what they are reading.
+    if (lessonJustAsked) open = false;
+    else if (lessonJustOpened) open = reading;
     study.update(chat, strings);
     if (!screen) return;
 
@@ -86,7 +92,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     head.replaceChildren(...(screen.kind === "topics" ? renderTopics(screen) : renderUnavailable(screen.kind)));
     foot.replaceChildren(...(topics && request?.status === "failed" ? [renderRetry(topics.chat.id, request)] : []), ...(lessonOpen ? [] : renderFoot(screen)));
     const message = screen.kind === "topics" ? "" : strings.topics.unavailable[screen.kind].title;
-    if (status.textContent !== message) status.textContent = message;
+    setText(status, message);
     showOpen();
 
     const resultKey = JSON.stringify([topics?.chat.id, request]);
@@ -102,32 +108,24 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // Folding above a lesson changes what scrolls, and leaves less room. Keep the line they were reading, or start at the top.
     if (layoutChanged && reading && !body.hidden) scroller.scrollTop += resultOffset(scroller) - Math.min(readingAt, 8);
     else scroller.scrollTop = scrollTop;
-    // An example or a recall question moves the learner to the lesson, and main.ts takes them there.
-    if (focused && document.hasFocus() && !(lessonJustOpened && view.lessonAsked)) restoreFocus(focused);
     if (resultChanged && result.hasChildNodes() && !body.hidden) result.scrollIntoView({ block: "nearest" });
   }
 
   /** How far below the top of what scrolls the explanation starts. */
   const resultOffset = (scroller: HTMLElement) => result.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
-  /** The focused control may be gone, for example "Try again" once a retry starts. Stay nearby instead of losing the place. */
-  function restoreFocus(name: string): void {
-    const target = body.hidden
-      ? toggle
-      : (element.querySelector<HTMLElement>(`[data-focus="${name}"]:not([hidden])`) ??
-        (name === "chat-quiz" ? body.querySelector<HTMLElement>('[data-focus="chat-option-0"]') : null) ??
-        body.querySelector<HTMLElement>('[aria-pressed="true"]') ??
-        body.querySelector<HTMLElement>("button, select"));
-    target?.focus({ preventScroll: true });
-  }
+  const nearest = () => {
+    if (element.hidden) return undefined;
+    return body.hidden ? toggle : (body.querySelector<HTMLElement>('[aria-pressed="true"]') ?? body.querySelector<HTMLElement>("button, select") ?? undefined);
+  };
 
-  const button = (style: string, name: string, action: TopicAction, label: string) =>
+  const button = (style: string, name: TopicControl, action: TopicAction, label: string) =>
     h("button", { type: "button", class: style, "data-focus": `chat-${name}`, onclick: () => send(action) }, label);
 
   function renderHeading(text: string, hint?: string): HTMLElement {
-    const words = [h(view.lessonOpen ? "h2" : "h1", {}, text), hint && h("p", { class: "label" }, hint)];
+    const words = [h(view.lesson ? "h2" : "h1", {}, text), hint && h("p", { class: "label" }, hint)];
     // The lesson below already has the mascot, and there is only ever one.
-    return view.lessonOpen ? h("div", {}, ...words) : speech(mascotUrl, ...words);
+    return view.lesson ? h("div", {}, ...words) : speech(mascotUrl, ...words);
   }
 
   function renderUnavailable(kind: Exclude<Screen["kind"], "topics">): HTMLElement[] {
@@ -135,7 +133,7 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     // Refresh stays put while it works, so keyboard focus does too.
     const parts = kind === "loading" ? [renderSource(strings.topics.title, true), renderHeading(title, hint)] : [renderHeading(title, hint)];
     if (kind === "empty" || kind === "failed") {
-      parts.push(h("div", { class: "choices" }, button(view.lessonOpen || exampleFirst(kind) ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
+      parts.push(h("div", { class: "choices" }, button(view.lesson || exampleFirst(kind) ? "secondary" : "primary", "refresh", { type: "refreshChats" }, strings.topics.refresh)));
     }
     return parts;
   }
@@ -265,13 +263,13 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     const connectOffered = screen.kind === "topics" && screen.match === "disconnected";
     const working = strings.agent[view.agent];
     const canConnect = view.agent === "off" && kind !== "restricted";
-    const example = button(exampleFirst(kind) ? "primary" : "link", "example", { type: "example" }, strings.example(view.hasKey));
+    const examples = exampleFirst(kind) ? exampleButtons(strings, view.hasKey, send) : [exampleButton(strings, view.hasKey, send, "link")];
     return [
       h(
         "div",
         { class: kind === "topics" ? "topic-more" : "topic-more bare" },
         working ? h("p", { class: "label" }, working) : undefined,
-        h("div", { class: "choices" }, example, exampleFirst(kind) && button("secondary", "race", { type: "raceExample" }, strings.raceExample)),
+        h("div", { class: "choices" }, ...examples),
         canConnect &&
           h(
             "div",
@@ -285,5 +283,5 @@ export function createTopicList(mascotUrl: string, send: (action: TopicAction) =
     ];
   }
 
-  return { element, update };
+  return { element, update, nearest };
 }

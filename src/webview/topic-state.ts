@@ -21,6 +21,9 @@ export function screenFor(state: ChatState): Screen {
   return chat ? { kind: "topics", chat, chats, match, finding, request: requestIn(state) } : { kind: "failed" };
 }
 
+/** What the learner asked for, whichever screen shows it. */
+export const requestOf = (state: ChatState | undefined) => (state?.status === "ready" ? requestIn(state) : undefined);
+
 function requestIn({ topic, answer, error }: Ready): Request | undefined {
   if (!topic) return undefined;
   if (answer) return { topic, status: "answered", answer };

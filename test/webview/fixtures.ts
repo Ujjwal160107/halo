@@ -41,6 +41,7 @@ const base: PreviewState = {
 };
 
 const lesson: LessonView = {
+  asked: false,
   id: "demo-lesson",
   title: "N+1 queries",
   file: "src/services/orders.ts",
@@ -71,6 +72,7 @@ export const answered: LessonView = {
     body: "The sandbox is a safe copy of this file. Your code will not change.",
     goal: "Goal: 2 queries",
     status: "ready",
+    checks: 0,
   },
 };
 const practising: LessonView = { ...answered, challenge: { ...answered.challenge!, status: "open" } };
@@ -140,6 +142,7 @@ const inHindi: LessonView = {
     body: "Sandbox इस file की safe copy है। असली code नहीं बदलेगा।",
     goal: "Goal: सिर्फ़ 2 queries",
     status: "ready",
+    checks: 0,
   },
 };
 
