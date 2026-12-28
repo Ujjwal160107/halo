@@ -24,9 +24,8 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   const bars = Array.from({ length: 18 }, () => h("i"));
   const doing = h("span", { class: "doing", role: "status" });
   const time = h("span", { class: "time label", "aria-hidden": true });
-  const inputCredit = h("span", { class: "credit" });
-  const outputCredit = h("span", { class: "credit" });
-  const voice = h("div", { class: "voice" }, h("div", { class: "meter", "aria-hidden": true }, ...bars), doing, time, inputCredit);
+  const credit = () => h("span", { class: "credit" }, "Voice by Sarvam");
+  const voice = h("div", { class: "voice" }, h("div", { class: "meter", "aria-hidden": true }, ...bars), doing, time, credit());
   const input = h("input", { type: "text", autocomplete: "off", maxlength: 1000, "data-focus": "answer" }) as HTMLInputElement;
   const submit = h("button", { type: "submit", class: "send" }, icon("send"));
   const followUpKey = h("button", { class: "link", "data-focus": "follow-up-key", onclick: () => send({ type: "addKey" }) });
@@ -35,7 +34,7 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   // Shown while Halo talks. The text field stays, because the learner may already be replying.
   const speakingText = h("span");
   const hush = iconButton("stop", "", stop);
-  const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, outputCredit, hush);
+  const speaking = h("div", { class: "speaking", hidden: true }, icon("sound"), speakingText, credit(), hush);
 
   const isBusy = () => activity === "transcribing" || activity === "thinking";
 
@@ -68,7 +67,6 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     mic.setAttribute("aria-disabled", String(isBusy()));
     doing.textContent = listening ? strings.listening : (strings.busy[activity] ?? "");
     speakingText.textContent = strings.speaking;
-    inputCredit.textContent = outputCredit.textContent = strings.voiceCredit;
     label(hush, strings.hush);
     input.placeholder = lesson?.answered ? strings.askMore : strings.placeholder;
     input.setAttribute("aria-label", input.placeholder);

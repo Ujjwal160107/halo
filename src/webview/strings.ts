@@ -67,7 +67,6 @@ export interface Strings {
   /** Said beside a recall question, whose code is not the learner's. */
   recallSample: string;
   sound: string;
-  voiceCredit: string;
   topics: TopicStrings;
 }
 
@@ -155,7 +154,6 @@ export const STRINGS: Record<Language, Strings> = {
     recallStart: "Ek sawaal poocho",
     recallSample: "Halo ka example, tumhara code nahi.",
     sound: "Halo ki awaaz",
-    voiceCredit: "Sarvam ki awaaz",
     topics: {
       title: "Chat ke topics",
       question: "Yeh topics dikhe. Kya samajhna chahoge?",
@@ -242,7 +240,6 @@ export const STRINGS: Record<Language, Strings> = {
     recallStart: "एक सवाल पूछो",
     recallSample: "Halo का example, तुम्हारा code नहीं।",
     sound: "Halo की आवाज़",
-    voiceCredit: "Sarvam की आवाज़",
     topics: {
       title: "Chat के topics",
       question: "ये topics दिखे। क्या समझना चाहोगे?",
@@ -329,7 +326,6 @@ export const STRINGS: Record<Language, Strings> = {
     recallStart: "Ask me a question",
     recallSample: "An example from Halo, not your code.",
     sound: "Halo's voice",
-    voiceCredit: "Voice by Sarvam",
     topics: {
       title: "Chat topics",
       question: "I spotted these topics. What would you like to understand?",
