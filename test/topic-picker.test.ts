@@ -210,6 +210,27 @@ it("keeps a chosen explanation when focus moves from its tab to code", async () 
   expect(latest()).toMatchObject({ selected: "codex/2", match: "last", answer: lessonShown("A menu can have cached prices.") });
 });
 
+it("shows the step it is at, and drops it with the answer or when the learner moves on", async () => {
+  const { picker, chat, choose, latest } = livePicker();
+  await picker.refresh(true);
+  let score!: (value: unknown) => void;
+  choose.mockReturnValueOnce(new Promise((resolve) => { score = resolve; }));
+  chat.mockResolvedValueOnce(lessonReply("Cache the menu."));
+  const pending = picker.explain("codex/2", "Redis");
+  expect(latest()).toMatchObject({ topic: "Redis", stage: "reading" });
+  await vi.waitFor(() => expect(latest().stage).toBe("checking"));
+  score({ choice: "right", confidence: 1 });
+  await pending;
+  expect(latest().answer).toBeDefined();
+  expect(latest().stage).toBeUndefined();
+
+  chat.mockResolvedValueOnce("unreadable");
+  const left = picker.explain("codex/2", "Redis");
+  await picker.select("claude/1");
+  await left;
+  expect(latest().stage).toBeUndefined();
+});
+
 it("preserves pending work and the mounted study across refreshes with only metadata changes", async () => {
   const { picker, chat, latest, samples } = livePicker();
   await picker.refresh(true);

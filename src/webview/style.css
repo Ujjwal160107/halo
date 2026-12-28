@@ -163,6 +163,7 @@ header, .notice, .speaking, .dock { flex: none; }
 .topic[aria-disabled="true"][aria-pressed="false"] { color: var(--muted); border-color: var(--line); background: none; }
 .topic-result:not(:empty) { display: grid; gap: 8px; margin-top: 24px; }
 .topic-answer { overflow-wrap: anywhere; white-space: pre-line; }
+.topic-stage:empty { display: none; }
 .topic-more { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .topic-more .choices { margin: 0 0 0 -6px; gap: 4px 16px; }
 .topic-more .choices + .choices { margin-top: 4px; }

@@ -1,6 +1,6 @@
 import type { Line } from "../core/concept";
 import { soundsRight } from "../core/live";
-import type { Language } from "../shared/view";
+import type { Language, TopicStage } from "../shared/view";
 import { acceptedDraft, jsonIn, trustIn } from "./drafting";
 import { inHindi } from "./in-hindi";
 import { plain, spell, toLine, type Sarvam } from "./mentor";
@@ -38,12 +38,15 @@ First work out what the topic itself means, how it differs from its closest neig
 
 const QUIZ = `{"question": a short what-if about a new situation, not a definition, "options": [two or three plausible answers of similar length], "correct": the index of the only right one, starting at 0, "reason": one sentence saying why it is right, without option numbers}`;
 
-/** One call writes the lesson and its quiz, so both tell the same story. */
-export async function teachTopic(client: Sarvam, language: Language, { topic, conversation }: Subject, wanted?: () => boolean): Promise<TopicLesson> {
+/** One call writes the lesson and its quiz, so both tell the same story. `began` hears of each step as it starts. */
+export async function teachTopic(
+  client: Sarvam, language: Language, { topic, conversation }: Subject, wanted?: () => boolean, began: (stage: TopicStage) => void = () => {},
+): Promise<TopicLesson> {
   const subject = { topic, conversation };
   let quiz: unknown;
   const lesson = await acceptedDraft<Lesson>({
     drafts: 1, rounds: 2, wanted,
+    began: (step) => began(step === "writing" && conversation ? "reading" : step),
     write: () => client.write([
       { role: "system", content: `${role(conversation)}
 
@@ -77,6 +80,7 @@ Every sentence must be about the topic.` },
   if (!lesson) throw new Error("No verified explanation");
   const { what, why, how, practice, tradeoff } = lesson;
   const texts = [`${what} ${why}`, how, `Best practice: ${practice}`, `Trade-off: ${tradeoff}`];
+  if (language !== "english") began("translating");
   return { line: await paragraphs(client, language, texts), explanation: texts.join(" "), quiz };
 }
 

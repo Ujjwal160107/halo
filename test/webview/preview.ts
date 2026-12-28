@@ -162,7 +162,7 @@ function receive(message: Message): void {
       post({ type: "stop" });
       return show({ chat: { ...unasked(), selected: message.id, match: "chosen" } });
     case "explainTopic": {
-      const asked = { ...unasked(), topic: message.topic };
+      const asked = { ...unasked(), topic: message.topic, stage: "reading" as const };
       show({ chat: asked });
       // Like the host, drop the answer if the learner has moved on.
       setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } }), 900);

@@ -1,4 +1,4 @@
-import type { Activity, AgentStatus, ChatMatch, ConceptStatus, Language, SarvamFailure, TopicFinding, ViewState } from "../shared/view";
+import type { Activity, AgentStatus, ChatMatch, ConceptStatus, Language, SarvamFailure, TopicFinding, TopicStage, ViewState } from "../shared/view";
 
 export interface Strings {
   listening: string;
@@ -87,6 +87,8 @@ interface TopicStrings {
   refresh: string;
   needsKey: string;
   explaining: (topic: string) => string;
+  /** Under `explaining`, while it is prepared. */
+  stages: Record<TopicStage, string>;
   generated: string;
   listen: string;
   quiz: string;
@@ -199,6 +201,13 @@ export const STRINGS: Record<Language, Strings> = {
       refresh: "Chats refresh karo",
       needsKey: "Samjhane ke liye Sarvam key chahiye. Topic chuno, phir key daalo.",
       explaining: (topic) => `${topic} samjhane ki taiyari…`,
+      stages: {
+        reading: "Chat padhkar pehla draft likh raha hoon…",
+        writing: "Pehla draft likh raha hoon…",
+        checking: "Check kar raha hoon ki sab sahi hai…",
+        rewriting: "Pehla draft theek nahi tha. Naya likh raha hoon…",
+        translating: "Ab Hinglish mein likh raha hoon…",
+      },
       listen: "Suno",
       quiz: "Chhota quiz",
       correct: "Bilkul sahi.",
@@ -314,6 +323,13 @@ export const STRINGS: Record<Language, Strings> = {
       refresh: "Chats refresh करो",
       needsKey: "समझाने के लिए Sarvam key चाहिए। Topic चुनो, फिर key डालो।",
       explaining: (topic) => `${topic} समझाने की तैयारी…`,
+      stages: {
+        reading: "Chat पढ़कर पहला draft लिख रहा हूँ…",
+        writing: "पहला draft लिख रहा हूँ…",
+        checking: "Check कर रहा हूँ कि सब सही है…",
+        rewriting: "पहला draft ठीक नहीं था। नया लिख रहा हूँ…",
+        translating: "अब हिंदी में लिख रहा हूँ…",
+      },
       listen: "सुनो",
       quiz: "छोटा quiz",
       correct: "बिल्कुल सही।",
@@ -429,6 +445,13 @@ export const STRINGS: Record<Language, Strings> = {
       refresh: "Refresh chats",
       needsKey: "Explanations need a Sarvam key. Pick a topic to add one.",
       explaining: (topic) => `Getting ready to explain ${topic}…`,
+      stages: {
+        reading: "Reading the chat and writing a first draft…",
+        writing: "Writing a first draft…",
+        checking: "Checking that it is correct…",
+        rewriting: "The first draft was not good enough. Writing another…",
+        translating: "Putting it into your language…",
+      },
       listen: "Listen",
       quiz: "Quick quiz",
       correct: "Correct.",

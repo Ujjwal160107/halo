@@ -3,7 +3,8 @@ import type { Sarvam } from "../src/app/mentor";
 import { readFileSync } from "node:fs";
 import { inHindi } from "../src/app/in-hindi";
 import { spokenParts } from "../src/app/spoken-parts";
-import { answerQuestion, teachTopic, topicQuiz } from "../src/app/topic-teacher";
+import type { Language } from "../src/shared/view";
+import { answerQuestion, teachTopic, topicQuiz, type Subject } from "../src/app/topic-teacher";
 
 const quiz = { question: "An edit skips the cache. What do readers see?", options: ["The old menu", "The new menu"], correct: 0, reason: "The entry is still there." };
 const lesson = {
@@ -55,6 +56,28 @@ it("writes again when a part is missing, in the wrong language or refused by the
   const refused = setup(lesson, lesson);
   refused.choose.mockResolvedValue({ choice: "wrong", confidence: 0.99 });
   await expect(teachTopic(refused.client, "english", chosen)).rejects.toThrow("No verified");
+});
+
+it("names each step as it really starts, and a second draft as one", async () => {
+  const steps = async (language: Language, subject: Subject, prepare: (all: ReturnType<typeof setup>) => void, ...replies: unknown[]) => {
+    const all = setup(...replies);
+    prepare(all);
+    const log: string[] = [];
+    for (const name of ["write", "choose", "chat"] as const) {
+      const real = all.client[name] as (...input: unknown[]) => unknown;
+      (all.client as any)[name] = (...input: unknown[]) => (log.push(`(${name})`), real(...input));
+    }
+    await teachTopic(all.client, language, subject, undefined, (stage) => log.push(stage)).catch(() => log.push("failed"));
+    return log;
+  };
+  const nothing = () => {};
+  expect(await steps("english", chosen, nothing, lesson)).toEqual(["reading", "(write)", "checking", "(choose)"]);
+  expect(await steps("english", { topic: "Caching" }, nothing, "not a lesson", lesson)).toEqual(["writing", "(write)", "rewriting", "(write)", "checking", "(choose)"]);
+  const doubtful = ({ choose }: ReturnType<typeof setup>) => void choose.mockResolvedValue({ choice: "wrong", confidence: 1 });
+  expect(await steps("english", chosen, doubtful, lesson, lesson)).toEqual(
+    ["reading", "(write)", "checking", "(choose)", "rewriting", "(write)", "checking", "(choose)", "failed"]);
+  const said = ({ chat }: ReturnType<typeof setup>) => void chat.mockResolvedValueOnce([1, 2, 3, 4].map((n) => `[${n}] यह copy है।`).join("\n"));
+  expect((await steps("hindi", chosen, said, lesson)).slice(-2)).toEqual(["translating", "(chat)"]);
 });
 
 it("replaces an answer the check was unsure about, as it was about a real wrong one", async () => {

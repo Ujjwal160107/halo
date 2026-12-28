@@ -16,18 +16,23 @@ export interface Drafting<Draft> {
   drafts: number;
   /** How many times to try before giving up. */
   rounds: number;
+  /** Hears of each step as it starts. */
+  began?(step: "writing" | "checking" | "rewriting"): void;
   /** False once nobody is waiting, so Halo stops paying for it. */
   wanted?(): boolean;
 }
 
 /** Everything a model writes for the learner comes through here: draft, check, try again, or nothing. */
-export async function acceptedDraft<Draft>({ write, read, trust, minTrust = MIN_TRUST, drafts, rounds, wanted = () => true }: Drafting<Draft>): Promise<Draft | undefined> {
-  const attempt = async () => {
+export async function acceptedDraft<Draft>({ write, read, trust, minTrust = MIN_TRUST, drafts, rounds, began = () => {}, wanted = () => true }: Drafting<Draft>): Promise<Draft | undefined> {
+  const attempt = async (round: number) => {
+    began(round === 0 ? "writing" : "rewriting");
     const draft = read(await write());
-    return draft && wanted() ? { draft, trust: await trust(draft) } : undefined;
+    if (!draft || !wanted()) return undefined;
+    began("checking");
+    return { draft, trust: await trust(draft) };
   };
   for (let round = 0; round < rounds && wanted(); round++) {
-    const tries = await Promise.allSettled(Array.from({ length: drafts }, attempt));
+    const tries = await Promise.allSettled(Array.from({ length: drafts }, () => attempt(round)));
     if (tries.every((t) => t.status === "rejected")) throw (tries[0] as PromiseRejectedResult).reason;
     const best = tries
       .flatMap((t) => (t.status === "fulfilled" && t.value && t.value.trust >= minTrust ? [t.value] : []))

@@ -242,6 +242,30 @@ export const FLOWS = {
     check("focus stays after the answer", (await focused(page)) === "chat-topic-0");
   },
 
+  async "shows each step while it prepares, and reads out only the start"(page, check) {
+    await page.open({ scenario: "ready", height: 420 });
+    await listen(page);
+    const stage = (stage, language = "english") => page.run((stage, language) =>
+      preview.show({ language, chat: { ...preview.scenarios.ready.chat, topic: "Redis", stage } }), stage, language);
+    await stage("reading");
+    check("reading", await shows(page, ".topic-stage", "Reading the chat"));
+    await page.run(() => {
+      window.face = document.querySelector(".topic-result .avatar");
+      document.querySelector(".topics").scrollTop = 0;
+    });
+    await stage("checking");
+    check("checking", await shows(page, ".topic-stage", "Checking"));
+    await stage("rewriting");
+    check("a second draft says so", await shows(page, ".topic-stage", "The first draft was not good enough"));
+    check("nothing else moves", await page.run(() => document.querySelector(".topics").scrollTop === 0 && face.isConnected));
+    const heard = await said(page);
+    check("only the start is read out", heard.length === 1 && heard[0].includes("Redis"));
+    await stage("translating", "hinglish");
+    check("in their language", await shows(page, ".topic-stage", "Hinglish mein likh raha hoon"));
+    await page.run(() => preview.show({ chat: preview.scenarios.answer.chat }));
+    check("the step goes with the answer", await shows(page, ".topic-answer", "Redis") && await page.run(() => !document.querySelector(".topic-stage")));
+  },
+
   async "switches chat and refreshes"(page, check) {
     await page.open({ scenario: "answer" });
     await page.run(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LessonView, TopicStudyView, ViewState } from "../src/shared/view";
+import type { LessonView, TopicStage, TopicStudyView, ViewState } from "../src/shared/view";
 import { newsIn } from "../src/webview/announcer";
 import { answered, ready } from "./webview/fixtures";
 
@@ -22,6 +22,14 @@ describe("what a screen reader is told", () => {
     expect(newsIn(base, asking)).toContain("Redis");
     expect(newsIn(asking, explained)).toMatch(/^It keeps data in memory\./);
     expect(newsIn(asking, { ...base, chat: { ...ready, topic: "Redis", error: "offline" } })).not.toBe("");
+  });
+
+  it("does not read out the steps on the way", () => {
+    const at = (stage: TopicStage): ViewState => ({ ...base, chat: { ...ready, topic: "Redis", stage } });
+    expect(newsIn(base, at("reading"))).toContain("Redis");
+    expect(newsIn(asking, at("reading"))).toBe("");
+    expect(newsIn(at("checking"), at("rewriting"))).toBe("");
+    expect(newsIn(at("translating"), explained)).toMatch(/^It keeps data in memory\./);
   });
 
   it("covers questions and the quiz on a topic, once each", () => {

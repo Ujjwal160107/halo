@@ -1,4 +1,4 @@
-import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure, TopicStudyView } from "../shared/view";
+import type { ChatSource, ChatSummary, ChatView as ChatState, FromView, SarvamFailure, TopicStage, TopicStudyView } from "../shared/view";
 import type { Strings } from "./strings";
 
 export type { ChatSummary, ChatState };
@@ -12,7 +12,7 @@ export type Screen =
   | { kind: "topics"; chat: ChatSummary; chats: ChatSummary[]; match: Ready["match"]; finding: Ready["finding"]; request?: Request };
 
 /** An explanation the learner asked for. */
-export type Request = { topic: string } & ({ status: "waiting" } | { status: "answered"; answer: string } | { status: "failed"; error: SarvamFailure });
+export type Request = { topic: string } & ({ status: "waiting"; stage?: TopicStage } | { status: "answered"; answer: string } | { status: "failed"; error: SarvamFailure });
 
 export function screenFor(state: ChatState): Screen {
   if (state.status !== "ready") return { kind: state.status };
@@ -25,10 +25,13 @@ export function screenFor(state: ChatState): Screen {
 /** What the learner asked for, whichever screen shows it. */
 export const requestOf = (state: ChatState | undefined) => (state?.status === "ready" ? requestIn(state) : undefined);
 
-function requestIn({ topic, answer, error }: Ready): Request | undefined {
+/** Tells requests apart. A new stage is still the same request. */
+export const requestKey = (request: Request | undefined) => JSON.stringify({ ...request, stage: undefined });
+
+function requestIn({ topic, stage, answer, error }: Ready): Request | undefined {
   if (!topic) return undefined;
   if (answer) return { topic, status: "answered", answer };
-  return error ? { topic, status: "failed", error } : { topic, status: "waiting" };
+  return error ? { topic, status: "failed", error } : { topic, status: "waiting", stage };
 }
 
 /** Why the last question, quiz or clip did not work. */

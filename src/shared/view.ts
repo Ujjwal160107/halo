@@ -197,6 +197,11 @@ export type ChatMatch = "terminal" | "title" | "last" | "recent" | "chosen" | "u
  * filtering, or how the request failed.
  */
 export type TopicFinding = "ai" | "checking" | "off" | "no-key" | "none" | "filtered" | SarvamFailure;
+/**
+ * What Halo is doing while a lesson is prepared. `reading` is a first draft written from the chat, `writing` one without it.
+ * `rewriting` means the draft before it was not good enough. English lessons are never `translating`.
+ */
+export type TopicStage = "reading" | "writing" | "checking" | "rewriting" | "translating";
 /** How much of a chat may go to Sarvam at once. The learner agrees to this number, so a change asks them again. */
 export const EXCERPT_LIMIT = 3000;
 
@@ -225,6 +230,8 @@ export type ChatView =
       finding?: TopicFinding;
       study?: TopicStudyView;
       topic?: string;
+      /** Only while the topic has no answer or error yet. */
+      stage?: TopicStage;
       answer?: string;
       error?: SarvamFailure;
     };

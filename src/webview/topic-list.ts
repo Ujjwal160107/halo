@@ -4,7 +4,7 @@ import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { stringsFor, type Strings } from "./strings";
-import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { SOURCES, chatName, chatTime, requestKey, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 import { canRecord } from "./mic";
 import { createStudyControls } from "./topic-study";
 
@@ -101,7 +101,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     setText(status, message);
     showOpen();
 
-    const resultKey = JSON.stringify([topics?.chat.id, request]);
+    const resultKey = `${topics?.chat.id} ${requestKey(request)}`;
     const resultChanged = resultKey !== shownResult;
     shownResult = resultKey;
     if (languageChanged && !resultChanged && request?.status === "answered") {
@@ -109,6 +109,8 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
       result.lastElementChild!.textContent = strings.topics.generated;
     } else if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
+    } else if (request?.status === "waiting") {
+      setText(result.querySelector<HTMLElement>(".topic-stage")!, stageText(request));
     }
 
     // Folding above a lesson changes what scrolls, and leaves less room. Keep the line they were reading, or start at the top.
@@ -236,10 +238,12 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     send(view.hasKey ? { type: "explainTopic", id, topic } : { type: "addKey" });
   }
 
+  const stageText = ({ stage }: Extract<Request, { status: "waiting" }>) => (stage ? strings.topics.stages[stage] : "");
+
   function renderResult(request: Request): HTMLElement[] {
     switch (request.status) {
       case "waiting":
-        return [haloSays(h("p", { class: "label" }, strings.topics.explaining(request.topic)))];
+        return [haloSays(h("p", { class: "label" }, strings.topics.explaining(request.topic)), h("p", { class: "label topic-stage" }, stageText(request)))];
       case "answered":
         return [haloSays(h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer)), h("p", { class: "label" }, strings.topics.generated)];
       case "failed":

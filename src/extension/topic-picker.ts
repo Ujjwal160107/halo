@@ -185,7 +185,8 @@ export class TopicPicker {
     this.set(pending);
     try {
       const language = this.language();
-      const lesson = await teachTopic(client, language, { topic, conversation }, wanted);
+      const lesson = await teachTopic(client, language, { topic, conversation }, wanted,
+        (stage) => { if (wanted()) this.set({ ...pending, stage }); });
       if (!wanted() || this.language() !== language) return;
       this.set({ ...pending, answer: lesson.line.text });
       return { id, topic, language, conversation, ...lesson };

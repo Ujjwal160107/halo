@@ -1,7 +1,7 @@
 import type { LessonView, ViewState } from "../shared/view";
 import { h } from "./dom";
 import { STRINGS, stringsFor } from "./strings";
-import { requestOf, studyProblem, type Request } from "./topic-state";
+import { requestKey, requestOf, studyProblem, type Request } from "./topic-state";
 
 export type Challenge = NonNullable<LessonView["challenge"]>;
 
@@ -34,7 +34,8 @@ function lessonNews(before: ViewState, now: ViewState): (string | undefined)[] {
 function topicNews(before: ViewState, now: ViewState): (string | undefined)[] {
   const request = requestOf(now.chat);
   if (!request) return [];
-  return JSON.stringify(request) === JSON.stringify(requestOf(before.chat)) ? studyNews(before, now) : [wordsFor(request, now)];
+  // The stages on the way to an answer are only shown. Each one read out would talk over the learner.
+  return requestKey(request) === requestKey(requestOf(before.chat)) ? studyNews(before, now) : [wordsFor(request, now)];
 }
 
 const studyIn = ({ chat }: ViewState) => (chat?.status === "ready" && chat.study) || { replies: [] };
