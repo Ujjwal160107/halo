@@ -11,7 +11,10 @@ export const resultOf = ({ status, message }: Challenge, language: ViewState["la
 
 /** What a screen reader should say about a new state. A redraw or a change of language is not news. */
 export function newsIn(before: ViewState, now: ViewState): string {
-  return [...topicNews(before, now), ...(now.lesson ? lessonNews(before, now) : agentNews(before, now))].filter(Boolean).join(" ");
+  const recall = now.topicRecall;
+  const old = before.topicRecall;
+  const fresh = recall && (recall.quiz.quizId !== old?.quiz.quizId || recall.quiz.question !== old?.quiz.question);
+  return [fresh && recall.quiz.question, ...topicNews(before, now), ...(now.lesson ? lessonNews(before, now) : agentNews(before, now))].filter(Boolean).join(" ");
 }
 
 function agentNews(before: ViewState, now: ViewState): (string | undefined)[] {

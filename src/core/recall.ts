@@ -8,7 +8,11 @@ const WAIT_DAYS = [1, 3, 7, 21, 60];
 const FIRST_STEP = 1;
 const DAY_MS = 86_400_000;
 
-function dueAt({ at, recall }: Progress[string]): number {
+export function validStep(step: unknown): step is number {
+  return typeof step === "number" && Number.isInteger(step) && step >= 0 && step < WAIT_DAYS.length;
+}
+
+export function dueAt({ at, recall }: Progress[string]): number {
   return Date.parse(recall?.at ?? at) + WAIT_DAYS[recall?.step ?? FIRST_STEP]! * DAY_MS;
 }
 
@@ -19,7 +23,7 @@ export function dueRecall(progress: Progress, now: Date): string | undefined {
     .sort(([, a], [, b]) => dueAt(a) - dueAt(b))[0]?.[0];
 }
 
-function nextStep(step: number, verdict: Verdict): number {
+export function nextStep(step: number, verdict: Verdict): number {
   if (verdict === "correct") return Math.min(step + 1, WAIT_DAYS.length - 1);
   // Without a key some answers cannot be graded. That says nothing about the learner.
   return verdict === "ungraded" ? step : 0;

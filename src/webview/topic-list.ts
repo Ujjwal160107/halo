@@ -90,7 +90,10 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
     study.update(chat, strings, canRecord(view) && view.activity === "idle");
-    if (!screen) return;
+    if (!screen) {
+      foot.replaceChildren();
+      return;
+    }
 
     const topics = screen.kind === "topics" ? screen : undefined;
     const request = topics?.request;

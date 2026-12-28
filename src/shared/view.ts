@@ -111,6 +111,7 @@ export interface ViewState {
   lesson?: LessonView;
   /** A concept learned some days ago that is ready for a recall question. Only while no lesson is open. */
   recall?: { title: string };
+  topicRecall?: { title: string; language: Language; quiz: QuizView };
   progress: { title: string; status: ConceptStatus }[];
 }
 
@@ -143,6 +144,7 @@ export type FromView =
       /** Start asking aloud, or stop and send what was said. */
       | { type: "micTopic" }
     ))
+  | { type: "pickQuiz"; quizId: string; index: number }
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
@@ -207,9 +209,17 @@ export const EXCERPT_LIMIT = 3000;
 
 type StudyRequest = "quiz" | "question";
 
+export interface Quiz { question: string; options: string[]; correct: number; reason: string }
+
+export interface QuizView extends Quiz {
+  /** Identifies this showing of the quiz, including across panel redraws. */
+  quizId: string;
+  picked?: { index: number; right: boolean };
+}
+
 export interface TopicStudyView {
   replies: { question: string; answer: string }[];
-  quiz?: { question: string; options: string[]; correct: number; reason: string };
+  quiz?: QuizView;
   pending?: StudyRequest;
   /** What the microphone is doing, while the learner asks aloud. */
   mic?: Extract<Activity, "opening" | "listening" | "transcribing">;

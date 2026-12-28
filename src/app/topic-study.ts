@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Line } from "../core/concept";
 import { SarvamError } from "../sarvam/client";
 import { redact } from "../core/redact";
@@ -68,7 +69,7 @@ export class TopicStudy {
   }
 
   async request(question?: string) {
-    if (this.view.pending || this.view.mic || !this.current()) return;
+    if (this.view.pending || this.view.mic || !this.current() || (question === undefined && this.view.quiz)) return;
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
     const kind = question === undefined ? "quiz" : "question";
@@ -80,7 +81,8 @@ export class TopicStudy {
     try {
       if (!client) { this.view.problem = { kind, reason: "key" }; return; }
       if (question === undefined) {
-        this.view.quiz = await topicQuiz(client, language, topic, explanation, quiz, this.current);
+        const checked = await topicQuiz(client, language, topic, explanation, quiz, this.current);
+        this.view.quiz = { ...checked, quizId: randomUUID() };
       } else {
         const text = questionIn(question);
         if (!text) return;

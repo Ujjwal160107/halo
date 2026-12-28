@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { NoRecorder, type Microphone } from "../src/app/dictation";
+import { Reviews } from "../src/app/reviews";
 import { TopicStudy } from "../src/app/topic-study";
 import type { Sarvam } from "../src/app/mentor";
 import { SarvamClient, SarvamError, guarded } from "../src/sarvam/client";
@@ -51,7 +52,26 @@ it("rejects malformed and unverified quizzes and keeps the follow-up route usabl
   expect(study.view.replies).toHaveLength(1);
   chat.mockResolvedValueOnce(JSON.stringify(q));
   await study.request();
-  expect(study.view.quiz).toEqual(q);
+  expect(study.view.quiz).toEqual({ ...q, quizId: expect.any(String) });
+  const shown = study.view.quiz;
+  await study.request();
+  expect(study.view.quiz).toBe(shown);
+});
+
+it.each([0, 1])("grades only the first choice (%i) against the displayed quiz", async (index) => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const saveTopics = vi.fn().mockResolvedValue(undefined);
+  const reviews = new Reviews({ topics: () => [], saveTopics }, () => new Date());
+  const pick = { type: "pickQuiz" as const, quizId: study.view.quiz!.quizId, index, correct: index };
+  await Promise.all([reviews.pick(pick, study), reviews.pick({ ...pick, index: 1 - index }, study)]);
+  expect(saveTopics).toHaveBeenCalledTimes(1);
+  expect(saveTopics.mock.calls[0]![0]).toEqual([{
+    title: "Redis", language: "english", status: index === 0 ? "understood" : "met",
+    quiz, at: expect.any(String), recall: { at: expect.any(String), step: 1 - index },
+  }]);
 });
 
 it("speaks the original Hindi script, cancels pending audio and can retry failures", async () => {

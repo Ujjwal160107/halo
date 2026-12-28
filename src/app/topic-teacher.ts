@@ -1,12 +1,13 @@
 import type { Line } from "../core/concept";
+import { readLocalizedQuiz } from "../core/learned-topics";
 import { soundsRight } from "../core/live";
-import type { Language, TopicStage } from "../shared/view";
+import type { Language, Quiz, TopicStage } from "../shared/view";
 import { acceptedDraft, jsonIn, trustIn } from "./drafting";
 import { inHindi } from "./in-hindi";
 import { plain, spell, toLine, type Sarvam } from "./mentor";
 import { PARAGRAPH } from "./spoken-parts";
 
-export interface Quiz { question: string; options: string[]; correct: number; reason: string }
+export type { Quiz } from "../shared/view";
 
 /** A topic, and the part of the chat it came from. Without consent there is no `conversation`. */
 export interface Subject { topic: string; conversation?: string }
@@ -139,7 +140,9 @@ export async function topicQuiz(client: Sarvam, language: Language, topic: strin
   if (!quiz) throw new Error("No verified quiz");
   const lines = await localized(client, language, [quiz.question, quiz.reason, ...quiz.options]);
   const [question, reason, ...options] = lines.map((line) => line.text) as [string, string, ...string[]];
-  return { ...quiz, question, reason, options };
+  const shown = readLocalizedQuiz({ ...quiz, question, reason, options });
+  if (!shown) throw new Error("Unusable localized quiz");
+  return shown;
 }
 
 function readQuiz(draft: any): Quiz | undefined {

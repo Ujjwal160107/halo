@@ -2,7 +2,7 @@ import type { Finding, FixResult, Lesson, Line } from "../core/concept";
 import { EXERCISES, type ExerciseId, type Simulation } from "../core/exercises";
 import { reworded, type ShownWords } from "../core/live";
 import { advance, type Progress } from "../core/progress";
-import { dueRecall, recalled } from "../core/recall";
+import { recalled } from "../core/recall";
 import { sampleFinding } from "../core/recall-samples";
 import { callsAfterFix, checkFix, lessonFor, titleOf } from "../core/registry";
 import type { SavedLesson } from "../core/saved-lesson";
@@ -11,6 +11,7 @@ import type { Conditions, LiveLessons, Prepared } from "./live-lessons";
 import { Dictation, type Microphone } from "./dictation";
 import { builtIn, failureOf, type Context, type Mentor } from "./mentor";
 import { failureNotice, NOTICES, noticeOf, sarvamNotice, unheardNotice, type Notice } from "./phrases";
+import { Reviews, type TopicStore } from "./reviews";
 import { WaitingLessons, type LessonStore } from "./waiting-lessons";
 
 /** What the session needs from the outside world. The VS Code side implements this. */
@@ -25,7 +26,7 @@ export interface Host extends Microphone {
   verifyPractice?(finding: Finding, source: string): { exercise: ExerciseId; result: Promise<Simulation> } | undefined;
 }
 
-export interface Store extends LessonStore {
+export interface Store extends LessonStore, TopicStore {
   saveProgress(progress: Progress): void;
 }
 
@@ -58,6 +59,7 @@ interface Active {
 
 /** Owns the current lesson and decides what happens next. No VS Code, no HTTP. */
 export class Session {
+  readonly reviews: Reviews;
   private readonly queue: WaitingLessons;
   private active?: Active;
   private agent: AgentStatus = "off";
@@ -79,6 +81,7 @@ export class Session {
     private readonly lessons: Pick<LiveLessons, "saved" | "prepare" | "ahead" | "retry" | "drop">,
     private readonly now: () => Date = () => new Date(),
   ) {
+    this.reviews = new Reviews(store, now);
     this.queue = new WaitingLessons(store);
     this.dictation = new Dictation(host, {
       changed: (activity) => this.setActivity(activity),
@@ -302,8 +305,9 @@ export class Session {
   /** The learner accepted the recall on offer. */
   startRecall(): void {
     if (this.active) return;
-    const due = dueRecall(this.store.progress(), this.now());
-    if (due) this.start(sampleFinding(due), true);
+    const code = this.reviews.start(this.store.progress());
+    if (!code) return this.render();
+    this.start(sampleFinding(code), true);
     this.changed();
   }
 
@@ -447,13 +451,10 @@ export class Session {
       waiting: Math.max(0, this.queue.size - (this.active && this.queue.get(this.active.finding.id) ? 1 : 0)),
       notice: this.notice?.text,
       noticeAboutKey: this.notice?.aboutKey,
-      progress: Object.values(progress).map(({ title, status }) => ({ title, status })),
+      ...this.reviews.view(progress, !!this.active),
     };
     const { active } = this;
-    if (!active) {
-      const due = dueRecall(progress, this.now());
-      return due ? { ...state, recall: { title: progress[due]!.title } } : state;
-    }
+    if (!active) return state;
     const { lesson } = this.context(active);
     const { challenge } = lesson;
     const messages: Partial<Record<ChallengeStatus, string>> = {

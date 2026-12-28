@@ -36,7 +36,7 @@ describe("what a screen reader is told", () => {
     const quiet = studying({ replies: [] });
     const waiting = studying({ replies: [], pending: "question" });
     const replied = studying({ replies: [{ question: "Why?", answer: "Memory is fast." }] });
-    const quiz = { question: "What if it expires?", options: ["Fetch it", "Nothing"], correct: 0, reason: "It is gone." };
+    const quiz = { quizId: "expiry", question: "What if it expires?", options: ["Fetch it", "Nothing"], correct: 0, reason: "It is gone." };
     expect(newsIn(quiet, waiting)).toBe("Thinking…");
     expect(newsIn(waiting, replied)).toBe("Memory is fast.");
     expect(newsIn(replied, studying({ ...studyOf(replied), loadingVoice: 0 }))).toBe("");

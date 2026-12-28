@@ -121,6 +121,12 @@ it("writes and checks in English, then speaks Hindi and spells it for Hinglish",
   expect(spokenParts(line.speech)).toHaveLength(4);
 });
 
+it("rejects options that became identical in translation", async () => {
+  const { client, chat } = setup();
+  chat.mockResolvedValueOnce("[1] क्या दिखेगा?\n[2] Copy अभी वहीं है।\n[3] पुराना menu\n[4] पुराना menu");
+  await expect(topicQuiz(client, "hindi", "Caching", "A copy.", quiz)).rejects.toThrow("Unusable localized quiz");
+});
+
 it("keeps the answer key when the quiz is put into Hindi", async () => {
   const { client, chat } = setup();
   chat.mockResolvedValueOnce("[1] क्या दिखेगा?\n[2] Copy अभी वहीं है।\n[3] पुराना menu\n[4] नया menu");

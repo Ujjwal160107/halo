@@ -229,6 +229,12 @@ export const SCENARIOS: Record<string, PreviewState> = {
   "no recording": { ...base, recordingSupported: false, chat: undefined, lesson },
   explaining: { ...base, chat: { ...ready, topic: "Redis", stage: "reading" } },
   "explaining, second draft": { ...base, chat: { ...ready, topic: "Redis", stage: "rewriting" } },
+  "offline recall": { ...base, hasKey: false, chat: ready, topicRecall: {
+    title: "Redis", language: "english", quiz: {
+      quizId: "offline-demo", question: "What happens when a cached value expires?",
+      options: ["The app must fetch it again", "It refreshes itself"], correct: 0, reason: "The copy is no longer available.",
+    },
+  } },
   answer: { ...base, chat: { ...ready, topic: "Redis", answer: ANSWERS.english } },
   "long answer": { ...base, chat: { ...ready, topic: "Redis", answer: Array(5).fill(ANSWERS.english).join("\n\n") } },
   "error: key": failed("key"),

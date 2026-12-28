@@ -14,6 +14,7 @@ import { detect } from "../core/registry";
 import type { SavedLesson } from "../core/saved-lesson";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
+import { confirmForgetTopics } from "./forget-topics";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
 import { Access } from "./access";
@@ -111,6 +112,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   /** VS Code can return an older value for a moment after a save, so the newest is kept until that settles. */
   let unsettled: Progress | undefined;
   const store: Store & WordStore = {
+    topics: () => context.workspaceState.get("learnedTopics"),
+    saveTopics: (topics) => context.workspaceState.update("learnedTopics", topics),
     progress: () => unsettled ?? context.globalState.get<Progress>("progress", {}),
     saveProgress: (progress) => {
       unsettled = progress;
@@ -341,6 +344,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           if (topic && chat?.status === "ready" && chat.selected === topic.id && chat.answer === topic.line.text) startStudy(topic);
         }
         return;
+      case "pickQuiz":
+        await session.reviews.pick(message, study);
+        return session.render();
       case "quizTopic":
       case "askTopic":
       case "hearTopic":
@@ -502,6 +508,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.openRaceExample", () => openExample("stock.ts")),
     command("halo.learnFromCodex", () => openChats("codex")),
     command("halo.learnFromChat", () => openChats("claude")),
+    command("halo.forgetChatTopics", async () => {
+      if (!await confirmForgetTopics(session.language)) return;
+      await session.reviews.forget();
+      session.render();
+    }),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
       const enabled = await consent.ask(access.ready, true);

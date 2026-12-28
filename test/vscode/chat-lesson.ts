@@ -24,7 +24,12 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       return say(JSON.stringify([{ topic, quote: topic === "Caching" ? "cache the menu for ten minutes" : "backoff with jitter after a failure" }]));
     }
     const numbered = messages[1]!.content.match(/^\[\d+\]/gm);
+    if (numbered && messages[1]!.content.includes(QUIZ.question)) {
+      return say("[1] क्या दिखेगा?\n[2] पुरानी copy है।\n[3] Old menu\n[4] New menu");
+    }
     if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है।`).join("\n"));
+    const menu = messages[1]!.content.match(/<text>((?:Old|New) menu)<\/text>/);
+    if (menu) return say(menu[1]!);
     if (model !== "glm5.3") return say("Roman");
     return say(messages[0]!.content.includes("Return only JSON") ? JSON.stringify(LESSON) : "The copy goes, and the next request makes a new one.");
   };
@@ -86,6 +91,30 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     assert.equal(chat()!.study!.replies.length, 1, JSON.stringify(chat()!.study!.problem));
     await halo.send({ type: "quizTopic", ...target });
     assert.equal(chat()!.study!.quiz?.correct, 0, JSON.stringify(chat()!.study!.problem));
+    const quizId = chat()!.study!.quiz!.quizId!;
+    assert.ok(quizId);
+    const beforeQuiz = halo.state()!.progress;
+    const pick = (index: number) => halo.send({ type: "pickQuiz", quizId, index });
+    await Promise.all([pick(1), pick(0)]);
+    assert.deepEqual(halo.state()!.progress, [...beforeQuiz, { title: "Caching", status: "met" }]);
+    assert.deepEqual(chat()!.study!.quiz!.picked, { index: 1, right: false });
+    assert.equal(chat()!.answer, answer);
+    const warning = window.showWarningMessage;
+    try {
+      window.showWarningMessage = async () => undefined;
+      await vscode.commands.executeCommand("halo.forgetChatTopics");
+      assert.equal(halo.state()!.progress.at(-1)?.title, "Caching");
+      window.showWarningMessage = async (_: string, options: { modal: boolean }, yes: string) => {
+        assert.equal(options.modal, true);
+        return yes;
+      };
+      await vscode.commands.executeCommand("halo.forgetChatTopics");
+      await pick(0);
+      assert.deepEqual(halo.state()!.progress, beforeQuiz);
+      assert.equal(chat()!.answer, answer);
+    } finally {
+      window.showWarningMessage = warning;
+    }
     await halo.send({ type: "hearTopic", ...target, index: 1 });
     assert.equal(chat()!.study!.problem, undefined);
 

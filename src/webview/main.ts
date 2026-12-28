@@ -5,7 +5,8 @@ import { exampleButtons } from "./examples";
 import { createFocusKeeper, find, type FocusName } from "./focus";
 import { createPicture } from "./picture";
 import { keyNote } from "./key-note";
-import { LANGUAGES, stringsFor } from "./strings";
+import { createQuiz } from "./quiz";
+import { LANGUAGES, STRINGS, stringsFor } from "./strings";
 import { createTopicList } from "./topic-list";
 import { createVoiceBar } from "./voice-bar";
 import "./style.css";
@@ -25,6 +26,7 @@ const noticeKey = h("button", { class: "link", "data-focus": "notice-key", oncli
 const notice = h("div", { class: "notice" }, noticeText, noticeKey);
 const voice = createVoiceBar(post, keepReplyInView, (name) => focus.moveTo(name));
 const announcer = createAnnouncer();
+const recallQuiz = createQuiz("recall", post, announcer.say);
 const topics = createTopicList(post, announcer.say);
 const picture = createPicture(announcer.say);
 const focus = createFocusKeeper(nextControl);
@@ -59,10 +61,20 @@ function render(before: ViewState | undefined): void {
   focus.redraw(lesson?.id, () => {
     top.replaceChildren(...renderTop());
     main.replaceChildren(...(lesson ? renderLesson(lesson) : renderEmpty()));
+    const recall = state.topicRecall;
+    const extra = lesson ? [] : renderLearned();
+    if (recall) {
+      const { title, language, quiz } = recall;
+      const strings = STRINGS[language];
+      const section = h("section", { class: "topic-study topic-recall", lang: LANGUAGES[language].tag },
+        h("h2", {}, strings.recallOffer(title)), h("div", {}, ...recallQuiz(quiz, strings.topics)));
+      if (lesson || !state.chat) main.append(section);
+      else extra.unshift(section);
+    }
     renderNotice();
     // There is nothing to answer while the question is still being written.
     voice.update(lesson?.preparing ? { ...state, lesson: undefined } : state);
-    topics.update({ ...state, extra: lesson ? [] : renderLearned() });
+    topics.update({ ...state, extra });
   });
   announcer.update(state);
 
@@ -84,6 +96,7 @@ function nextControl(name: FocusName, sameLesson: boolean): HTMLElement | undefi
   // "Skip" on a new lesson is not the button they pressed on the last one.
   if (control && (sameLesson || name !== "next")) return control;
   if (state.lesson && OPENS_A_LESSON.includes(name)) return voice.field();
+  if (name === "recall" && state.topicRecall) return find("recall-option-0");
   if (name === "chat-quiz") return find("chat-option-0") ?? topics.nearest();
   if (name === "chat-mic") return find("chat-question") ?? topics.nearest();
   if (name.startsWith("chat-")) return topics.nearest();

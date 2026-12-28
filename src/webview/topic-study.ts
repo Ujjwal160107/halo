@@ -1,6 +1,7 @@
 import { isKeyProblem, type ChatView, type TopicStudyView } from "../shared/view";
 import { h, haloSays, learnerSays } from "./dom";
 import type { TopicControl } from "./focus";
+import { createQuiz } from "./quiz";
 import { createMic } from "./mic";
 import type { Strings } from "./strings";
 import { studyProblem, type TopicAction } from "./topic-state";
@@ -49,8 +50,7 @@ function createStudy(target: Target, send: Send, say: Say) {
   let study: TopicStudyView = { replies: [] };
   let drawn = "";
   let canSpeak = false;
-  /** The option they picked, and the question they last sent. The host knows neither. */
-  let picked: number | undefined;
+  const choices = createQuiz("chat", send, say);
   let sent = "";
 
   /** The microphone never stays on out of sight. */
@@ -127,25 +127,7 @@ function createStudy(target: Target, send: Send, say: Say) {
       start.setAttribute("aria-disabled", String(busy));
       return [start];
     }
-    const { question, options, correct, reason } = study.quiz;
-    const feedback = h("p");
-    const verdict = haloSays(feedback);
-    verdict.hidden = true;
-    const pick = (choice: number) => {
-      picked = choice;
-      feedback.textContent = `${choice === correct ? topics.correct : `${topics.incorrect} “${options[correct]}”.`} ${reason}`;
-      verdict.hidden = false;
-      buttons.forEach((option, i) => option.setAttribute("aria-pressed", String(i === choice)));
-    };
-    const buttons = options.map((option, i) =>
-      button(`option-${i}`, option, () => {
-        pick(i);
-        verdict.scrollIntoView({ block: "nearest" });
-        say(feedback.textContent!);
-      }),
-    );
-    if (picked !== undefined) pick(picked);
-    return [haloSays(h("b", {}, question)), ...buttons, verdict];
+    return choices(study.quiz, topics);
   }
 
   function renderNotice(strings: Strings): void {

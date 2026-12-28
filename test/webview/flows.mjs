@@ -22,6 +22,54 @@ const listen = (page) =>
 const said = async (page) => (await sleep(30), page.run(() => window.said));
 
 export const FLOWS = {
+  async "accepting a topic recall moves to the first choice"(page, check) {
+    await page.open({ scenario: "ready" });
+    await page.run(() => preview.show({ recall: { title: "Redis" } }));
+    await focus(page, "[data-focus=recall]");
+    await page.run(() => preview.show({ recall: undefined, topicRecall: preview.scenarios["offline recall"].topicRecall }));
+    check("first choice receives focus", await focused(page) === "recall-option-0");
+  },
+
+  async "offline recall keeps both drafts and uses the saved language"(page, check) {
+    await page.open({ scenario: "answer", width: 240 });
+    await page.run(() => {
+      const quiz = { quizId: "review", question: "Cache?", options: ["Yes", "No"], correct: 0, reason: "TTL." };
+      preview.show({ lesson: preview.scenarios.lesson.lesson });
+      const field = document.querySelector("[data-focus=chat-question]");
+      field.value = "unfinished question";
+      document.querySelector("[data-focus=answer]").value = "lesson draft";
+      field.focus();
+      preview.show({ topicRecall: { language: "hindi", title: "Redis", quiz }, hasKey: false });
+    });
+    check("keeps focus in the open explanation", await focused(page) === "chat-question");
+    await focus(page, "[data-focus=recall-option-0]");
+    await page.press("Enter");
+    check("immediate Hindi feedback", await shows(page, ".topic-recall", "बिल्कुल सही। TTL."));
+    await page.run(() => preview.show({ language: "hinglish" }));
+    check("keeps choice focus", await focused(page) === "recall-option-0");
+    await click(page, "[data-focus=recall-option-1]");
+    check("only one offline pick", await page.run(() => {
+      const picks = preview.log.filter(message => message.type === "pickQuiz");
+      return picks.length === 1 && picks[0].quizId === "review" && picks[0].index === 0;
+    }));
+    check("both drafts remain", await page.run(() =>
+      document.querySelector("[data-focus=chat-question]").value === "unfinished question" &&
+      document.querySelector("[data-focus=answer]").value === "lesson draft"));
+    await page.run(() => {
+      const { topicRecall } = preview.state();
+      preview.show({ lesson: undefined, topicRecall: { ...topicRecall, language: "hinglish",
+        quiz: { ...topicRecall.quiz, quizId: "next", picked: { index: 1, right: false } } } });
+    });
+    check("host restores a different answer beside topics", await shows(page, ".topics .topic-recall", "Sahi jawab hai"));
+    await page.run(() => {
+      const { topicRecall } = preview.state();
+      preview.show({ chat: undefined, topicRecall: { ...topicRecall, language: "english",
+        quiz: { ...topicRecall.quiz, quizId: "third", picked: undefined } } });
+    });
+    await click(page, "[data-focus=recall-option-0]");
+    check("fresh recall works without chat", await shows(page, "main .topic-recall", "Correct. TTL."));
+  },
+
   async "topic study keeps the draft when only chat metadata changes"(page, check) {
     await page.open({ scenario: "answer" });
     check("field, draft and focus survive the update", await page.run(() => {
@@ -50,7 +98,11 @@ export const FLOWS = {
     await click(page, "[data-focus=chat-option-1]");
     check("explains wrong option", await shows(page, ".topic-study", "The correct answer is"));
     await click(page, "[data-focus=chat-option-0]");
-    check("explains right option", await shows(page, ".topic-study", "Correct. Expiry"));
+    check("keeps the first verdict", await shows(page, ".topic-study", "The correct answer is"));
+    check("sends just the first choice", await page.run(() => {
+      const picks = preview.log.filter(message => message.type === "pickQuiz");
+      return picks.length === 1 && picks[0].quizId === "study-demo" && picks[0].index === 1;
+    }));
     await click(page, "[data-focus=chat-hear-0]");
     check("reads explanation", await speaking(page, true));
     await click(page, ".speaking button");
@@ -890,7 +942,7 @@ export const FLOWS = {
       !!document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === "half a question"));
     await page.run(() => {
       const { chat } = preview.state();
-      preview.show({ chat: { ...chat, answer: "Another explanation." } });
+      preview.show({ chat: { ...chat, answer: "Another explanation.", study: undefined } });
     });
     check("a new explanation keeps neither", await page.run(() =>
       !document.querySelector(".topic-study [aria-pressed=true]") && document.querySelector("[data-focus=chat-question]").value === ""));
@@ -959,7 +1011,7 @@ export const FLOWS = {
     check("an explanation", (await said(".topic-result .topic-answer")).includes("Redis"));
     await page.run(() => preview.show({ chat: { ...preview.scenarios.answer.chat, study: {
       replies: [{ question: "When should I not cache?", answer: "When it must be fresh." }],
-      quiz: { question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone." },
+      quiz: { quizId: "expiry", question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone." },
     } } }));
     check("a follow-up answer", (await said(".topic-study .topic-answer")).includes("must be fresh"));
     check("the learner's question", await shows(page, ".topic-study .you .bubble", "When should I not cache?"));
@@ -980,7 +1032,7 @@ export const FLOWS = {
     for (const height of [600, 900]) {
       await page.open({ scenario: "answer", height });
       await page.run(() => preview.show({ chat: { ...preview.scenarios.answer.chat, study: { replies: [], quiz: {
-        question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone.",
+        quizId: "expiry", question: "What if it expires?", options: ["It is loaded again", "It stays", "It crashes"], correct: 0, reason: "It is gone.",
       } } } }));
       await page.run(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       await page.run(() => document.querySelector("[data-focus=chat-option-1]").click());

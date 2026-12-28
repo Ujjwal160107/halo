@@ -102,6 +102,17 @@ function receive(message: Message): void {
       return answers.cancel ? undefined : show({ lesson: { ...SCENARIOS.lesson!.lesson!, asked: true } });
     case "recall":
       return show({ lesson: { ...recalling, asked: true }, recall: undefined });
+    case "pickQuiz": {
+      const { chat, topicRecall } = state;
+      const study = chat?.status === "ready" ? chat.study : undefined;
+      const { quizId, index } = message;
+      const quiz = topicRecall?.quiz.quizId === quizId ? topicRecall.quiz : study?.quiz;
+      if (!quiz || quiz.quizId !== quizId || quiz.picked) return;
+      const answered = { ...quiz, picked: { index, right: index === quiz.correct } };
+      if (topicRecall?.quiz === quiz) return show({ topicRecall: { ...topicRecall, quiz: answered } });
+      if (chat?.status === "ready" && study) return show({ chat: { ...chat, study: { ...study, quiz: answered } } });
+      return;
+    }
     case "askTopic":
     case "quizTopic": {
       const chat = state.chat;
@@ -111,6 +122,7 @@ function receive(message: Message): void {
         question: message.text, answer: "A shorter TTL reduces the stale window but adds more reads.",
       }] } } });
       return show({ chat: { ...chat, study: { ...study, quiz: {
+        quizId: "study-demo",
         question: "What if a cached value expires?", options: ["The app must fetch it", "It refreshes itself"],
         correct: 0, reason: "Expiry removes access to the cached copy.",
       } } } });
