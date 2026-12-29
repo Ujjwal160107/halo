@@ -1,0 +1,47 @@
+{
+  "hinglish": {
+    "question": "Agar main dheere type karun toh?",
+    "lesson": "Tum bahut fast type karte ho aur search har letter ke liye ek request bhejti hai, isliye results flicker karte hain aur tum server par load dalte ho. Debouncing act karne se pehle ek pause ka wait karta hai. Har keystroke timer ko restart karta hai, aur sirf tab search run hoti hai jab timer aakhirkar khatam ho jata hai.\n\nHar keystroke par timer reset karo aur delay 300 ms ke aaspaas rakho, jo shant mehsoos karne ke liye kaafi lamba ho, lekin instant mehsoos hone ke liye kaafi chhota ho.",
+    "reply": "Phir bhi search waise hi fire ho sakti hai, kyunki debouncing sirf pause ka wait karta hai, poora word khatam hone ka nahi. Agar tum beech word mein 300 ms ke liye typing rok dete ho, toh timer khatam ho jata hai aur search run ho jati hai. Yeh aamtaur par theek hai; agar yeh tumhe pareshan karta hai, toh tumhe minimum length ya kisi alag technique jaisi extra cheez ki zaroorat padegi.",
+    "quiz": {
+      "question": "User 300 ms debounce ke saath jaldi se teen letters type karta hai. Kitni searches run hongi?",
+      "options": [
+        "Teen, har letter ke liye ek",
+        "Ek, aakhri pause ke baad",
+        "Typing ke har 300 ms par ek"
+      ],
+      "correct": 1,
+      "reason": "Har keystroke timer ko reset karta hai, isliye sirf aakhri letter ke baad ka pause ek single search trigger karta hai."
+    }
+  },
+  "hindi": {
+    "question": "अगर मैं धीरे type करूँ तो?",
+    "lesson": "तुम बहुत fast टाइप करते हो और search हर letter के लिए एक request भेजती है, इसलिए results flicker करते हैं और तुम server पर load डालते हो। Debouncing act करने से पहले एक pause का wait करता है। हर keystroke timer को restart करता है, और सिर्फ तब search run होती है जब timer आखिरकार खत्म हो जाता है।\n\nहर keystroke पर timer reset करो और delay 300 ms के आसपास रखो, जो शांत महसूस करने के लिए काफी लंबा हो, लेकिन instant महसूस होने के लिए काफी छोटा हो।",
+    "reply": "फिर भी search वैसे ही fire हो सकती है, क्योंकि debouncing सिर्फ pause का wait करता है, पूरा word खत्म होने का नहीं। अगर तुम बीच word में 300 ms के लिए typing रोक देते हो, तो timer खत्म हो जाता है और search run हो जाती है। यह आमतौर पर ठीक है; अगर यह तुम्हें परेशान करता है, तो तुम्हें minimum length या किसी अलग technique जैसी extra चीज़ की ज़रूरत पड़ेगी।",
+    "quiz": {
+      "question": "User 300 ms debounce के साथ जल्दी से तीन letters टाइप करता है। कितनी searches run होंगी?",
+      "options": [
+        "तीन, हर letter के लिए एक",
+        "एक, आखिरी pause के बाद",
+        "typing के हर 300 ms पर एक"
+      ],
+      "correct": 1,
+      "reason": "हर keystroke timer को reset करता है, इसलिए सिर्फ आखिरी letter के बाद का pause एक single search trigger करता है।"
+    }
+  },
+  "english": {
+    "question": "What if I type slowly?",
+    "lesson": "You type fast and the search fires a request for every letter, so the results flicker and you hammer the server. Debouncing waits for a pause before acting. Each keystroke restarts a timer, and only when the timer finally runs out does the search run.\n\nReset the timer on every keystroke and pick a delay around 300 ms, long enough to feel calm, short enough to feel instant.",
+    "reply": "Then the search can fire anyway, because debouncing only waits for a pause, not for a finished word. If you stop typing for 300 ms mid-word, the timer runs out and the search runs. That is usually fine; if it bothers you, you would need something extra like a minimum length or a different technique.",
+    "quiz": {
+      "question": "The user types three letters quickly with 300 ms debounce. How many searches run?",
+      "options": [
+        "Three, one per letter",
+        "One, after the last pause",
+        "One per 300 ms of typing"
+      ],
+      "correct": 1,
+      "reason": "Each keystroke resets the timer, so only the pause after the last letter triggers a single search."
+    }
+  }
+}

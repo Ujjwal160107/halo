@@ -11,6 +11,8 @@ Sarvam Year-End Hackathon.
 
 ![Halo in VS Code explaining an N+1 query](docs/screenshot.png)
 
+**[Try a recorded lesson in your browser](https://ujjwal160107.github.io/halo/)**, with Halo's voice and no install or key.
+
 ## Start in your own project
 
 1. Download the `.vsix` from [Releases](https://github.com/Ujjwal160107/halo/releases) and install it: **Extensions → … → Install from VSIX**.
@@ -171,6 +173,7 @@ The simulator needs Node's TypeScript stripping, which VS Code has from version 
 |---|---|
 | `npm run check` | Types, unit tests and build |
 | `npm run test:vscode` | Runs Halo inside a real VS Code |
+| `npm run test:site` | Plays the recorded lesson on the browser page in `site/`. `node scripts/site.mjs` builds it |
 | `npm run build && CALL_LIMIT=40 node --env-file=.env dist/topic-check.js english` | [Writes chat lessons live](docs/release/live-topics.md) from made-up chats. Uses Sarvam credits |
 | `npm run smoke` | Uses Sarvam credits and requires `SARVAM_API_KEY` |
 | `npm run evaluate -- --held-out` | [Checks grading](docs/release/grading.md) using Sarvam credits and `SARVAM_API_KEY` |
