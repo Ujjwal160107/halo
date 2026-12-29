@@ -65,10 +65,11 @@ it("ends a timed-out request and lets the learner retry", async () => {
   client = undefined;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "key" }));
-  const chat = vi.fn().mockResolvedValueOnce(" ").mockResolvedValueOnce(" ").mockResolvedValueOnce(lessonReply("An explanation"));
+  const chat = vi.fn().mockResolvedValue(" ");
   client = { chat, write: chat, choose: async () => ({ choice: "right", confidence: 1 }) } as unknown as Sarvam;
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ error: "rejected" }));
+  chat.mockResolvedValue(lessonReply("An explanation"));
   await ask();
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ answer: lessonShown("An explanation"), error: undefined }));
 });
@@ -97,11 +98,11 @@ it("uses AI alone, reuses discovery and keeps the lesson open while the chat mov
   expect(choose.mock.calls[0]![0].conversation).toBe(samples.get("codex/2"));
   await picker.refresh(true, undefined, undefined, true);
   expect(latest().answer).toContain("menu");
-  expect(chat).toHaveBeenCalledTimes(2);
+  expect(chat).toHaveBeenCalledTimes(3);
   samples.set("codex/2", "JWT for receipts");
   chat.mockResolvedValueOnce('["JWT"]');
   await picker.refresh(true, undefined, undefined, true);
-  expect(chat).toHaveBeenCalledTimes(3);
+  expect(chat).toHaveBeenCalledTimes(4);
   expect(latest().answer).toContain("menu");
   expect(latest().chats[0].labels).toEqual(["Redis", "JWT"]);
   expect(JSON.stringify(chat.mock.calls)).not.toContain("carts");
@@ -160,7 +161,7 @@ it("drops a grounded answer when consent is disabled even if the local label is 
   picker.resetDiscovery();
   await picker.refresh(true);
   expect(latest().answer).toBeUndefined();
-  expect(chat).toHaveBeenCalledTimes(2);
+  expect(chat).toHaveBeenCalledTimes(3);
 });
 
 it("reports the discovery failure until an explicit retry succeeds", async () => {
@@ -362,7 +363,7 @@ it("preserves pending work and the mounted study across refreshes with only meta
   await picker.refresh(true);
   expect(latest().answer).toBe(lessonShown("Cache the menu."));
   expect(latest().chats[0].modified).toBe(3);
-  expect(chat).toHaveBeenCalledTimes(2);
+  expect(chat).toHaveBeenCalledTimes(3);
   samples.set("codex/2", "Redis for something different");
   await picker.refresh(true);
   expect(latest().answer).toBe(lessonShown("Cache the menu."));

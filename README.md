@@ -84,7 +84,7 @@ The hooks report session start, file edits and turn completion. Codex lessons us
 
 After you add a key, Halo asks once per trusted local workspace whether to send short, redacted pieces of the selected chat to Sarvam. If you already have a key, it asks when you open the sidebar. Choosing **No** or closing the dialog keeps local keywords and general explanations. Halo remembers earlier choices too. Use **Halo: Enable Dynamic Topics** or **Halo: Disable Dynamic Topics** to change your choice.
 
-With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic for an explanation, a worked example and a tradeoff. Ask your own follow-up below the explanation or choose **Quick quiz** for two choices and feedback. **Listen** reads the explanation or a reply aloud and replays it after you stop. Turn off automatic speech in the header to read quietly. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
+With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic and Halo explains it like a mentor would: what happens in your case, the idea behind it and one tip, in about half a minute. Ask your own follow-up below the explanation or choose **Quick quiz** for two choices and feedback. **Listen** reads the explanation or a reply aloud and replays it after you stop. Turn off automatic speech in the header to read quietly. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
 
 For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
 
@@ -174,6 +174,7 @@ The simulator needs Node's TypeScript stripping, which VS Code has from version 
 | `npm run check` | Types, unit tests and build |
 | `npm run test:vscode` | Runs Halo inside a real VS Code |
 | `npm run test:site` | Plays the recorded lesson on the browser page in `site/`. `node scripts/site.mjs` builds it |
+| `npm run build && CALL_LIMIT=40 node --env-file=.env dist/topic-check.js english` | [Writes chat lessons live](docs/release/live-topics.md) from made-up chats. Uses Sarvam credits |
 | `npm run smoke` | Uses Sarvam credits and requires `SARVAM_API_KEY` |
 | `npm run evaluate -- --held-out` | [Checks grading](docs/release/grading.md) using Sarvam credits and `SARVAM_API_KEY` |
 

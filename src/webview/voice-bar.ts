@@ -20,7 +20,15 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   let activity: Activity = "idle";
   let lessonId: string | undefined;
   /** The clip being heard, then those that follow it. */
-  let clips: { part: number; sound: HTMLAudioElement }[] = [];
+  let clips: { part: number; audio: string }[] = [];
+  /**
+   * VS Code lets a sound start only within seconds of a click, and a lesson takes longer than that to write.
+   * A player that was loaded during a click may play at any later time, so all clips share this one.
+   */
+  const player = new Audio();
+  document.addEventListener("click", () => player.load(), { once: true, capture: true });
+  /** Ends what the player reports about the clip before. */
+  let listening = new AbortController();
   /** From the first clip to the end of the last, with any wait in between. */
   let talking = false;
   /** The topic voice they belong to, if any. */
@@ -83,33 +91,35 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
     talking = true;
     voice = from;
     moreToCome = more;
-    // Created before its turn, so there is no gap while it loads.
-    if (audio) clips.push({ part, sound: new Audio(`data:audio/wav;base64,${audio}`) });
+    if (audio) clips.push({ part, audio });
     if (clips.length === 0) stop();
     else if (audio && clips.length === 1) start(clips[0]!);
   }
 
   function start(clip: (typeof clips)[number]): void {
-    const { part, sound } = clip;
-    const isCurrent = () => clips[0] === clip;
+    const { part, audio } = clip;
+    listening.abort();
+    listening = new AbortController();
+    const { signal } = listening;
+    const on = (event: string, then: () => void, once = false) => player.addEventListener(event, then, { signal, once });
     const failed = () => {
-      if (!isCurrent()) return;
+      if (signal.aborted) return;
       end();
       playbackError.textContent = errorMessage;
       playbackError.hidden = false;
     };
-    sound.addEventListener("playing", () => isCurrent() && show(true));
-    sound.addEventListener("playing", () => isCurrent() && moreToCome && voice !== undefined && send({ type: "clipPlaying", voice, part }), { once: true });
+    on("playing", () => show(true));
+    on("playing", () => moreToCome && voice !== undefined && send({ type: "clipPlaying", voice, part }), true);
     // A clip that ends is paused first.
-    sound.addEventListener("pause", () => isCurrent() && !sound.ended && show(false));
-    sound.addEventListener("error", failed);
-    sound.addEventListener("ended", () => {
-      if (!isCurrent()) return;
+    on("pause", () => !player.ended && show(false));
+    on("error", failed);
+    on("ended", () => {
       clips.shift();
       if (clips[0]) start(clips[0]);
       else if (!moreToCome) stop();
     });
-    void sound.play().catch(failed);
+    player.src = `data:audio/wav;base64,${audio}`;
+    void player.play().catch(failed);
   }
 
   function show(on: boolean): void {
@@ -128,12 +138,12 @@ export function createVoiceBar(send: (message: FromView) => void, resize: (chang
   }
 
   function stop(): void {
-    const [clip] = clips;
+    listening.abort();
     clips = [];
     talking = moreToCome = false;
     playbackError.hidden = true;
     show(false);
-    clip?.sound.pause();
+    player.pause();
   }
 
   return { elements: [playbackError, speaking, dock, followUpKey], update, showLevel: mic.showLevel, play, stop, field };

@@ -27,7 +27,7 @@ try {
   await page.until(() => !!document.querySelector(".topic"));
   await click("chat-topic-0");
   check("the steps show first", await page.until(() => !!document.querySelector(".topic-stage")?.textContent));
-  check("the lesson arrives", await page.until(() => document.querySelector(".topic-result .topic-answer")?.textContent.startsWith("Debouncing ka matlab")));
+  check("the lesson arrives", await page.until(() => document.querySelector(".topic-result .topic-answer")?.textContent.startsWith("Tum bahut fast")));
   check("the lesson is spoken", await speaking());
   check("the recorded question is ready to send", (await field()) === "Agar main dheere type karun toh?");
 
@@ -46,7 +46,7 @@ try {
   await click("chat-option-1");
   check("the quiz says it was right", await page.until(() => document.querySelector(".topic-study").textContent.includes("Bilkul sahi")));
 
-  for (const [language, start] of [["english", "Debouncing means"], ["hindi", "Debouncing का मतलब"]]) {
+  for (const [language, start] of [["english", "You type fast"], ["hindi", "तुम बहुत fast"]]) {
     await page.run((value) => {
       const select = document.querySelector('[data-focus="language"]');
       select.value = value;

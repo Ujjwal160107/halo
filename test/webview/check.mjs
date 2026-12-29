@@ -3,7 +3,7 @@
  * Add words to run only the checks whose name contains one of them: `npm run test:webview -- "short panel" focus`.
  */
 import { startPreview } from "../../scripts/preview.mjs";
-import { launch } from "./browser.mjs";
+import { launch, sleep } from "./browser.mjs";
 import { FLOWS } from "./flows.mjs";
 import { findLayoutProblems, findShortPanelProblems } from "./layout.mjs";
 
@@ -15,6 +15,28 @@ const check = (group) => (what, ok) => {
   if (ok) passed++;
   else failures.push(`${group}: ${what}`);
 };
+
+/** VS Code only starts a sound within seconds of a click, unless the player was loaded during one. */
+async function checkLateVoice(url) {
+  const strict = await launch(url, { sound: "user-gesture-required" });
+  try {
+    const page = await strict.newPage();
+    await page.open();
+    const speaks = async () => {
+      await page.run(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "play", audio: preview.tone(1) } })));
+      await page.until(() => !document.querySelector(".speaking").hidden || !document.querySelector("p.notice[role=alert]").hidden);
+      return page.run(() => !document.querySelector(".speaking").hidden);
+    };
+    check("late voice")("the browser blocks sound before any click", !(await speaks()));
+    await page.run(() => document.querySelector(".topic").focus());
+    await page.press("Enter");
+    // The browser forgets a click after five seconds.
+    await sleep(5500);
+    check("late voice")("a voice that comes long after the click still plays", await speaks());
+  } finally {
+    await strict.close();
+  }
+}
 
 const preview = await startPreview();
 const browser = await launch(preview.url);
@@ -61,11 +83,12 @@ try {
   }
 
   const queue = jobs.values();
-  await Promise.all(
-    pages.map(async (page) => {
+  await Promise.all([
+    ...(only.length && !only.includes("late voice") ? [] : [checkLateVoice(preview.url)]),
+    ...pages.map(async (page) => {
       for (const job of queue) await job(page);
     }),
-  );
+  ]);
   for (const page of pages) for (const error of page.errors) failures.push(`Error in the page: ${error}`);
 } finally {
   await browser.close();

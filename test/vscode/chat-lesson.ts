@@ -10,8 +10,8 @@ import { until } from "./until";
 
 const QUIZ = { question: "An edit skips the cache. What do readers see?", options: ["The old menu", "The new menu"], correct: 0, reason: "The copy is old." };
 const LESSON = {
-  what: "A cache keeps a copy.", why: "Reading it each time is slow.", how: "The first request makes the copy. The rest read it.",
-  practice: "Remove the copy after an edit.", tradeoff: "A copy can be old.", quiz: QUIZ,
+  hook: "Reading the menu each time is slow.", idea: "A cache keeps a copy. The first request makes it and the rest read it.",
+  tip: "Remove the copy after an edit.", quiz: QUIZ,
 };
 
 /** The whole path a learner takes from a saved Claude chat, with only Sarvam's side of the network replaced. */
@@ -68,7 +68,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     const target = { id: chat()!.selected, topic: "Caching" };
     await halo.send({ type: "explainTopic", ...target });
     const answer = await until("the lesson", () => chat()?.answer);
-    assert.equal(answer.split("\n\n").length, 4);
+    assert.equal(answer.split("\n\n").length, 2);
     await until("the lesson to be read aloud", () => service.calls.some((c) => c.path === "/text-to-speech"));
     assert.match(service.calls.find((c) => c.path === "/text-to-speech")!.body, /यह cache की copy है/, "Bulbul reads Devanagari");
     const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
@@ -82,7 +82,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       const voice = playing + 1;
       // In place of the panel, which reports each clip it plays.
       for (let part = 0; part < playing; part++) await halo.send({ type: "clipPlaying", voice, part });
-      assert.equal(speechCalls(), Math.min(playing + 1, 4), "the next paragraph, and no more after the last");
+      assert.equal(speechCalls(), Math.min(playing + 1, 2), "the next paragraph, and no more after the last");
     }
 
     // Claude carries on while the learner is reading.
@@ -122,7 +122,7 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     await halo.send({ type: "hearTopic", ...target, index: 1 });
     assert.equal(chat()!.study!.problem, undefined);
 
-    service.fail("/v2/chat/completions", 400, 1);
+    service.fail("/v2/chat/completions", 400, 2);
     await halo.send({ type: "askTopic", ...target, text: "What could go wrong?" });
     assert.deepEqual(chat()!.study!.problem, { kind: "question", reason: "rejected" });
     const paid = speechCalls();
