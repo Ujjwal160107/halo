@@ -1,0 +1,47 @@
+{
+  "hinglish": {
+    "question": "Agar main dheere type karun toh?",
+    "lesson": "Debouncing ka matlab hai ki kaam shuru karne se pehle thodi der tak events ka aana rukne ka intezaar karna. Yahan, tum lookup ko tab tak delay karte ho jab tak user lagbhag 300 milliseconds ke liye typing rok na de. Iske bina, har keystroke par ek lookup trigger hota hai, isliye jab user abhi bhi typing kar raha hota hai tab tum bahut saari bekar requests bhej dete ho, aur results ulte kram mein bhi aa sakte hain.\n\nSearch box har change par ek handler call karta hai. Handler mein, sabse pehle clearTimeout se koi bhi timer clear karo jo pehle se chal raha ho. Phir setTimeout se ek naya timer lagao jo 300 ms ke baad lookup call kare. Agar user un 300 ms ke andar phir se type karta hai, toh purana timer clear hokar replace ho jata hai, isliye purana lookup kabhi nahi hota. Sirf jab typing rukti hai tab aakhri timer bachta hai aur ek baar lookup fire karta hai.\n\nBest practice: anubhavi engineers debounce logic ko ek chhote helper mein rakhte hain aur kaam kitna bhaari hai uske hisaab se delay chunte hain, search ke liye aksar 250 se 500 ms.\n\nTrade-off: Results hamesha delay ke hisab se peeche rehte hain, isliye aise kaam ke liye debouncing ka istemal mat karo jo turant mehsoos hona chahiye, jaise keydown navigation ya menu band karna.",
+    "reply": "Debouncing phir har pause ke baad ek lookup chalata hai, sirf akhir mein ek baar nahi. Yeh shanti ka intezar karta hai, sare typing ke khatam hone ka nahi. 300 ms delay ke saath example: tum \"ca\" type karte ho, 400 ms rukte ho, phir \"t\" type karte ho. 400 ms ke pause mein koi naya keystroke timer ko reset nahi karta, isliye timer fire hota hai aur \"ca\" search karta hai. Phir \"t\" ek naya timer shuru karta hai jo 300 ms ki aur shanti ke baad \"cat\" search karta hai. Isliye ek slow typist ek ke bajay do lookups trigger kar sakta hai. Yeh intended behavior hai: keystrokes se kam requests, lekin typing sach mein rukne tak kabhi zero nahi. Agar typing bahut slow hai, toh extra lookups kam karne ke liye 500 ms jaisa lamba delay socho.",
+    "quiz": {
+      "question": "Ek user yahan bataye gaye debounced search ka istemal karke, har keystroke ke beech 300 ms se kam samay mein paanch characters jaldi se type karta hai. Kitne lookups run honge?",
+      "options": [
+        "Paanch lookups, har keystroke par ek",
+        "Ek lookup, user ke typing rokne ke baad",
+        "Koi lookups nahi, kyunki har timer clear ho jata hai"
+      ],
+      "correct": 1,
+      "reason": "Har naya keystroke pichle timer ko clear kar deta hai, isliye sirf aakhri timer bachta hai aur typing rukne ke baad ek single lookup fire karta hai."
+    }
+  },
+  "hindi": {
+    "question": "अगर मैं धीरे type करूँ तो?",
+    "lesson": "Debouncing का मतलब है कि काम शुरू करने से पहले थोड़ी देर तक events का आना रुकने का इंतज़ार करना। यहाँ, तुम lookup को तब तक delay करते हो जब तक user लगभग 300 milliseconds के लिए typing रोक न दे। इसके बिना, हर keystroke पर एक lookup trigger होता है, इसलिए जब user अभी भी typing कर रहा होता है तब तुम बहुत सारी बेकार requests भेज देते हो, और results उल्टे क्रम में भी आ सकते हैं।\n\nSearch box हर change पर एक handler call करता है। Handler में, सबसे पहले clearTimeout से कोई भी timer clear करो जो पहले से चल रहा हो। फिर setTimeout से एक नया timer लगाओ जो 300 ms के बाद lookup call करे। अगर user उन 300 ms के अंदर फिर से type करता है, तो पुराना timer clear होकर replace हो जाता है, इसलिए पुराना lookup कभी नहीं होता। सिर्फ जब typing रुकती है तब आखिरी timer बचता है और एक बार lookup fire करता है।\n\nBest practice: अनुभवी engineers debounce logic को एक छोटे helper में रखते हैं और काम कितना भारी है उसके हिसाब से delay चुनते हैं, search के लिए अक्सर 250 से 500 ms।\n\nTrade-off: Results हमेशा delay के हिसाब से पीछे रहते हैं, इसलिए ऐसे काम के लिए debouncing का इस्तेमाल मत करो जो तुरंत महसूस होना चाहिए, जैसे keydown navigation या menu बंद करना।",
+    "reply": "Debouncing फिर हर pause के बाद एक lookup चलाता है, सिर्फ आखिर में एक बार नहीं। यह शांति का इंतज़ार करता है, सारे typing के खत्म होने का नहीं। 300 ms delay के साथ example: तुम \"ca\" type करते हो, 400 ms रुकते हो, फिर \"t\" type करते हो। 400 ms के pause में कोई नया keystroke timer को reset नहीं करता, इसलिए timer fire होता है और \"ca\" search करता है। फिर \"t\" एक नया timer शुरू करता है जो 300 ms की और शांति के बाद \"cat\" search करता है। इसलिए एक slow typist एक के बजाय दो lookups trigger कर सकता है। यह intended behavior है: keystrokes से कम requests, लेकिन typing सच में रुकने तक कभी zero नहीं। अगर typing बहुत slow है, तो extra lookups कम करने के लिए 500 ms जैसा लंबा delay सोचो।",
+    "quiz": {
+      "question": "एक user यहाँ बताए गए debounced search का इस्तेमाल करके, हर keystroke के बीच 300 ms से कम समय में पाँच characters जल्दी से type करता है। कितने lookups run होंगे?",
+      "options": [
+        "पाँच lookups, हर keystroke पर एक",
+        "एक lookup, user के typing रोकने के बाद",
+        "कोई lookups नहीं, क्योंकि हर timer clear हो जाता है"
+      ],
+      "correct": 1,
+      "reason": "हर नया keystroke पिछले timer को clear कर देता है, इसलिए सिर्फ आखिरी timer बचता है और typing रुकने के बाद एक single lookup fire करता है।"
+    }
+  },
+  "english": {
+    "question": "What if I type slowly?",
+    "lesson": "Debouncing means waiting until events stop coming for a short time before doing the work. Here, you delay the lookup until the user pauses typing for about 300 milliseconds. Without it, every keystroke fires a lookup, so you send many wasteful requests while the user is still typing, and results may arrive out of order.\n\nThe search box calls a handler on each change. In the handler, first clear any timer that is already running with clearTimeout. Then set a new timer with setTimeout that calls the lookup after 300 ms. If the user types again inside those 300 ms, the old timer is cleared and replaced, so the old lookup never happens. Only when typing stops does the last timer survive and fire the lookup once.\n\nBest practice: Experienced engineers keep the debounce logic in one small helper and pick the delay based on how heavy the work is, often 250 to 500 ms for search.\n\nTrade-off: Results always lag by the delay, so do not use debouncing for work that must feel instant, like keydown navigation or closing a menu.",
+    "reply": "Debouncing then runs a lookup after each pause, not only once at the end. It waits for silence, not for the end of all typing. Example with a 300 ms delay: you type \"ca\", pause 400 ms, then type \"t\". During the 400 ms pause no new keystroke resets the timer, so the timer fires and searches for \"ca\". Then \"t\" starts a fresh timer that searches \"cat\" after 300 ms more silence. So a slow typist may trigger two lookups instead of one. That is the intended behavior: fewer requests than keystrokes, but never zero until typing truly stops. If typing is very slow, consider a longer delay, like 500 ms, to reduce extra lookups.",
+    "quiz": {
+      "question": "A user types five characters quickly, with less than 300 ms between each keystroke, using the debounced search described here. How many lookups run?",
+      "options": [
+        "Five lookups, one per keystroke",
+        "One lookup, after the user stops typing",
+        "No lookups, because every timer gets cleared"
+      ],
+      "correct": 1,
+      "reason": "Each new keystroke clears the previous timer, so only the last timer survives and fires a single lookup after typing stops."
+    }
+  }
+}

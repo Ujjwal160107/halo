@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo: your AI writes the code, Halo teaches you what it wrote</title>
+<meta name="description" content="A live teacher inside VS Code. Halo picks up concepts from your Claude Code or Codex chat and explains them out loud in Hinglish, Hindi or English.">
+<meta property="og:title" content="Halo: a live teacher inside VS Code">
+<meta property="og:description" content="Try a real lesson in your browser. No install, no key.">
+<link rel="icon" href="mascot.png">
+<link rel="stylesheet" href="page.css">
+
+<main>
+  <div class="intro">
+    <h1>Your AI writes the code.<br>Halo teaches you what it wrote.</h1>
+    <p>Halo sits in VS Code next to Claude Code or Codex. When your chat brings up a concept, Halo explains it out loud in Hinglish, Hindi or English, using the example from your own chat.</p>
+    <p class="actions">
+      <a class="primary" href="https://github.com/Ujjwal160107/halo/releases">Get Halo for VS Code</a>
+      <a href="https://github.com/Ujjwal160107/halo">See the code</a>
+    </p>
+  </div>
+
+  <section class="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">Try a lesson here</h2>
+    <p>Turn your sound on. You need no install and no key.</p>
+    <div class="editor">
+      <div class="chat" aria-label="Example chat with Claude Code">
+        <p class="who">You</p>
+        <p>Each keystroke in search triggers another lookup.</p>
+        <p class="who">Claude Code</p>
+        <p>Reset a timer on each keystroke and only search after 300 ms of silence.</p>
+        <p class="aside">It works. But do you know why?</p>
+        <ol>
+          <li>Pick <strong>Debouncing</strong> and let Halo explain it.</li>
+          <li>Scroll down and send the question that is already typed.</li>
+          <li>Take the quick quiz.</li>
+          <li>Change the language at the top and listen again.</li>
+        </ol>
+      </div>
+      <iframe src="sidebar.html" title="Halo's sidebar with a recorded lesson" allow="autoplay"></iframe>
+    </div>
+    <p class="note">This is Halo's real sidebar playing a recorded lesson. Sarvam's models wrote, checked, translated and spoke it for this example chat. The waiting time is shortened. In VS Code, lessons come from your own chat and you can ask anything, by voice or by typing.</p>
+  </section>
+
+  <section>
+    <h2>Use it on your own chats</h2>
+    <ol>
+      <li>Download the <code>.vsix</code> file from <a href="https://github.com/Ujjwal160107/halo/releases">Releases</a>. In VS Code, open Extensions, then the “…” menu, and choose <strong>Install from VSIX</strong>.</li>
+      <li>Run <strong>Halo: Add Sarvam API Key</strong> from the command palette. VS Code keeps the key in its secret storage.</li>
+      <li>Open a project where you use Claude Code or Codex, click the Halo icon and connect your agent.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Built with Sarvam</h2>
+    <dl>
+      <dt>Bulbul v4 Flash</dt><dd>Halo's voice</dd>
+      <dt>Saaras v4</dt><dd>Understands spoken questions that mix Hindi and English</dd>
+      <dt>GLM 5.3 on Token Factory</dt><dd>Writes the lesson, the quiz and the answers</dd>
+      <dt>Prism</dt><dd>Checks each one before you see it</dd>
+      <dt>Sarvam 105B</dt><dd>Finds the topics and puts lessons into spoken Hindi</dd>
+      <dt>Transliterate</dt><dd>Spells Hindi in Roman letters for Hinglish readers</dd>
+    </dl>
+  </section>
+</main>
+<footer>Made by team Doublepacketmaggi for the Sarvam Year-End Hackathon. AI-written lessons can be wrong.</footer>

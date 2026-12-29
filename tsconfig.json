@@ -3,7 +3,7 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node", "vscode"],
     "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true,
-    "skipLibCheck": true, "noEmit": true, "isolatedModules": true
+    "skipLibCheck": true, "noEmit": true, "isolatedModules": true, "resolveJsonModule": true
   },
-  "include": ["src", "server", "test", "scripts/*.ts"]
+  "include": ["src", "server", "site", "test", "scripts/*.ts"]
 }
