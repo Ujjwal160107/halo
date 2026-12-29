@@ -4,7 +4,7 @@ import { exampleButtons } from "./examples";
 import type { TopicControl } from "./focus";
 import { keyNote } from "./key-note";
 import { stringsFor, type Strings } from "./strings";
-import { SOURCES, chatName, chatTime, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
+import { SOURCES, chatName, chatTime, requestKey, screenFor, type ChatState, type ChatSummary, type Request, type Screen, type TopicAction } from "./topic-state";
 import { canRecord } from "./mic";
 import { createStudyControls } from "./topic-study";
 
@@ -34,6 +34,8 @@ export interface TopicView {
 export interface TopicList {
   element: HTMLElement;
   update(view: TopicView): void;
+  /** Names the step a topic is at, and leaves everything else as it is. */
+  showStage(request: Request): void;
   showLevel(level: number): void;
   /** Where to go on once a control in here is gone, for example "Try again" once a retry starts. */
   nearest(): HTMLElement | undefined;
@@ -90,7 +92,10 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     if (lessonJustAsked) open = false;
     else if (lessonJustOpened) open = reading;
     study.update(chat, strings, canRecord(view) && view.activity === "idle");
-    if (!screen) return;
+    if (!screen) {
+      foot.replaceChildren();
+      return;
+    }
 
     const topics = screen.kind === "topics" ? screen : undefined;
     const request = topics?.request;
@@ -101,7 +106,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     setText(status, message);
     showOpen();
 
-    const resultKey = JSON.stringify([topics?.chat.id, request]);
+    const resultKey = `${topics?.chat.id} ${requestKey(request)}`;
     const resultChanged = resultKey !== shownResult;
     shownResult = resultKey;
     if (languageChanged && !resultChanged && request?.status === "answered") {
@@ -109,12 +114,16 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
       result.lastElementChild!.textContent = strings.topics.generated;
     } else if (resultChanged || languageChanged) {
       result.replaceChildren(...(request ? renderResult(request) : []));
-    }
+    } else if (request) showStage(request);
 
     // Folding above a lesson changes what scrolls, and leaves less room. Keep the line they were reading, or start at the top.
     if (layoutChanged && reading && !body.hidden) scroller.scrollTop += resultOffset(scroller) - Math.min(readingAt, 8);
     else scroller.scrollTop = scrollTop;
     if (resultChanged && result.hasChildNodes() && !body.hidden) result.scrollIntoView({ block: "nearest" });
+  }
+
+  function showStage(request: Request): void {
+    if (request.status === "waiting") setText(result.querySelector<HTMLElement>(".topic-stage")!, stageText(request));
   }
 
   /** How far below the top of what scrolls the explanation starts. */
@@ -157,7 +166,7 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     );
   }
 
-  function renderTopics({ chat, chats, match, finding, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
+  function renderTopics({ chat, chats, match, finding, fresh, request }: Extract<Screen, { kind: "topics" }>): HTMLElement[] {
     const waiting = request?.status === "waiting";
     const mostRecent = match === "recent" || match === "unmatched" || match === "disconnected";
     const why = mostRecent ? `${strings.topics.match[match]}, ${chatTime(chat.modified)}` : strings.topics.match[match];
@@ -190,6 +199,8 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
               },
               picked && icon("check"),
               label,
+              // Read out as part of the button's name.
+              fresh.includes(label) && h("span", { class: "topic-new" }, ` ${strings.topics.fresh}`),
             ),
           );
         }),
@@ -236,10 +247,12 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     send(view.hasKey ? { type: "explainTopic", id, topic } : { type: "addKey" });
   }
 
+  const stageText = ({ stage }: Extract<Request, { status: "waiting" }>) => (stage ? strings.topics.stages[stage] : "");
+
   function renderResult(request: Request): HTMLElement[] {
     switch (request.status) {
       case "waiting":
-        return [haloSays(h("p", { class: "label" }, strings.topics.explaining(request.topic)))];
+        return [haloSays(h("p", { class: "label" }, strings.topics.explaining(request.topic)), h("p", { class: "label topic-stage" }, stageText(request)))];
       case "answered":
         return [haloSays(h("h2", {}, request.topic), h("p", { class: "topic-answer" }, request.answer)), h("p", { class: "label" }, strings.topics.generated)];
       case "failed":
@@ -289,5 +302,5 @@ export function createTopicList(send: (action: TopicAction) => void, say: (text:
     ];
   }
 
-  return { element, update, showLevel: study.showLevel, nearest };
+  return { element, update, showStage, showLevel: study.showLevel, nearest };
 }

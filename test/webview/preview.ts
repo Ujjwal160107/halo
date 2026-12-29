@@ -24,10 +24,10 @@ function show(change: Partial<PreviewState> = {}): void {
   window.dispatchEvent(new MessageEvent("message", { data: { type: "state", state } }));
 }
 
-/** Two seconds of a quiet tone, standing in for Bulbul. */
-function tone(): string {
+/** A quiet tone, standing in for Bulbul. */
+function tone(seconds = 2): string {
   const rate = 8000;
-  const samples = rate * 2;
+  const samples = rate * seconds;
   const wav = new DataView(new ArrayBuffer(44 + samples));
   const text = (at: number, value: string) => [...value].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
   text(0, "RIFF");
@@ -102,6 +102,17 @@ function receive(message: Message): void {
       return answers.cancel ? undefined : show({ lesson: { ...SCENARIOS.lesson!.lesson!, asked: true } });
     case "recall":
       return show({ lesson: { ...recalling, asked: true }, recall: undefined });
+    case "pickQuiz": {
+      const { chat, topicRecall } = state;
+      const study = chat?.status === "ready" ? chat.study : undefined;
+      const { quizId, index } = message;
+      const quiz = topicRecall?.quiz.quizId === quizId ? topicRecall.quiz : study?.quiz;
+      if (!quiz || quiz.quizId !== quizId || quiz.picked) return;
+      const answered = { ...quiz, picked: { index, right: index === quiz.correct } };
+      if (topicRecall?.quiz === quiz) return show({ topicRecall: { ...topicRecall, quiz: answered } });
+      if (chat?.status === "ready" && study) return show({ chat: { ...chat, study: { ...study, quiz: answered } } });
+      return;
+    }
     case "askTopic":
     case "quizTopic": {
       const chat = state.chat;
@@ -111,6 +122,7 @@ function receive(message: Message): void {
         question: message.text, answer: "A shorter TTL reduces the stale window but adds more reads.",
       }] } } });
       return show({ chat: { ...chat, study: { ...study, quiz: {
+        quizId: "study-demo",
         question: "What if a cached value expires?", options: ["The app must fetch it", "It refreshes itself"],
         correct: 0, reason: "Expiry removes access to the cached copy.",
       } } } });
@@ -162,7 +174,7 @@ function receive(message: Message): void {
       post({ type: "stop" });
       return show({ chat: { ...unasked(), selected: message.id, match: "chosen" } });
     case "explainTopic": {
-      const asked = { ...unasked(), topic: message.topic };
+      const asked = { ...unasked(), topic: message.topic, stage: "reading" as const };
       show({ chat: asked });
       // Like the host, drop the answer if the learner has moved on.
       setTimeout(() => state.chat === asked && show({ chat: { ...asked, answer: ANSWERS[state.language] } }), 900);
@@ -170,7 +182,7 @@ function receive(message: Message): void {
   }
 }
 
-Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, state: () => state, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
+Object.assign(window, { acquireVsCodeApi: () => ({ postMessage: receive }), preview: { log, show, tone, state: () => state, answers, scenarios: SCENARIOS, lessons: Object.keys(LESSONS) } });
 
 const bar = document.getElementById("controls")!;
 const control = (name: string, values: string[], fallback: string) => {

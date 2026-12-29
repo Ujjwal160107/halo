@@ -1,11 +1,13 @@
+import { randomUUID } from "node:crypto";
 import type { Line } from "../core/concept";
 import { SarvamError } from "../sarvam/client";
 import { redact } from "../core/redact";
-import type { Language, TopicStudyView } from "../shared/view";
+import type { Clip, Language, TopicStudyView } from "../shared/view";
 import { Dictation, type Microphone } from "./dictation";
 import { failureOf, locale, type Sarvam } from "./mentor";
 import { unheardNotice } from "./phrases";
 import { answerQuestion, topicQuiz, type Exchange, type TopicLesson } from "./topic-teacher";
+import { TopicVoice } from "./topic-voice";
 
 export interface TopicContext extends TopicLesson {
   id: string;
@@ -23,8 +25,7 @@ export class TopicStudy {
   private lines: Line[];
   /** What was said so far, in the English it was checked in. */
   private recent: Exchange[] = [];
-  private clip = 0;
-  private last?: { index: number; audio: string };
+  private readonly voice: TopicVoice;
   private readonly dictation: Dictation;
 
   constructor(
@@ -32,11 +33,12 @@ export class TopicStudy {
     private client: (allowed: () => boolean) => Sarvam | undefined,
     private current: () => boolean,
     private publish: () => void,
-    private play: (audio: string) => void,
+    play: (clip: Clip) => void,
     private auto: () => boolean,
     microphone: Microphone,
   ) {
     this.lines = [context.line];
+    this.voice = new TopicVoice(async (text, allowed) => this.client(allowed)?.speak(text, locale(context.language)), current, play);
     this.dictation = new Dictation(microphone, {
       changed: (activity) => {
         this.view.mic = activity === "idle" ? undefined : activity;
@@ -63,7 +65,7 @@ export class TopicStudy {
   }
 
   async request(question?: string) {
-    if (this.view.pending || this.view.mic || !this.current()) return;
+    if (this.view.pending || this.view.mic || !this.current() || (question === undefined && this.view.quiz)) return;
     const { topic, conversation, language, explanation, quiz } = this.context;
     const client = this.client(this.current);
     const kind = question === undefined ? "quiz" : "question";
@@ -75,7 +77,8 @@ export class TopicStudy {
     try {
       if (!client) { this.view.problem = { kind, reason: "key" }; return; }
       if (question === undefined) {
-        this.view.quiz = await topicQuiz(client, language, topic, explanation, quiz, this.current);
+        const checked = await topicQuiz(client, language, topic, explanation, quiz, this.current);
+        this.view.quiz = { ...checked, quizId: randomUUID() };
       } else {
         const text = questionIn(question);
         if (!text) return;
@@ -119,33 +122,44 @@ export class TopicStudy {
     if (!this.current()) this.closeMic();
   }
 
+  /** Ends the voice. What was not fetched yet never will be. */
   stop() {
-    this.clip++;
+    this.voice.stop();
     if (this.view.loadingVoice !== undefined) {
       this.view.loadingVoice = undefined;
       this.publish();
     }
   }
 
+  /** Reads a line aloud from its start: 0 for the explanation, then the replies. */
   async listen(index: number) {
     const line = this.lines[index];
     if (!Number.isInteger(index) || !line || !this.current() || this.view.mic || this.view.loadingVoice === index) return;
-    const clip = ++this.clip;
-    const wanted = () => this.current() && this.clip === clip;
+    this.stop();
     this.view.loadingVoice = index;
     this.view.problem = undefined;
     this.publish();
+    await this.follow(this.voice.read(line.speech));
+  }
+
+  /** The panel started a clip, which leaves time to fetch the one after it. */
+  clipPlaying(voice: number, part: number) {
+    return this.follow(this.voice.clipPlaying(voice, part));
+  }
+
+  /** The panel no longer plays this voice. */
+  voiceStopped(voice: number) {
+    if (this.voice.isReading(voice)) this.stop();
+  }
+
+  /** Shows how a clip went, unless nobody was waiting for it. */
+  private async follow(clip: Promise<boolean>) {
     try {
-      const audio = this.last?.index === index ? this.last.audio :
-        await this.client(wanted)?.speak(line.speech, locale(this.context.language));
-      if (!wanted()) return;
-      if (!audio) throw new Error("No audio");
-      this.last = { index, audio };
-      this.play(audio);
+      if (!await clip) return;
     } catch (error) {
-      if (wanted()) this.view.problem = { kind: "voice", reason: failureOf(error) };
-    } finally {
-      if (wanted()) this.stop();
+      this.view.problem = { kind: "voice", reason: failureOf(error) };
     }
+    this.view.loadingVoice = undefined;
+    this.publish();
   }
 }

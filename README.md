@@ -13,13 +13,21 @@ Sarvam Year-End Hackathon.
 
 ## Start in your own project
 
-1. Install the `.vsix`: **Extensions → … → Install from VSIX**.
+1. Download the `.vsix` from [Releases](https://github.com/Ujjwal160107/halo/releases) and install it: **Extensions → … → Install from VSIX**.
 2. Open a project where you use Claude Code or Codex, and click the Halo icon in the activity bar.
-3. Press **Connect Claude Code** or **Connect Codex**, read what is shared and agree.
-4. Chat with your agent as usual. Pick a topic when it appears, listen, ask a question, take the quiz.
+3. Run **Halo: Add Sarvam API Key** from the command palette. The voice and lessons from your chats need one.
+4. Press **Connect Claude Code** or **Connect Codex**, read what is shared and agree.
+5. Chat with your agent as usual. Pick a topic when it appears, listen, ask a question, take the quiz.
 
 A build with free access needs no key: requests go through [Halo's own server](server/README.md), which has a daily limit.
-Otherwise run **Halo: Add Sarvam API Key**.
+
+## How a chat lesson works
+
+1. **Notice.** Your agent mentions caching, a queue or a race condition. The topic appears in the sidebar, marked as new.
+2. **Listen.** Halo explains it with the example from your chat. It shows each step while it prepares, and starts speaking after the first paragraph is ready.
+3. **Ask.** Speak or type your own question.
+4. **Quiz.** One what-if question. Your first answer counts.
+5. **Remember.** The topic joins your progress, and Halo asks you again days later, without using your key.
 
 ## How a code lesson works
 
@@ -74,7 +82,7 @@ The hooks report session start, file edits and turn completion. Codex lessons us
 
 After you add a key, Halo asks once per trusted local workspace whether to send short, redacted pieces of the selected chat to Sarvam. If you already have a key, it asks when you open the sidebar. Choosing **No** or closing the dialog keeps local keywords and general explanations. Halo remembers earlier choices too. Use **Halo: Enable Dynamic Topics** or **Halo: Disable Dynamic Topics** to change your choice.
 
-With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic for an explanation, a worked example and a tradeoff. Ask your own follow-up below the explanation or choose **Quick quiz** for two choices and feedback. **Listen** reads the explanation or a reply aloud and replays it after you stop. Turn off automatic speech in the header to read quietly. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
+With **Yes**, Sarvam suggests up to three terms from the chat. If it finds none or the request fails, Halo uses local keywords. Pick a topic and Halo explains it like a mentor would: what happens in your case, the idea behind it and one tip, in about half a minute. Ask your own follow-up below the explanation or choose **Quick quiz** for two choices and feedback. **Listen** reads the explanation or a reply aloud and replays it after you stop. Turn off automatic speech in the header to read quietly. If filtering leaves no text, the explanation is general. Sarvam checks the answer against the excerpt, but it can still make mistakes. See the [live results](docs/release/live-topics.md).
 
 For panel development see the [frontend brief](docs/FRONTEND.md), [message contract](docs/CHAT-TOPICS.md) and [QA fixtures](docs/FRONTEND-QA.md).
 
@@ -136,6 +144,7 @@ For the seven built-in concepts, Halo finds the pattern locally and computes the
 - Free access starts only after you agree. It sends the same things as a key does, listed below, through Halo's own server to Sarvam. The server does not save or log them. It keeps how much each network address used that day, to hold the daily limit. Stop with **Halo: Stop Free Access**.
 - With a key, Halo sends Sarvam the function being discussed and your answers. In a workspace you have not trusted, it sends nothing until you answer or press a button. Secret filtering can miss sensitive content.
 - For general explanations, Halo sends topic names. With Dynamic Topics enabled and the sidebar visible, Halo also sends Sarvam up to 3,000 filtered characters from the last four messages of the selected chat for discovery, explanation, follow-ups and checking. Questions you type, the explanation and up to three recent exchanges can go to Sarvam for follow-ups. Quizzes use the explanation, and playback sends the text to speak. Choosing a quiz answer stays local. The selection can be automatic. Filtering can miss private text. New excerpts and explanations use API credits. Repeated scans reuse recent discovery results. If you turn it off, a request that is waiting to be tried again is not sent.
+- After your first pick, Halo keeps up to 100 recently answered chat topics locally in VS Code’s workspace state for this project. It saves the label, language, progress status, status and review dates, recall step, and the quiz you saw (question, options, correct option and reason). It saves no chat excerpt, transcript, explanation, file path, chat ID or chosen option with that progress. Recall works offline. Run **Halo: Forget Topics Learned from Chats** and confirm to delete these records while keeping your chats and code progress.
 - Connected code lessons can send the closing message and matched code to Sarvam. Halo adds three hooks to `.claude/settings.local.json` or `.codex/hooks.json` for the selected provider.
 - The microphone is on only while you are answering. Halo sends voice recordings to Sarvam for transcription and does not save them locally.
 - Your key is kept in VS Code's secret storage.
@@ -162,6 +171,7 @@ The simulator needs Node's TypeScript stripping, which VS Code has from version 
 |---|---|
 | `npm run check` | Types, unit tests and build |
 | `npm run test:vscode` | Runs Halo inside a real VS Code |
+| `npm run build && CALL_LIMIT=40 node --env-file=.env dist/topic-check.js english` | [Writes chat lessons live](docs/release/live-topics.md) from made-up chats. Uses Sarvam credits |
 | `npm run smoke` | Uses Sarvam credits and requires `SARVAM_API_KEY` |
 | `npm run evaluate -- --held-out` | [Checks grading](docs/release/grading.md) using Sarvam credits and `SARVAM_API_KEY` |
 

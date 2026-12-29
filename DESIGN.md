@@ -67,8 +67,9 @@ and code stay outside the bubbles.
 **Ticks.** One tick is one trip to the database. Never decorative. Ivory runs once, butter repeats. More than 200 are
 summarised in words, so a tick always equals exactly one trip.
 
-**Topic buttons.** Outlined, and they wrap. The picked topic turns butter and gains a tick mark, so colour is never the
-only cue. While Halo prepares an explanation the others dim but keep keyboard focus. With a lesson open, topics fold into
+**Topic buttons.** Outlined, and they wrap. One the newest messages brought says "New" after its name, in words and never in butter. The picked topic turns butter and gains a tick mark, so colour is never the
+only cue. While Halo prepares an explanation the others dim but keep keyboard focus. One line under it says which step
+is really running: reading, writing, checking, writing again, or putting it into Hindi or Hinglish. Screen readers hear only the start and the answer. With a lesson open, topics fold into
 one row above it. An explanation being read stays open when a lesson arrives by itself, at the same line.
 
 **Error path.** For a swallowed error: what fails, where the error is lost, and the line that runs anyway, in that order and
@@ -80,6 +81,11 @@ in the learner's own code. Only the line that loses the error is butter.
 
 **Steps.** Dekha, samjha, khud kiya. Each step reached gets a tick mark. No points, streaks or celebration.
 
+**Chat quizzes.** The first choice sticks. Show the reason in words and name the right answer after a miss.
+A first miss counts as met and brings the quiz back tomorrow. A first success counts as understood.
+The longest overdue question gets the recall offer. A chat quiz opens in its original language beside the
+current explanation, with the learner’s draft still in place.
+
 **Editor highlight.** The focus line gets the butter band. End-of-line notes such as "runs for every order" appear
 **only after** the learner answers, because they give the answer away.
 
@@ -87,7 +93,8 @@ in the learner's own code. Only the line that loses the error is butter.
 animation, and a clock counts towards the 28-second limit. "Voice by Sarvam" shows while Sarvam is hearing or speaking.
 A topic's question box has the same mic, only while an explanation is open, nothing is typed and no lesson is busy.
 Both say "Opening the mic…" until sound arrives, and close when the learner can no longer see them.
-While Halo talks, one row above the dock says so and can stop it; the text field stays usable.
+While Halo talks, one row above the dock says so and can stop it; the text field stays usable. A long explanation is spoken
+one paragraph at a time, so it starts sooner. The row stays from the first paragraph to the last.
 
 **Ways in.** The learner's own project comes first: **Connect Claude Code** is the one lit button when there are no topics, and **Open your project** when there is no folder. The examples are plain links, and free access leaves them out.
 Connect Claude Code and Connect Codex are equal links, only in a trusted project.

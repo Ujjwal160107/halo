@@ -1,4 +1,4 @@
-import { mechanism } from "./topic-keywords";
+import { mechanism, names } from "./topic-keywords";
 import type { Sarvam } from "./mentor";
 
 /** Commands to a model, not concepts. */
@@ -16,11 +16,10 @@ const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** A concept the chat never names needs the words that show it, copied from the chat. Without them it may be invented. */
 function grounded(label: string, quote: unknown, text: string): boolean {
-  const body = flat(text.replace(/^(Learner|Agent): /gm, ""));
-  const escaped = flat(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (new RegExp(`(?<![a-z0-9_])${escaped}(?![a-z0-9_])`).test(body)) return true;
+  if (names(label, text)) return true;
   if (typeof quote !== "string" || COMMAND.test(quote)) return false;
   const words = flat(quote);
+  const body = flat(text.replace(/^(Learner|Agent): /gm, ""));
   return words.split(" ").length >= 3 && words.split(" ").length <= 25 && body.includes(words);
 }
 

@@ -23,7 +23,7 @@ function findChrome() {
 }
 
 /** Starts Chrome with a throwaway profile. Nobody's real browser is touched. */
-export async function launch(url) {
+export async function launch(url, { sound = "no-user-gesture-required" } = {}) {
   const profile = await mkdtemp(join(tmpdir(), "halo-chrome-"));
   const chrome = spawn(findChrome(), [
     "--headless=new",
@@ -31,7 +31,7 @@ export async function launch(url) {
     `--user-data-dir=${profile}`,
     "--no-first-run",
     "--mute-audio",
-    "--autoplay-policy=no-user-gesture-required",
+    `--autoplay-policy=${sound}`,
     "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding",
   ]);

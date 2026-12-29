@@ -94,6 +94,11 @@
         "category": "Halo"
       },
       {
+        "command": "halo.forgetChatTopics",
+        "title": "Forget Topics Learned from Chats",
+        "category": "Halo"
+      },
+      {
         "command": "halo.disableDynamicTopics",
         "title": "Disable Dynamic Topics",
         "category": "Halo"

@@ -23,7 +23,7 @@ afterEach(() => {
   return server.close();
 });
 
-function setup({ key = true, speak = true, saved = {} as Progress, now = () => new Date() } = {}) {
+function setup({ key = true, speak = true, saved = {} as Progress, topics = [] as unknown, now = () => new Date() } = {}) {
   let state!: ViewState;
   let progress = saved;
   let finished: string[] = [];
@@ -39,6 +39,7 @@ function setup({ key = true, speak = true, saved = {} as Progress, now = () => n
   };
   let written: SavedLesson[] = [];
   const store: Store = {
+    topics: () => topics, saveTopics: async (value) => void (topics = structuredClone(value)),
     progress: () => progress,
     saveProgress: (p) => void (progress = p),
     finished: () => finished,
@@ -668,6 +669,46 @@ describe("recall", () => {
     let at = new Date(start);
     return { now: () => at, set: (next: string) => void (at = new Date(next)) };
   };
+
+  it("reloads the saved quiz in its own language and grades it offline only once", async () => {
+    const { now, set } = clock("2026-12-01T09:00:00Z");
+    const quiz = { question: "कौन सा menu?", options: ["पुराना", "नया"], correct: 0, reason: "Copy पुरानी है।" };
+    const at = now().toISOString();
+    const topics = [{ title: "Caching", language: "hindi", quiz, status: "met", at, recall: { at, step: 0 } }];
+    const t = setup({ key: false, saved, topics, now });
+    set("2026-12-06T09:00:00Z");
+    t.session.render();
+    expect(t.state.recall).toEqual({ title: "Caching" });
+    t.session.startRecall();
+    const shown = t.state.topicRecall!;
+    expect(shown).toMatchObject({ title: "Caching", language: "hindi", quiz });
+    expect(t.state.recall).toBeUndefined();
+    t.session.startRecall();
+    expect(t.state.topicRecall).toEqual(shown);
+    const pick = (index: number, quizId = shown.quiz.quizId!) => t.session.reviews.pick({ type: "pickQuiz", index, quizId });
+    await pick(1, "stale");
+    for (const index of [-1, 0.5, 2]) await pick(index);
+    expect(t.store.topics()).toEqual(topics);
+    await Promise.all([pick(0), pick(1)]);
+    t.session.render();
+    expect(t.state.topicRecall?.quiz.picked).toEqual({ index: 0, right: true });
+    expect(t.state.recall).toEqual({ title: "N+1 query" });
+    expect(t.store.topics()).toEqual([{ ...topics[0], status: "understood", at: now().toISOString(), recall: { at: now().toISOString(), step: 1 } }]);
+    const reload = setup({ key: false, topics: t.store.topics(), now });
+    reload.session.render();
+    expect(reload.state.progress).toEqual([{ title: "Caching", status: "understood" }]);
+    expect(reload.state.recall).toBeUndefined();
+    set("2026-12-09T09:00:00Z");
+    reload.session.startRecall();
+    expect(reload.state.topicRecall?.quiz).toMatchObject(quiz);
+    expect(reload.state.topicRecall?.quiz.quizId).not.toBe(shown.quiz.quizId);
+    await reload.session.reviews.forget();
+    await reload.session.reviews.pick({ type: "pickQuiz", quizId: reload.state.topicRecall!.quiz.quizId!, index: 0 });
+    reload.session.render();
+    expect(reload.store.topics()).toBeUndefined();
+    expect(reload.state.topicRecall).toBeUndefined();
+    expect(server.calls).toEqual([]);
+  });
 
   it("offers nothing until it is due", () => {
     const { now, set } = clock("2026-12-03T09:00:00Z");

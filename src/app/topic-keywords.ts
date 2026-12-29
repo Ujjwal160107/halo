@@ -36,6 +36,19 @@ export const topics: Record<string, string> = {
 // A leading dot means a file extension: "main.ts" does not make TypeScript the topic.
 export const patterns = Object.entries(topics).map(([label, pattern]) => ({ label, match: new RegExp(`(?<!\\.)\\b(?:${pattern})\\b`, "i") }));
 
+/** Whether an excerpt has these very words in it. */
+export function names(label: string, text: string): boolean {
+  const flat = (words: string) => words.toLowerCase().replace(/\s+/g, " ").trim();
+  const escaped = flat(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![a-z0-9_])${escaped}(?![a-z0-9_])`).test(flat(text.replace(/^(Learner|Agent): /gm, "")));
+}
+
+/** Whether an excerpt talks about a topic, by its name or by the words the catalogue knows it by. */
+export function mentions(label: string, text: string): boolean {
+  const known = patterns.find((topic) => topic.label.toLowerCase() === label.toLowerCase());
+  return names(label, text) || (!!known && (known.match.test(text) || mechanism(text) === known.label));
+}
+
 /** Named in almost every coding chat, so they say little about what this one is about. */
 const BROAD = new Set(["API design", "Database queries", "Testing", "TypeScript", "JavaScript", "Node.js", "Python", "Git", "UI design", "Language models", "Prompt design"]);
 

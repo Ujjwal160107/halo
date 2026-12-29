@@ -31,6 +31,7 @@ export function disk() {
   let finished: string[] = [], written: SavedLesson[] = [], words: SavedWords[] = [], progress: Progress = {};
   const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
   const store: Store & WordStore = {
+    topics: () => [], saveTopics: async () => {},
     progress: () => progress, saveProgress: (p) => void (progress = p),
     finished: () => finished, saveFinished: (f) => void (finished = f),
     written: () => written, saveWritten: (w) => void (written = copy(w)),

@@ -111,13 +111,26 @@ export interface ViewState {
   lesson?: LessonView;
   /** A concept learned some days ago that is ready for a recall question. Only while no lesson is open. */
   recall?: { title: string };
+  topicRecall?: { title: string; language: Language; quiz: QuizView };
   progress: { title: string; status: ConceptStatus }[];
+}
+
+/** One stretch of Halo's voice. A long text comes as several clips. */
+export interface Clip {
+  /** Left out when the clip that was promised could not be made. */
+  audio?: string;
+  /** Which reading of a topic it belongs to. A lesson's voice has none. The panel sends it back, so both sides can ignore what is out of date. */
+  voice?: number;
+  /** Its place in that reading. After the first, a clip waits for the one before it. Any other clip replaces what is playing. */
+  part?: number;
+  /** Another clip follows. The panel reports `clipPlaying`, and only then is that one paid for. */
+  more?: boolean;
 }
 
 export type ToView =
   | { type: "state"; state: ViewState }
   | { type: "level"; level: number }
-  | { type: "play"; audio: string }
+  | ({ type: "play" } & Clip)
   | { type: "stop" };
 
 export type FromView =
@@ -133,9 +146,14 @@ export type FromView =
       /** Start asking aloud, or stop and send what was said. */
       | { type: "micTopic" }
     ))
+  | { type: "pickQuiz"; quizId: string; index: number }
   | { type: "answer"; text: string }
   | { type: "mic" }
   | { type: "hear" }
+  /** A clip with `more` after it has started, so it is time to fetch the next. */
+  | { type: "clipPlaying"; voice: number; part: number }
+  /** The learner stopped the voice, or it could not be played. Nothing more should be fetched for it. */
+  | { type: "voiceStopped"; voice: number }
   /** Show the lesson's line in the editor. */
   | { type: "code" }
   | { type: "sandbox" }
@@ -183,14 +201,27 @@ export type ChatMatch = "terminal" | "title" | "last" | "recent" | "chosen" | "u
  * filtering, or how the request failed.
  */
 export type TopicFinding = "ai" | "checking" | "off" | "no-key" | "none" | "filtered" | SarvamFailure;
+/**
+ * What Halo is doing while a lesson is prepared. `reading` is a first draft written from the chat, `writing` one without it.
+ * `rewriting` means the draft before it was not good enough. English lessons are never `translating`.
+ */
+export type TopicStage = "reading" | "writing" | "checking" | "rewriting" | "translating";
 /** How much of a chat may go to Sarvam at once. The learner agrees to this number, so a change asks them again. */
 export const EXCERPT_LIMIT = 3000;
 
 type StudyRequest = "quiz" | "question";
 
+export interface Quiz { question: string; options: string[]; correct: number; reason: string }
+
+export interface QuizView extends Quiz {
+  /** Identifies this showing of the quiz, including across panel redraws. */
+  quizId: string;
+  picked?: { index: number; right: boolean };
+}
+
 export interface TopicStudyView {
   replies: { question: string; answer: string }[];
-  quiz?: { question: string; options: string[]; correct: number; reason: string };
+  quiz?: QuizView;
   pending?: StudyRequest;
   /** What the microphone is doing, while the learner asks aloud. */
   mic?: Extract<Activity, "opening" | "listening" | "transcribing">;
@@ -209,8 +240,12 @@ export type ChatView =
       match: ChatMatch;
       /** The host always sets it; only fixtures leave it out. */
       finding?: TopicFinding;
+      /** Labels of the selected chat that its newest messages brought, until the learner opens one of them. */
+      fresh?: string[];
       study?: TopicStudyView;
       topic?: string;
+      /** Only while the topic has no answer or error yet. */
+      stage?: TopicStage;
       answer?: string;
       error?: SarvamFailure;
     };

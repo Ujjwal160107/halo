@@ -61,7 +61,9 @@ function setup({ key = true } = {}) {
     openSandbox: async () => { throw new Error("there is no sandbox for these"); },
     record: async () => { throw new Error("not used"); },
   };
-  const store: Store = { progress: () => progress, saveProgress: (p) => void (progress = p), finished: () => finished, saveFinished: (f) => void (finished = f), written: () => written, saveWritten: (f) => void (written = f) };
+  const store: Store = {
+    topics: () => [], saveTopics: async () => {},
+    progress: () => progress, saveProgress: (p) => void (progress = p), finished: () => finished, saveFinished: (f) => void (finished = f), written: () => written, saveWritten: (f) => void (written = f) };
   const client = new SarvamClient({ apiKey: "k", baseUrl: server.url, retryDelayMs: 1 });
   const sarvam = () => (key ? client : undefined);
   const session = new Session(host, new Mentor(sarvam), store, { language: "english", speakReplies: false, hasKey: key, visible: true, trusted: true }, savedLessons);

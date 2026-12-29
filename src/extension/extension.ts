@@ -14,6 +14,7 @@ import { detect } from "../core/registry";
 import type { SavedLesson } from "../core/saved-lesson";
 import type { ChatSource, ChatView, FromView, ViewState } from "../shared/view";
 import { realpath } from "node:fs/promises";
+import { confirmForgetTopics } from "./forget-topics";
 import { LiveChats } from "./live-chats";
 import { TerminalSessions } from "./terminal";
 import { Access } from "./access";
@@ -111,6 +112,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
   /** VS Code can return an older value for a moment after a save, so the newest is kept until that settles. */
   let unsettled: Progress | undefined;
   const store: Store & WordStore = {
+    topics: () => context.workspaceState.get("learnedTopics"),
+    saveTopics: (topics) => context.workspaceState.update("learnedTopics", topics),
     progress: () => unsettled ?? context.globalState.get<Progress>("progress", {}),
     saveProgress: (progress) => {
       unsettled = progress;
@@ -166,10 +169,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     const auto = () => !!latest?.speakReplies && latest.activity === "idle";
     study = new TopicStudy(topic, (allowed) => access.client(allowed), current, () => {
       if (current() && chat) publishChat(chat);
-    }, audio => {
+    }, clip => {
       if (latest?.activity !== "idle") return;
       topicAudio = true;
-      panel.send({ type: "play", audio });
+      panel.send({ type: "play", ...clip });
     }, auto, host);
     if (chat) publishChat(chat);
     if (auto()) void study.listen(0);
@@ -341,6 +344,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           if (topic && chat?.status === "ready" && chat.selected === topic.id && chat.answer === topic.line.text) startStudy(topic);
         }
         return;
+      case "pickQuiz": {
+        const saved = session.reviews.pick(message, study);
+        session.render();
+        return saved.catch(topicsProblem);
+      }
       case "quizTopic":
       case "askTopic":
       case "hearTopic":
@@ -368,6 +376,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
           return study.listen(message.index);
         }
         return;
+      case "clipPlaying": return study?.clipPlaying(message.voice, message.part);
+      case "voiceStopped": return study?.voiceStopped(message.voice);
       case "answer": return session.submit(message.text);
       case "reveal": return session.reveal();
       case "hear":
@@ -382,7 +392,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
         return showCode();
       case "recall": return session.startRecall();
       case "language": return config.update("language", message.language, vscode.ConfigurationTarget.Global);
-      case "speakReplies": return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
+      case "speakReplies":
+        // Muting ends the voice at once. Saving the setting takes a moment.
+        session.configure({ speakReplies: message.on });
+        return config.update("speakReplies", message.on, vscode.ConfigurationTarget.Global);
       case "addKey": return access.free === "offered" ? startFree() : void vscode.commands.executeCommand("halo.setApiKey");
       case "openFolder": return void vscode.commands.executeCommand("vscode.openFolder");
       case "enableTopics": return void vscode.commands.executeCommand("halo.enableDynamicTopics");
@@ -500,6 +513,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
     command("halo.openRaceExample", () => openExample("stock.ts")),
     command("halo.learnFromCodex", () => openChats("codex")),
     command("halo.learnFromChat", () => openChats("claude")),
+    command("halo.forgetChatTopics", async () => {
+      if (!await confirmForgetTopics(session.language)) return;
+      await session.reviews.forget().then(() => session.render(), topicsProblem);
+    }),
     command("halo.enableDynamicTopics", async () => {
       if (!picker || !vscode.workspace.isTrusted) return void vscode.window.showInformationMessage("Open a trusted local project first.");
       const enabled = await consent.ask(access.ready, true);
@@ -634,6 +651,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<HaloAp
 
 const settingsProblem = (error: Error) =>
   void vscode.window.showErrorMessage(`Halo could not update the project hooks: ${error.message}`);
+
+const topicsProblem = (error: Error) =>
+  void vscode.window.showErrorMessage(`Halo could not update your saved topics: ${error.message}`);
 
 /** Findings are keyed by the full address, so two files with one name never mix. */
 const nameOf = (uri: vscode.Uri) => uri.toString();

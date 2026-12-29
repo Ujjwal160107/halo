@@ -10,13 +10,15 @@ import { until } from "./until";
 
 const QUIZ = { question: "An edit skips the cache. What do readers see?", options: ["The old menu", "The new menu"], correct: 0, reason: "The copy is old." };
 const LESSON = {
-  what: "A cache keeps a copy.", why: "Reading it each time is slow.", how: "The first request makes the copy. The rest read it.",
-  practice: "Remove the copy after an edit.", tradeoff: "A copy can be old.", quiz: QUIZ,
+  hook: "Reading the menu each time is slow.", idea: "A cache keeps a copy. The first request makes it and the rest read it.",
+  tip: "Remove the copy after an edit.", quiz: QUIZ,
 };
 
 /** The whole path a learner takes from a saved Claude chat, with only Sarvam's side of the network replaced. */
 export async function teachesFromChat(halo: HaloApi, root: string): Promise<void> {
   const service = await fakeSarvam();
+  /** No two sentences are the same, or one clip would do for both. */
+  let sentences = 0;
   const say = (content: string) => ({ choices: [{ message: { content } }] });
   service.replies["/v2/chat/completions"] = ({ model, messages }: { model: string; messages: { content: string }[] }) => {
     if (messages[0]!.content.includes("Name up to three")) {
@@ -24,7 +26,12 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
       return say(JSON.stringify([{ topic, quote: topic === "Caching" ? "cache the menu for ten minutes" : "backoff with jitter after a failure" }]));
     }
     const numbered = messages[1]!.content.match(/^\[\d+\]/gm);
-    if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है।`).join("\n"));
+    if (numbered && messages[1]!.content.includes(QUIZ.question)) {
+      return say("[1] क्या दिखेगा?\n[2] पुरानी copy है।\n[3] Old menu\n[4] New menu");
+    }
+    if (numbered) return say(numbered.map((n) => `${n} यह cache की copy है, ${"हाँ ".repeat(++sentences)}।`).join("\n"));
+    const menu = messages[1]!.content.match(/<text>((?:Old|New) menu)<\/text>/);
+    if (menu) return say(menu[1]!);
     if (model !== "glm5.3") return say("Roman");
     return say(messages[0]!.content.includes("Return only JSON") ? JSON.stringify(LESSON) : "The copy goes, and the next request makes a new one.");
   };
@@ -61,39 +68,82 @@ export async function teachesFromChat(halo: HaloApi, root: string): Promise<void
     const target = { id: chat()!.selected, topic: "Caching" };
     await halo.send({ type: "explainTopic", ...target });
     const answer = await until("the lesson", () => chat()?.answer);
-    assert.equal(answer.split("\n\n").length, 4);
+    assert.equal(answer.split("\n\n").length, 2);
     await until("the lesson to be read aloud", () => service.calls.some((c) => c.path === "/text-to-speech"));
     assert.match(service.calls.find((c) => c.path === "/text-to-speech")!.body, /यह cache की copy है/, "Bulbul reads Devanagari");
+    const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
+    // Nobody has clicked in this window, so the real panel may not play sound. It says so, and nothing more is paid for.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(speechCalls(), 1, "one paragraph");
+    const listen = (index: number) => halo.send({ type: "hearTopic", ...target, index });
+    for (let playing = 1; playing <= 4; playing++) {
+      await listen(0);
+      // Voices are numbered from 1, and the panel already refused the first.
+      const voice = playing + 1;
+      // In place of the panel, which reports each clip it plays.
+      for (let part = 0; part < playing; part++) await halo.send({ type: "clipPlaying", voice, part });
+      assert.equal(speechCalls(), Math.min(playing + 1, 2), "the next paragraph, and no more after the last");
+    }
 
     // Claude carries on while the learner is reading.
     await appendFile(log, row("user", "And when the bank is down?") + row("assistant", "Use backoff with jitter after a failure."));
     await until("the new topic beside the open lesson", () => labels().includes("Exponential backoff"));
     assert.equal(chat()!.answer, answer, "the lesson stays open");
+    assert.deepEqual(chat()!.fresh, ["Exponential backoff"]);
 
     await halo.send({ type: "askTopic", ...target, text: "What happens after ten minutes?" });
     assert.equal(chat()!.study!.replies.length, 1, JSON.stringify(chat()!.study!.problem));
     await halo.send({ type: "quizTopic", ...target });
     assert.equal(chat()!.study!.quiz?.correct, 0, JSON.stringify(chat()!.study!.problem));
+    const quizId = chat()!.study!.quiz!.quizId!;
+    assert.ok(quizId);
+    const beforeQuiz = halo.state()!.progress;
+    const pick = (index: number) => halo.send({ type: "pickQuiz", quizId, index });
+    await Promise.all([pick(1), pick(0)]);
+    assert.deepEqual(halo.state()!.progress, [...beforeQuiz, { title: "Caching", status: "met" }]);
+    assert.deepEqual(chat()!.study!.quiz!.picked, { index: 1, right: false });
+    assert.equal(chat()!.answer, answer);
+    const warning = window.showWarningMessage;
+    try {
+      window.showWarningMessage = async () => undefined;
+      await vscode.commands.executeCommand("halo.forgetChatTopics");
+      assert.equal(halo.state()!.progress.at(-1)?.title, "Caching");
+      window.showWarningMessage = async (_: string, options: { modal: boolean }, yes: string) => {
+        assert.equal(options.modal, true);
+        return yes;
+      };
+      await vscode.commands.executeCommand("halo.forgetChatTopics");
+      await pick(0);
+      assert.deepEqual(halo.state()!.progress, beforeQuiz);
+      assert.equal(chat()!.answer, answer);
+    } finally {
+      window.showWarningMessage = warning;
+    }
     await halo.send({ type: "hearTopic", ...target, index: 1 });
     assert.equal(chat()!.study!.problem, undefined);
 
-    service.fail("/v2/chat/completions", 400, 1);
+    service.fail("/v2/chat/completions", 400, 2);
     await halo.send({ type: "askTopic", ...target, text: "What could go wrong?" });
     assert.deepEqual(chat()!.study!.problem, { kind: "question", reason: "rejected" });
-    const listen = () => halo.send({ type: "hearTopic", ...target, index: 0 });
-    const speechCalls = () => service.calls.filter((c) => c.path === "/text-to-speech").length;
-    service.fail("/text-to-speech", 400, 1);
-    await listen();
-    assert.deepEqual(chat()!.study!.problem, { kind: "voice", reason: "rejected" });
-    const before = speechCalls();
-    await Promise.all([listen(), listen()]);
-    assert.equal(chat()!.study!.problem, undefined);
-    assert.equal(speechCalls(), before + 1, "two presses while loading only request one clip");
+    const paid = speechCalls();
+    await listen(0);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.equal(speechCalls(), paid, "a replay costs nothing");
 
     const spoken = speechCalls();
-    await halo.send({ type: "speakReplies", on: false });
+    const muting = halo.send({ type: "speakReplies", on: false });
+    assert.equal(halo.state()!.speakReplies, false, "muting does not wait for the setting to be saved");
+    await muting;
     await halo.send({ type: "askTopic", ...target, text: "And after an edit?" });
     assert.equal(speechCalls(), spoken, "reading only stays silent");
+
+    service.fail("/text-to-speech", 400, 1);
+    await listen(2);
+    assert.deepEqual(chat()!.study!.problem, { kind: "voice", reason: "rejected" });
+    const before = speechCalls();
+    await Promise.all([listen(2), listen(2)]);
+    assert.equal(chat()!.study!.problem, undefined);
+    assert.equal(speechCalls(), before + 1, "two presses while loading only request one clip");
 
     // A spoken question, with a script in place of the recorder.
     const path = process.env.PATH;

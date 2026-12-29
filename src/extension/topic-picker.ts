@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { extractTopics } from "../app/chat-topics";
+import { FreshTopics } from "../app/fresh-topics";
 import { failureOf, type Sarvam } from "../app/mentor";
 import { teachTopic } from "../app/topic-teacher";
 import type { ChatSource, ChatSummary, ChatView, Language, TopicFinding } from "../shared/view";
@@ -39,12 +40,14 @@ export class TopicPicker {
     failed?: boolean;
   }>();
   private samples?: Map<string, string>;
+  private readonly fresh = new FreshTopics();
   private scanId = 0;
   private lastFocus?: ChatFocus;
   private filter?: ChatSource;
 
   resetDiscovery() {
     this.cache.clear();
+    this.fresh.reset();
     this.samples = undefined;
     this.state = undefined;
     this.lastFocus = this.filter = undefined;
@@ -89,8 +92,8 @@ export class TopicPicker {
       const connected = this.connected();
       const enabled = this.remote();
       const keyed = !!this.client(() => false);
-      const samples = enabled && keyed ? new Map<string, string>() : undefined;
-      const result = await this.scan(this.project, connected, focus, this.filter, samples);
+      const excerpts = new Map<string, string>();
+      const result = await this.scan(this.project, connected, focus, this.filter, excerpts);
       if (scan !== this.scanId || connected !== this.connected() || enabled !== this.remote()) return;
       const next = selectDefault(result, focus, connected);
       if (next.status !== "ready") {
@@ -108,7 +111,10 @@ export class TopicPicker {
         }
       }
       const id = next.selected;
+      // Without consent and a key an excerpt is only compared here. It is never kept for a request.
+      const samples = enabled && keyed ? excerpts : undefined;
       const text = samples?.get(id);
+      this.fresh.open(id);
       const current = this.state;
       // An agent keeps writing while the learner reads, so new messages in this chat leave the lesson open.
       const same = current?.status === "ready" && current.selected === id;
@@ -118,6 +124,8 @@ export class TopicPicker {
       const rev = ++this.revision;
       const allowed = () => rev === this.revision && this.remote() && (!id.startsWith("claude/") || this.connected());
       next.finding = !keyed ? "no-key" : !enabled ? "off" : !text ? "filtered" : "checking";
+      const labelsNow = () => next.chats.find(c => c.id === id)!.labels;
+      next.fresh = this.fresh.among(labelsNow());
       if (text && allowed()) {
         const key = createHash("sha256").update(id).update("\0").update(text).digest("hex");
         if (!live && this.cache.get(key)?.failed) this.cache.delete(key);
@@ -127,6 +135,8 @@ export class TopicPicker {
         next.finding = finding;
         if (labels.length) next.chats = next.chats.map(c => c.id === id ? { ...c, labels } : c);
       }
+      this.fresh.found(labelsNow(), next.finding === "ai" ? "ai" : "keywords", excerpts.get(id));
+      next.fresh = this.fresh.among(labelsNow());
       if (same && current.topic && (current.answer || current.error)) {
         // A learner can pick a local label while the model is still finding alternatives.
         const selected = next.chats.find(c => c.id === id)!;
@@ -165,6 +175,7 @@ export class TopicPicker {
     if (state?.status !== "ready" || !state.chats.some(c => c.id === id)) return;
     this.scanId++;
     this.revision++;
+    this.fresh.open(id);
     this.set({ status: "ready", chats: state.chats, selected: id, match: "chosen",
       finding: this.remote() ? "checking" : state.finding });
     if (this.remote()) return this.refresh(true, this.lastFocus, this.filter, true);
@@ -181,11 +192,13 @@ export class TopicPicker {
     const client = this.client(wanted);
     if (!client) return this.set({ ...state, topic, answer: undefined, error: "key" });
     this.revision = rev;
-    const pending = { ...state, topic, answer: undefined, error: undefined };
+    this.fresh.opened(topic);
+    const pending = { ...state, fresh: this.fresh.among(chat.labels), topic, answer: undefined, error: undefined };
     this.set(pending);
     try {
       const language = this.language();
-      const lesson = await teachTopic(client, language, { topic, conversation }, wanted);
+      const lesson = await teachTopic(client, language, { topic, conversation }, wanted,
+        (stage) => { if (wanted()) this.set({ ...pending, stage }); });
       if (!wanted() || this.language() !== language) return;
       this.set({ ...pending, answer: lesson.line.text });
       return { id, topic, language, conversation, ...lesson };

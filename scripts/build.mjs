@@ -19,6 +19,6 @@ await Promise.all([
     ? []
     : [
         build({ ...node, entryPoints: ["test/vscode/suite.ts"], outfile: "dist/test/suite.js" }),
-        build({ ...node, entryPoints: ["scripts/smoke.ts", "scripts/evaluate.ts", "scripts/live-check.ts"], outdir: "dist" }),
+        build({ ...node, entryPoints: ["scripts/smoke.ts", "scripts/evaluate.ts", "scripts/live-check.ts", "scripts/topic-check.ts"], outdir: "dist" }),
       ]),
 ]);

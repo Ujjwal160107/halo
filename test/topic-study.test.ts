@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { NoRecorder, type Microphone } from "../src/app/dictation";
+import { Reviews } from "../src/app/reviews";
 import { TopicStudy } from "../src/app/topic-study";
 import type { Sarvam } from "../src/app/mentor";
 import { SarvamClient, SarvamError, guarded } from "../src/sarvam/client";
@@ -27,12 +28,12 @@ it("answers follow-ups before a quiz, with recent discussion and without leaking
   expect(speak).not.toHaveBeenCalled();
   settings.auto = true;
   await study.request("And then?");
-  const input = JSON.parse(chat.mock.calls[1]![0][1].content);
+  const input = JSON.parse(chat.mock.calls[2]![0][1].content);
   expect(input).toMatchObject({
     conversation: "Redis for stock", explanation: "A fast store", question: "And then?", recent: [{ question: "Why expire it?" }],
   });
   expect(JSON.stringify(study.view)).not.toContain("Redis for stock");
-  expect(play).toHaveBeenCalledWith("wav");
+  expect(play).toHaveBeenCalledWith({ audio: "wav", voice: expect.any(Number), part: 0, more: false });
   await study.listen(2);
   expect(speak).toHaveBeenCalledTimes(1);
   expect(play).toHaveBeenCalledTimes(2);
@@ -51,11 +52,60 @@ it("rejects malformed and unverified quizzes and keeps the follow-up route usabl
   expect(study.view.replies).toHaveLength(1);
   chat.mockResolvedValueOnce(JSON.stringify(q));
   await study.request();
-  expect(study.view.quiz).toEqual(q);
+  expect(study.view.quiz).toEqual({ ...q, quizId: expect.any(String) });
+  const shown = study.view.quiz;
+  await study.request();
+  expect(study.view.quiz).toBe(shown);
+});
+
+it.each([0, 1])("grades only the first choice (%i) against the displayed quiz", async (index) => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const saveTopics = vi.fn().mockResolvedValue(undefined);
+  const reviews = new Reviews({ topics: () => [], saveTopics }, () => new Date());
+  const pick = { type: "pickQuiz" as const, quizId: study.view.quiz!.quizId, index, correct: index };
+  await Promise.all([reviews.pick(pick, study), reviews.pick({ ...pick, index: 1 - index }, study)]);
+  expect(saveTopics).toHaveBeenCalledTimes(1);
+  expect(saveTopics.mock.calls[0]![0]).toEqual([{
+    title: "Redis", language: "english", status: index === 0 ? "understood" : "met",
+    quiz, at: expect.any(String), recall: { at: expect.any(String), step: 1 - index },
+  }]);
+});
+
+it("drops an older recall once the same topic is answered in a new quiz", async () => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const at = "2026-01-01T00:00:00.000Z";
+  const old = { title: "REDIS", language: "hindi", quiz: { ...quiz, question: "पुराना?" }, status: "met", at, recall: { at, step: 0 } };
+  const saveTopics = vi.fn().mockResolvedValue(undefined);
+  const reviews = new Reviews({ topics: () => [old], saveTopics }, () => new Date());
+  reviews.start({});
+  const { quizId } = reviews.view({}, false).topicRecall!.quiz;
+  await reviews.pick({ type: "pickQuiz", quizId: study.view.quiz!.quizId, index: 0 }, study);
+  expect(reviews.view({}, false).topicRecall).toBeUndefined();
+  await reviews.pick({ type: "pickQuiz", quizId, index: 1 }, study);
+  expect(saveTopics).toHaveBeenCalledTimes(1);
+  expect(saveTopics.mock.calls[0]![0]).toEqual([expect.objectContaining({ language: "english", status: "understood" })]);
+});
+
+it("reports a failed save, and forgets nothing it could not delete", async () => {
+  const { study, chat } = setup();
+  const quiz = { question: "What happens on expiry?", options: ["Miss", "Refill"], correct: 0, reason: "The value expires." };
+  chat.mockResolvedValueOnce(JSON.stringify(quiz));
+  await study.request();
+  const reviews = new Reviews({ topics: () => [], saveTopics: () => Promise.reject(new Error("disk full")) }, () => new Date());
+  await expect(reviews.pick({ type: "pickQuiz", quizId: study.view.quiz!.quizId, index: 0 }, study)).rejects.toThrow("disk full");
+  expect(study.view.quiz!.picked).toEqual({ index: 0, right: true });
+  await expect(reviews.forget()).rejects.toThrow("disk full");
+  expect(reviews.view({}, false).progress).toEqual([{ title: "Redis", status: "understood" }]);
 });
 
 it("speaks the original Hindi script, cancels pending audio and can retry failures", async () => {
-  const { study, speak, play, settings } = setup();
+  const { study, speak, play } = setup();
   study.context.language = "hinglish";
   study.context.line.speech = "यह cache है।";
   speak.mockRejectedValueOnce(new SarvamError("offline", "offline"));
@@ -66,10 +116,175 @@ it("speaks the original Hindi script, cancels pending audio and can retry failur
   await stopped;
   expect(play).not.toHaveBeenCalled();
   expect(speak).toHaveBeenCalledWith("यह cache है।", "hi-IN");
-  const old = study.listen(0);
-  settings.current = false;
+  const left = setup();
+  const old = left.study.listen(0);
+  left.settings.current = false;
   await old;
-  expect(play).not.toHaveBeenCalled();
+  expect(left.play).not.toHaveBeenCalled();
+});
+
+describe("reading a long explanation", () => {
+  const PARTS = ["What it is.", "How it works.", "What it costs."];
+  function reading() {
+    const all = setup();
+    all.study.context.line.speech = PARTS.join("\n\n");
+    all.speak.mockImplementation(async (text: string) => `wav: ${text}`);
+    const asked = () => all.speak.mock.calls.map(([text]) => text);
+    /** The panel says the newest clip, or an earlier one, has started. */
+    const reports = (clip = all.play.mock.lastCall![0]) => all.study.clipPlaying(clip.voice, clip.part);
+    return { ...all, asked, reports };
+  }
+  const clip = (part: number) => ({ audio: `wav: ${PARTS[part]}`, voice: expect.any(Number), part, more: part < 2 });
+  /** Lets everything that is not waiting for a held request finish. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("fetches each paragraph only once the one before it plays, in order", async () => {
+    const { study, play, asked, reports } = reading();
+    await study.listen(0);
+    expect(asked()).toEqual(PARTS.slice(0, 1));
+    expect(study.view.loadingVoice).toBeUndefined();
+    await Promise.all([reports(), reports()]);
+    expect(asked()).toEqual(PARTS.slice(0, 2));
+    await reports();
+    await reports();
+    expect(asked()).toEqual(PARTS);
+    expect(play.mock.calls).toEqual([[clip(0)], [clip(1)], [clip(2)]]);
+  });
+
+  it("replays what was fetched and pays only for the rest", async () => {
+    const { study, play, asked, reports } = reading();
+    await study.listen(0);
+    await reports();
+    study.stop();
+    await study.listen(0);
+    await reports();
+    expect(asked()).toEqual(PARTS.slice(0, 2));
+    expect(play).toHaveBeenLastCalledWith(clip(1));
+    await reports();
+    expect(asked()).toEqual(PARTS);
+    // Something else in between does not lose them.
+    await study.request("Why?");
+    await study.listen(1);
+    await study.listen(0);
+    expect(asked()).toHaveLength(4);
+  });
+
+  it.each(["between clips", "while one is on its way"])("asks for nothing more once stopped %s", async (when) => {
+    const { study, play, asked, reports } = reading();
+    await study.listen(0);
+    const fetching = when === "between clips" ? undefined : reports();
+    study.stop();
+    await fetching;
+    const before = asked().length;
+    await reports();
+    expect(asked()).toHaveLength(before);
+    expect(play).toHaveBeenCalledExactlyOnceWith(clip(0));
+  });
+
+  it("asks for nothing more once the topic is left, hidden or in another language", async () => {
+    const { study, settings, asked, reports } = reading();
+    await study.listen(0);
+    settings.current = false;
+    await reports();
+    expect(asked()).toHaveLength(1);
+  });
+
+  it("says so when a later paragraph fails, keeps the text, and carries on from there next time", async () => {
+    const { study, speak, play, asked, reports } = reading();
+    await study.request("Why?");
+    await study.listen(0);
+    speak.mockRejectedValueOnce(new SarvamError("busy", "busy"));
+    await reports();
+    expect(study.view).toMatchObject({ problem: { kind: "voice", reason: "busy" }, replies: [{ question: "Why?" }] });
+    expect(study.context.line.text).toBe("A fast store");
+    // The panel stops waiting for it.
+    expect(play).toHaveBeenLastCalledWith({ voice: expect.any(Number), part: 1 });
+    await reports();
+    expect(asked()).toHaveLength(2);
+    await study.listen(0);
+    expect(study.view.problem).toBeUndefined();
+    await reports();
+    expect(asked()).toEqual([PARTS[0], PARTS[1], PARTS[1]]);
+    expect(play).toHaveBeenLastCalledWith(clip(1));
+  });
+
+  it("does not pay again for a paragraph that is on its way when the learner starts over", async () => {
+    const { study, speak, play, asked, reports } = reading();
+    await study.listen(0);
+    let deliver!: (audio: string) => void;
+    speak.mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)));
+    const first = reports();
+    study.stop();
+    await study.listen(0);
+    const second = reports();
+    await settle();
+    expect(asked()).toEqual(PARTS.slice(0, 2));
+    deliver("wav: How it works.");
+    await Promise.all([first, second]);
+    expect(play.mock.calls).toEqual([[clip(0)], [clip(0)], [clip(1)]]);
+  });
+
+  /** A real client whose first request is refused as busy, so it waits and tries again. */
+  function busyFirst() {
+    const { study: { context }, microphone } = setup();
+    const send = vi.fn(async () => Response.json({ audios: ["wav"] })).mockImplementationOnce(async () => new Response("", { status: 503 }));
+    const play = vi.fn();
+    const study = new TopicStudy(context, (allowed) => new SarvamClient({ apiKey: "fake", fetch: guarded(allowed, send), retryDelayMs: 20 }),
+      () => true, vi.fn(), play, () => false, microphone);
+    return { study, send, play };
+  }
+
+  it("lets a request go on for the newer voice that waits for it, and for nobody else", async () => {
+    const reused = busyFirst();
+    const old = reused.study.listen(0);
+    await settle();
+    reused.study.stop();
+    await Promise.all([old, reused.study.listen(0)]);
+    expect(reused.send).toHaveBeenCalledTimes(2);
+    expect(reused.play).toHaveBeenCalledTimes(1);
+    expect(reused.study.view.problem).toBeUndefined();
+
+    const left = busyFirst();
+    const stopped = left.study.listen(0);
+    await settle();
+    left.study.stop();
+    await stopped;
+    expect(left.send).toHaveBeenCalledTimes(1);
+    await left.study.listen(0);
+    expect(left.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a repeated report of a clip that is behind it", async () => {
+    const { study, play, asked, reports } = reading();
+    await study.listen(0);
+    const first = play.mock.lastCall![0];
+    await reports();
+    await reports(first);
+    expect(asked()).toEqual(PARTS.slice(0, 2));
+    await reports();
+    expect(asked()).toEqual(PARTS);
+  });
+
+  it("ignores what an older voice reports, from another topic too", async () => {
+    const { study, play, asked, reports } = reading();
+    await study.listen(0);
+    const old = play.mock.lastCall![0];
+    await study.listen(0);
+    await reports(old);
+    expect(asked()).toHaveLength(1);
+    study.voiceStopped(old.voice);
+    await reports();
+    expect(asked()).toHaveLength(2);
+    study.voiceStopped(play.mock.lastCall![0].voice);
+    await reports();
+    expect(asked()).toHaveLength(2);
+
+    const other = reading();
+    await other.study.listen(0);
+    other.study.voiceStopped(play.mock.lastCall![0].voice);
+    await other.reports();
+    expect(other.asked()).toHaveLength(2);
+  });
 });
 
 it("checks permission again before a voice retry and drops the superseded clip", async () => {
@@ -101,7 +316,7 @@ it("drops an old voice error as soon as the learner asks something else", async 
 
 it("replaces a failed question with the clip failure even when both are rejected", async () => {
   const { study, chat, speak } = setup();
-  chat.mockRejectedValueOnce(new Error("No verified answer"));
+  for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new Error("No verified answer"));
   await study.request("Why expire it?");
   expect(study.view.problem).toEqual({ kind: "question", reason: "rejected" });
   speak.mockRejectedValueOnce(new Error("No audio"));
@@ -117,7 +332,7 @@ it("replaces a failed question with the clip failure even when both are rejected
 it("clears a question error when listening, including a cached replay", async () => {
   const { study, chat, speak, play } = setup();
   for (let attempt = 1; attempt <= 2; attempt++) {
-    chat.mockRejectedValueOnce(new SarvamError("credits", "out of credits"));
+    for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new SarvamError("credits", "out of credits"));
     await study.request("Why?");
     expect(study.view.problem).toEqual({ kind: "question", reason: "credits" });
     await study.listen(0);
@@ -144,7 +359,7 @@ it("lets a different clip take over and ignores the earlier failure", async () =
   speak.mockRejectedValueOnce(new Error("No audio")).mockResolvedValueOnce("reply");
   await Promise.all([study.listen(0), study.listen(1)]);
   expect(speak).toHaveBeenCalledTimes(2);
-  expect(play).toHaveBeenCalledExactlyOnceWith("reply");
+  expect(play).toHaveBeenCalledExactlyOnceWith({ audio: "reply", voice: expect.any(Number), part: 0, more: false });
   expect(study.view.problem).toBeUndefined();
 });
 
@@ -261,7 +476,7 @@ describe("asking aloud", () => {
 
   it("keeps the spoken question when it could not be answered", async () => {
     const { study, chat } = setup();
-    chat.mockRejectedValueOnce(new SarvamError("busy", "busy"));
+    for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new SarvamError("busy", "busy"));
     await study.toggleMic();
     await study.toggleMic();
     expect(study.view).toMatchObject({ heard: "Why expire it?", problem: { kind: "question", reason: "busy" }, replies: [] });
