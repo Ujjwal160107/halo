@@ -28,7 +28,7 @@ it("answers follow-ups before a quiz, with recent discussion and without leaking
   expect(speak).not.toHaveBeenCalled();
   settings.auto = true;
   await study.request("And then?");
-  const input = JSON.parse(chat.mock.calls[1]![0][1].content);
+  const input = JSON.parse(chat.mock.calls[2]![0][1].content);
   expect(input).toMatchObject({
     conversation: "Redis for stock", explanation: "A fast store", question: "And then?", recent: [{ question: "Why expire it?" }],
   });
@@ -316,7 +316,7 @@ it("drops an old voice error as soon as the learner asks something else", async 
 
 it("replaces a failed question with the clip failure even when both are rejected", async () => {
   const { study, chat, speak } = setup();
-  chat.mockRejectedValueOnce(new Error("No verified answer"));
+  for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new Error("No verified answer"));
   await study.request("Why expire it?");
   expect(study.view.problem).toEqual({ kind: "question", reason: "rejected" });
   speak.mockRejectedValueOnce(new Error("No audio"));
@@ -332,7 +332,7 @@ it("replaces a failed question with the clip failure even when both are rejected
 it("clears a question error when listening, including a cached replay", async () => {
   const { study, chat, speak, play } = setup();
   for (let attempt = 1; attempt <= 2; attempt++) {
-    chat.mockRejectedValueOnce(new SarvamError("credits", "out of credits"));
+    for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new SarvamError("credits", "out of credits"));
     await study.request("Why?");
     expect(study.view.problem).toEqual({ kind: "question", reason: "credits" });
     await study.listen(0);
@@ -476,7 +476,7 @@ describe("asking aloud", () => {
 
   it("keeps the spoken question when it could not be answered", async () => {
     const { study, chat } = setup();
-    chat.mockRejectedValueOnce(new SarvamError("busy", "busy"));
+    for (let draft = 0; draft < 2; draft++) chat.mockRejectedValueOnce(new SarvamError("busy", "busy"));
     await study.toggleMic();
     await study.toggleMic();
     expect(study.view).toMatchObject({ heard: "Why expire it?", problem: { kind: "question", reason: "busy" }, replies: [] });

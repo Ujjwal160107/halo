@@ -47,12 +47,12 @@ describe("chat text after consent is withdrawn", () => {
     // What was blocked was not a result, so it is not remembered as one.
     await t.picker.refresh(true);
     expect(t.server.calls).toHaveLength(2);
-    t.server.fail(CHAT, 503, 1);
+    t.server.fail(CHAT, 503, 2);
     const explaining = t.picker.explain("codex/1", "Redis");
-    await vi.waitFor(() => expect(t.server.calls).toHaveLength(3), { interval: 5 });
+    await vi.waitFor(() => expect(t.server.calls).toHaveLength(4), { interval: 5 });
     t.withdraw();
     await explaining;
-    expect(t.server.calls).toHaveLength(3);
+    expect(t.server.calls).toHaveLength(4);
     await t.server.close();
   });
 

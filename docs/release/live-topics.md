@@ -4,9 +4,28 @@ Halo asks once per trusted local workspace after a key is added, or when the sid
 
 With permission, Halo uses at most 3,000 characters from the last four messages of the selected chat. It removes likely secrets and fenced code. Private text can still get through. The extension keeps excerpts in memory. The sidebar gets the topics and the answer.
 
-Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again. GLM 5.3 writes the lesson and a quiz in one call, and Prism checks each before the learner sees it. GLM also answers follow-up questions. It always writes in English, because it made mistakes in Hindi. Sarvam 105B then puts the checked text into spoken Hindi, and code refuses it if a number or a part changed. Halo tries once more if a draft fails. Hinglish adds four short requests to spell the lesson in Roman letters. The lesson stays open when the chat gets new messages. An empty excerpt gets a general explanation.
+Sarvam 105B suggests up to three terms that occur in the excerpt. Local keywords take over if none survive or the request fails. Halo remembers up to 32 discovery results by content in memory, including failures. Picking a topic sends the excerpt again. GLM 5.3 writes the lesson and a quiz in one call, and Prism checks each before the learner sees it. GLM also answers follow-up questions. It always writes in English, because it made mistakes in Hindi. Sarvam 105B then puts the checked text into spoken Hindi, and code refuses it if a number or a part changed. GLM writes two drafts at a time and Halo shows the more trusted one. It tries once more if both fail. Hinglish adds two short requests to spell the lesson in Roman letters. The lesson stays open when the chat gets new messages. An empty excerpt gets a general explanation.
 
 Halo checks the permission again before every request, including a retry after Sarvam was busy. If you turned topics off, hid the sidebar or picked something else meanwhile, nothing more is sent.
+
+## Live check on 29 December 2026: a mentor, not an article
+
+A learner's recording showed three problems: lessons too long to listen to, a follow-up that was refused, and a voice that did not start. The prompt asked for five sections, so it got an article. Now it asks for what the learner sees happen, the idea, and one tip, in the voice of a colleague at the next desk. Code refuses anything over 80 words.
+
+`scripts/topic-check.ts` ran six made-up chats three times while the prompt changed, for 134 requests. The coding agent read every text; no person has.
+
+| | Before | After |
+| --- | --- | --- |
+| Lesson length | About 175 words, 77 seconds of speech | 55 to 69 words, 28 seconds in English and 34 in Hindi for one of them |
+| "how much error margin?" | Refused, twice | "The margin of error is about 8,700 orders, or 4.4%…", 32 words |
+| Time to a checked lesson in English | 3.4 to 6.7 seconds | 2.7 to 3.2 seconds when the first pair passes |
+
+- About a third of single drafts were refused although most were correct. Two at a time fixed most of that.
+- Short correct lessons scored 0.74 to 0.79, so the limit for lessons and answers is now 0.76. No wrong English text has scored above 0.755.
+- One quiz marked a wrong answer as correct and passed its check. Asking Prism to solve it without seeing the marked answer gave the same wrong answer, so that idea was dropped. The quiz must now be answerable from the lesson. The four written after that were right, but a wrong one can still get through.
+- "What if the first request times out?" was still refused, although its drafts were right. Halo asks the learner to try again.
+
+VS Code starts a sound only within seconds of a click, and a lesson takes longer than that to write. The panel now loads its player during the first click and uses that one for every clip.
 
 ## Live check on 28 December 2026
 
